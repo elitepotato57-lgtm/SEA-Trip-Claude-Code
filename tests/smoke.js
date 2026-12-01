@@ -368,6 +368,16 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await p2.close();
   }
 
+  // Settings › Bottom bar: the slider raises the tab bar, and it's kept; the bar is always on screen
+  await page.goto(BASE + "#tools/settings"); await page.waitForTimeout(900);
+  const nb0 = await page.evaluate(() => document.getElementById("tabs").getBoundingClientRect().bottom);
+  await page.evaluate(() => { const r = document.getElementById("navLift"); r.value = 40; r.dispatchEvent(new Event("input")); r.dispatchEvent(new Event("change")); });
+  await page.waitForTimeout(300);
+  const nb = await page.evaluate(() => ({b:document.getElementById("tabs").getBoundingClientRect().bottom, h:innerHeight, kept:S.navLift}));
+  ok(Math.round(nb0 - nb.b) === 40 && nb.kept === 40 && nb.b <= nb.h, "Settings › Bottom bar moves the tab bar up and keeps it " + JSON.stringify({nb0, nb}));
+  await page.click("#navLift0"); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => S.navLift === 0 && document.getElementById("tabs").getBoundingClientRect().bottom <= innerHeight), "Put it back returns the bar to the bottom");
+
   // Camera translator: switched off (it needed a paid Google service); Tools has no tile, an old link asks for nothing and explains the free phone apps
   await page.goto(BASE + "#tools"); await page.waitForTimeout(600);
   ok(await page.evaluate(() => !document.querySelector('#pageview a[href="#tools/camera"]')), "no camera translator tile in Tools");

@@ -46,7 +46,7 @@ main{flex:1;position:relative;min-height:0}
 #pageview{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 
 /* ---------- bottom navigation ---------- */
-nav.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:var(--bg);border-top:1px solid var(--line);padding:5px 6px max(5px, calc(env(safe-area-inset-bottom,0px) - 18px));flex:none}
+nav.tabs{margin-bottom:var(--nav-lift,0px);display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:var(--bg);border-top:1px solid var(--line);padding:5px 6px max(5px, calc(env(safe-area-inset-bottom,0px) - 18px));flex:none}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:46px;border-radius:var(--r);color:var(--muted);text-decoration:none;font-size:calc(11px * var(--ts,1));font-weight:600;line-height:1.1;white-space:nowrap}
 nav.tabs a .i{width:21px;height:21px}
 nav.tabs a[aria-current="page"]{background:var(--accent);color:var(--on-accent)}

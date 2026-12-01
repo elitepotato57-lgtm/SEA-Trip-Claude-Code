@@ -5,7 +5,7 @@
   expClasses();                         // experiments switched on in Tools › Developer (CSS ones)
   makeArt();
   const tested = applyTestLocation();
-  show();
+  show(); navFit(); setTimeout(navFit, 1500);   // the tab bar fully on screen
   renderLabButton();                    // the Design Lab's palette tab (Settings can hide it)
   if (tested){ updateMe(); }
   else locateIfAllowed();               // the phone's position, only if it's already allowed: no question when the app opens (Dylan, 25 Nov 2026)

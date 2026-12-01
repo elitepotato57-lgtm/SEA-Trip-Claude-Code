@@ -202,7 +202,24 @@ function fitStandalone(){
   const root = document.documentElement;
   root.classList.toggle("standalone", !!sa);
   root.classList.toggle("fill-bottom", !!sa);      // fill the strip iOS leaves under the tabs (works well on iPhone)
+  navFit();
+}
+/* Keep the tab bar on screen (Dylan, 1 Dec 2026: on some mates' phones it was below the bottom edge). The bar is raised by the
+   Settings slider (S.navLift, px), and if it still pokes past the visible screen, the full-height trick is dropped and, failing
+   that, the bar is lifted by however much is hidden. */
+let navAuto = 0;
+function navFit(){
+  const root = document.documentElement;
+  root.style.setProperty("--nav-lift", ((+S.navLift || 0) + navAuto) + "px");
+  requestAnimationFrame(() => {
+    const t = document.getElementById("tabs"); if (!t) return;
+    const vh = (window.visualViewport && visualViewport.height) || window.innerHeight;
+    const over = Math.round(t.getBoundingClientRect().bottom - vh);
+    if (over <= 1) return;
+    if (root.classList.contains("fill-bottom")){ root.classList.remove("fill-bottom"); return navFit(); }
+    navAuto += over; root.style.setProperty("--nav-lift", ((+S.navLift || 0) + navAuto) + "px");
+  });
 }
 fitStandalone();
-window.addEventListener("resize", fitStandalone);
+window.addEventListener("resize", () => { navAuto = 0; fitStandalone(); });
 window.addEventListener("orientationchange", () => setTimeout(fitStandalone, 300));

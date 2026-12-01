@@ -426,6 +426,10 @@ function setupPage(){
   <section class="block"><h2>Stop the phone asking again</h2>
     <p class="note">The iPhone decides how often to ask about your location and microphone, not the app. To make it remember: open the iPhone’s <b>Settings › Apps › Safari</b>, scroll to <b>Settings for Websites</b>, and set <b>Location</b>, <b>Microphone</b> and <b>Camera</b> to <b>Allow</b>. Then in <b>Settings › Privacy & Security › Location Services › Safari Websites</b>, choose <b>While Using the App</b>.</p>
   </section>
+  <section class="block"><h2>Bottom bar</h2>
+    <p class="note">If the bar with Map, Gaffs, Munch… is hidden or cut off at the bottom of your screen, slide this to move it up.</p>
+    <label class="field">Move the bar up: <b id="navLiftV">${+S.navLift || 0} px</b><input type="range" id="navLift" min="0" max="120" step="2" value="${+S.navLift || 0}"></label>
+    <button class="btn small" type="button" id="navLift0" style="margin-top:6px">Put it back</button></section>
   <section class="block"><h2>Funny mode</h2>
     <p class="note">For the lads: Tommy says hello when the app opens, China talks back when you tap it on the map, and Ben waves when you open Friends.</p>
     <button class="switch" type="button" id="funnyOn" aria-pressed="${S.funny === true}" style="margin-top:6px"><i></i>Funny mode</button>
@@ -475,6 +479,8 @@ function bindSetup(){
   $("#relocate").onclick = () => locate(true);
   const dl = $("#dayLook"); if (dl) dl.onclick = () => { S.dayLook = S.dayLook !== true; persist(); renderPage(); toast(S.dayLook ? "Light look in the daytime: from the next time the app opens" : "Off"); };
   root.querySelectorAll("[data-mapsapp]").forEach(b => b.onclick = () => { S.mapsApp = b.dataset.mapsapp; persist(); renderPage(); toast(`Directions open in ${S.mapsApp === "apple" ? "Apple" : "Google"} Maps`); });
+  const nl = $("#navLift"); if (nl){ nl.oninput = () => { S.navLift = +nl.value; $("#navLiftV").textContent = nl.value + " px"; navFit(); }; nl.onchange = () => persist(); }
+  const nl0 = $("#navLift0"); if (nl0) nl0.onclick = () => { S.navLift = 0; persist(); navFit(); renderPage(); };
   $("#funnyOn").onclick = () => { if (typeof funnySet === "function") funnySet(S.funny !== true); else { S.funny = S.funny !== true; persist(); } toast(S.funny ? "Funny mode on. Close and reopen the app for Tommy." : "Funny mode off"); renderPage(); };
   const ga = $("#gkask"); if (ga) ga.onclick = () => gkAsk().then(() => toast("Asked: you’ll get Google photos once they say yes"), e => toast(e.message === "permission" ? "Firebase refused it: the developer needs to re-publish the rules" : "No signal? Try again"));
   $("#gkeySave").onclick = () => { S.gkey = $("#gkey").value.trim(); persist(); gReady = null; toast(S.gkey ? "Key saved on this phone" : "Key removed"); renderPage(); };
