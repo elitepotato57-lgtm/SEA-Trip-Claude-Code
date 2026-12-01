@@ -127,6 +127,8 @@ textarea.in{padding:10px 12px;min-height:110px;font-size:14px}
 .drop b{font-size:19px}
 .steps{margin:0;padding-left:1.3em;display:grid;gap:6px}
 .res{border-radius:14px;padding:14px;background:color-mix(in srgb,var(--sea2) 12%,var(--bg));display:grid;gap:8px}
+.bk{border-top:1px solid var(--line);padding:2px 0}.bk summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}.bk .steps{margin:0 0 8px}
+.nprev{display:grid;gap:2px;font-size:15px}.nprev div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.nprev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nprev b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .res.err{background:color-mix(in srgb,var(--red) 12%,var(--bg))}
 .scrim{position:fixed;inset:0;z-index:50;background:rgba(4,14,16,.5);display:none;align-items:flex-end;justify-content:center}
 .scrim.open{display:flex}
@@ -261,33 +263,45 @@ td .in{min-height:44px;width:7em}
 
 <section class="view" id="v-bank">
   <div class="wrap band">
-    <div class="pageh"><h1>Bring in your bank</h1><p>Import a Monzo CSV export. Overlapping exports are safe: payments already here are skipped by their Monzo ID, and card spends you logged by hand get merged with the bank's copy.</p></div>
+    <div class="pageh"><h1>Bring in your spending</h1><p>Paste cash spends from your notes, or import a file from any bank. Doing the same one twice is safe: anything already here is skipped, and card spends you logged by hand get merged with the bank's copy.</p></div>
     <div class="grid">
       <div class="col">
+        <div class="panel stack" id="notesP">
+          <div><h2>Cash from your notes</h2>
+          <p class="note" style="margin:0">One spend per line, the way you'd jot it: <b>500 baht taxi</b>, <b>80 pad thai</b>, <b>1200 dinner split 3</b>, <b>card 350 massage</b>. A line that's just a date (<b>1 Dec</b>, <b>Mon</b>, <b>yesterday</b>) dates the lines under it.</p></div>
+          <textarea class="in" id="notesIn" placeholder="1 Dec&#10;500 baht taxi&#10;80 pad thai&#10;1200 dinner split 3" autocomplete="off"></textarea>
+          <div class="two"><label class="f">Currency if a line has none<select class="in" id="notesCur"></select></label><label class="f">Date if a line has none<input class="in" type="date" id="notesDate"></label></div>
+          <div id="notesPrev" aria-live="polite"></div>
+          <div class="btns"><button class="btn gold" id="notesGo" type="button" disabled>Add spends</button><button class="btn ghost" id="notesClip" type="button">Paste from clipboard</button></div>
+          <div id="notesRes"></div>
+        </div>
         <label class="drop" id="drop">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <b>Choose a Monzo CSV</b>
-          <span class="small">or drop it here. Revolut, Starling and Trip money backups work too.</span>
-          <input type="file" id="file" accept=".csv,text/csv,text/plain" class="hidden">
+          <b>Choose a bank file</b>
+          <span class="small">From any bank: CSV, Excel (.xlsx), OFX or QIF. A Trip money backup works too.</span>
+          <input type="file" id="file" class="hidden">
         </label>
         <div id="impRes"></div>
-        <details class="panel"><summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Paste CSV text instead</summary>
-          <div class="stack" style="margin-top:8px"><textarea class="in" id="paste" placeholder="Transaction ID,Date,Time,Type,Name,…"></textarea><div class="btns"><button class="btn" id="pasteGo" type="button">Import pasted text</button></div></div>
+        <details class="panel"><summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Paste the file's text instead</summary>
+          <div class="stack" style="margin-top:8px"><textarea class="in" id="paste" placeholder="Date,Description,Amount,…"></textarea><div class="btns"><button class="btn" id="pasteGo" type="button">Import pasted text</button></div></div>
         </details>
       </div>
       <div class="col">
         <div class="panel">
-          <h2>Exporting from Monzo on iPhone</h2>
-          <ol class="steps">
-            <li>In the Monzo app, open your account's statements and choose to export transactions.</li>
-            <li>Pick CSV and a date range that covers anything since your last import.</li>
-            <li>Save it to Files, then choose it here.</li>
-          </ol>
+          <h2>Getting the file from your bank</h2>
+          <p class="note">Download it on your phone, save it to Files, then tap <b>Choose a bank file</b>. Pick dates that cover everything since your last import. Overlapping is fine.</p>
+          <details class="bk"><summary>Monzo</summary><ol class="steps"><li>In the Monzo app, open your account's statements and choose to export transactions.</li><li>Pick <b>CSV</b> and the dates.</li><li>Save it to Files.</li></ol><p class="small">Best of all: Monzo's file has the baht amount, so the app learns Monzo's exchange rate from it.</p></details>
+          <details class="bk"><summary>Starling</summary><ol class="steps"><li>In the Starling app, open the account, then <b>Statements</b>.</li><li>Choose <b>Export</b>, pick <b>CSV</b> and the dates.</li><li>Save it to Files.</li></ol></details>
+          <details class="bk"><summary>Revolut</summary><ol class="steps"><li>On Home, tap the account's balance, then <b>Statement</b> (or ••• More › Statement).</li><li>Choose <b>Excel</b> and the dates.</li><li>Save it to Files.</li></ol><p class="small">If it only offers PDF, that can't be read here: paste those spends from your notes instead.</p></details>
+          <details class="bk"><summary>Wise</summary><ol class="steps"><li>Open the balance (for example GBP or THB), then <b>Statements and reports</b>.</li><li>Choose <b>CSV</b> or <b>Excel</b> and the dates (up to a year).</li><li>Save it to Files. Each currency balance is its own statement.</li></ol></details>
+          <details class="bk"><summary>Chase UK</summary><p class="small" style="margin:6px 0 0">Chase only gives PDF statements, which can't be read here. Add Chase card spends with the + button, or paste them from your notes.</p></details>
+          <details class="bk"><summary>Barclays, Lloyds, Halifax, HSBC, NatWest, Nationwide, Santander and others</summary><ol class="steps"><li>The banking apps usually only make PDFs, so log in to your bank's website instead (Safari is fine; tap <b>aA › Request Desktop Website</b> if the page is cut down).</li><li>Open the account and look for <b>Export</b> or <b>Download transactions</b>.</li><li>Choose <b>CSV</b> (sometimes called Excel or spreadsheet). If there's no CSV, <b>OFX</b>, <b>QIF</b>, <b>Quicken</b> or <b>Microsoft Money</b> files work too.</li></ol></details>
+          <details class="bk"><summary>What files work</summary><p class="small" style="margin:6px 0 0"><b>Works:</b> CSV (.csv, .txt), Excel (.xlsx), OFX and QFX (Quicken, Microsoft Money), QIF, and Trip money backups. The app finds the date, amount and description columns itself, including separate Paid in and Paid out columns.<br><b>Doesn't:</b> PDF statements, screenshots, and old Excel files (.xls): export CSV instead.<br>Some card statements show spending as a plus amount: the app spots that and says so, with a button to flip it if it guessed wrong.</p></details>
           <p class="small" id="lastImp" style="margin-top:10px"></p>
         </div>
         <div class="panel">
           <h2>Using it with mates</h2>
-          <p class="small" style="margin:4px 0 0">Everyone has their own private tracker on their own phone and imports their own bank export. Nobody else sees your payments.</p>
+          <p class="small" style="margin:4px 0 0">Everyone has their own private tracker on their own phone and imports their own bank file. Nobody else sees your payments.</p>
         </div>
       </div>
     </div>
@@ -306,7 +320,7 @@ td .in{min-height:44px;width:7em}
   <button class="tab" data-go="today" aria-current="page" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/></svg>Today</button>
   <button class="tab" data-go="activity" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Activity</button>
   <button class="tab add" id="addTab" type="button" aria-label="Add a spend"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg></span></button>
-  <button class="tab" data-go="bank" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10 12 4l9 6M5 10v8m4.5-8v8m5-8v8M19 10v8M3 20h18"/></svg>Bank</button>
+  <button class="tab" data-go="bank" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10 12 4l9 6M5 10v8m4.5-8v8m5-8v8M19 10v8M3 20h18"/></svg>Import</button>
   <button class="tab" data-go="more" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
 </nav>
 
@@ -318,6 +332,7 @@ td .in{min-height:44px;width:7em}
       <div>
         <div class="quick"><input class="in" id="qa" placeholder="80 pad thai · 1200 dinner split 3" autocomplete="off" enterkeyhint="done"><button class="mic" id="mic" type="button" aria-label="Speak it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
         <p class="preview" id="qaPrev">Type or say it the way you'd text it.</p>
+        <button class="link" type="button" data-go="bank" style="min-height:36px;padding:4px 0">Got a list in your notes? Paste them all at once</button>
       </div>
       <div class="chips" id="presets"></div>
       <div class="two">
@@ -447,10 +462,95 @@ function guess(text,mcat,isXfer,key){
  return MONZO[String(mcat||'').toLowerCase()]||'other'}
 
 /* ---------- CSV ---------- */
-function parseCSV(text){const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}else f+=c}if(f!==''||row.length){row.push(f);if(row.length>1||row[0]!=='')rows.push(row)}return rows}
+/* ---------- reading bank files: CSV, Excel, OFX and QIF from any bank ---------- */
+function parseCSV(text,dl){dl=dl||',';const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===dl){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);f='';if(row.length>1||row[0]!=='')rows.push(row);row=[]}else f+=c}if(f!==''||row.length){row.push(f);if(row.length>1||row[0]!=='')rows.push(row)}return rows}
+// commas, semicolons (European banks) or tabs: whichever the first lines use most
+function sniffDelim(text){const ls=text.split(/\r?\n/).filter(l=>l.trim()).slice(0,15);const n=d=>ls.reduce((a,l)=>a+l.split(d).length-1,0);return [[',',n(',')],[';',n(';')],['\t',n('\t')]].sort((a,b)=>b[1]-a[1])[0][0]}
 function tzOff(ms,tz){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ms));const g=k=>+p.find(x=>x.type===k).value;return Date.UTC(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'))-ms}catch(e){return 0}}
 function ukTs(d,t){const m=String(d).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return NaN;const [h,mi,s]=String(t||'12:00:00').split(':').map(Number);const g=Date.UTC(+m[3],+m[2]-1,+m[1],h||0,mi||0,s||0);return g-tzOff(g,'Europe/London')}
-function anyTs(s){s=String(s||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(m)return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||12),+(m[5]||0),+(m[6]||0)).getTime();m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);if(m)return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||12),+(m[5]||0)).getTime();const v=Date.parse(s);return isFinite(v)?v:NaN}
+const MONTHS={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+function mkTs(y,mo,d,h,mi,s){y=+y;if(y<100)y+=2000;mo=+mo;d=+d;if(!(mo>=1&&mo<=12&&d>=1&&d<=31&&y>1990&&y<2100))return NaN;const t=new Date(y,mo-1,d,h==null||h===''?12:+h,+(mi||0),+(s||0));return t.getDate()===d?t.getTime():NaN}
+// any date a bank writes: 2026-12-01, 01/12/2026 (day first unless mdy), 01.12.26, 1 Dec 2026, Dec 1, 2026, 20261201 (OFX), an Excel day number
+function anyTs(s,mdy){s=String(s??'').trim().replace(/\s+/g,' ');if(!s)return NaN;let m;
+ if(/^\d{5}(\.\d+)?$/.test(s)){const n=+s;if(n>30000&&n<80000){const d=new Date(Math.round((n-25569)*864e5));const fr=n%1;return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),fr?d.getUTCHours():12,fr?d.getUTCMinutes():0).getTime()}return NaN}
+ if(m=s.match(/^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2})?)?(?!\d)/))return mkTs(m[1],m[2],m[3],m[4],m[5],m[6]);
+ if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/))return mkTs(m[1],m[2],m[3],m[4],m[5],m[6]);
+ if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(?:,? (\d{1,2}):(\d{2})(?::(\d{2}))?)?/))return mdy?mkTs(m[3],m[1],m[2],m[4],m[5],m[6]):mkTs(m[3],m[2],m[1],m[4],m[5],m[6]);
+ if(m=s.match(/^(?:[a-z]{3,9},? )?(\d{1,2})(?:st|nd|rd|th)?[ \-]([a-z]{3,9})\.?[ \-,]+(\d{2,4})(?:,? (\d{1,2}):(\d{2})(?::(\d{2}))?)?/i)){const mo=MONTHS[m[2].toLowerCase()];if(mo)return mkTs(m[3],mo,m[1],m[4],m[5],m[6])}
+ if(m=s.match(/^(?:[a-z]{3,9},? )?([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})(?:,? (\d{1,2}):(\d{2})(?::(\d{2}))?)?/i)){const mo=MONTHS[m[1].toLowerCase()];if(mo)return mkTs(m[3],mo,m[2],m[4],m[5],m[6])}
+ return NaN}
+// is 03/04/2026 the 3rd of April or March the 4th? Look at the whole column: a first number over 12 means day first
+function detectMDY(vals){let d=0,m=0;for(const v of vals){const x=String(v??'').match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-]\d{2,4}/);if(!x)continue;if(+x[1]>12)d++;if(+x[2]>12)m++}return m>0&&d===0}
+// an amount as banks write it: -12.34, £12.34, (12.34), 12.34-, 12.34 DR, 1.234,56 (European)
+function amtOf(v){if(typeof v==='number')return v;let s=String(v??'').trim();if(!s)return NaN;let neg=false;
+ if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}
+ if(/\s*\b(dr|debit)\.?$/i.test(s)){neg=true;s=s.replace(/\s*\b(dr|debit)\.?$/i,'')}else s=s.replace(/\s*\b(cr|credit)\.?$/i,'');
+ s=s.replace(/[£$€฿₫]|\b[A-Z]{3}\b/g,'').replace(/\s/g,'');
+ if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}
+ if(/^[-+]?\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s)||/^[-+]?\d+,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');
+ if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s))return NaN;const n=parseFloat(s);return neg?-Math.abs(n):n}
+function pickCol(h,list,skip){for(const re of list){const i=h.findIndex((x,j)=>!(skip||[]).includes(j)&&re.test(x));if(i>-1)return i}return -1}
+// any bank's table (CSV or Excel rows): finds the header row (some banks put account details above it), or works the
+// columns out from what's in them when there's no header (HSBC and first direct), then reads date, amount and who
+function fromRows(rows,opts){opts=opts||{};
+ const hx=r=>r.map(x=>String(x??'').trim().toLowerCase());
+ const isHead=r=>{const h=hx(r);return h.some(x=>/date|datum|fecha|posted|^when$/.test(x))&&h.some(x=>/amount|value|paid out|paid in|money out|money in|debit|credit|withdraw|deposit|spent|received|^out$|^in$|betrag|bedrag|importe|montant/.test(x))};
+ const hi=rows.slice(0,25).findIndex(isHead);let h,body;
+ if(hi>-1){h=hx(rows[hi]);body=rows.slice(hi+1)}
+ else{body=rows.filter(r=>r.filter(x=>String(x??'').trim()).length>=2);const sample=body.slice(0,40);if(!sample.length)throw new Error('That file has no rows.');const w=Math.max(...sample.map(r=>r.length));h=new Array(w).fill('');
+  const share=(j,fn)=>sample.filter(r=>fn(r[j])).length/sample.length;let di=-1,ai=-1,ni=-1,best=0;
+  for(let j=0;j<w&&di<0;j++)if(share(j,v=>/\d/.test(String(v??''))&&isFinite(anyTs(v)))>.8)di=j;
+  for(let j=0;j<w&&ai<0;j++)if(j!==di&&share(j,v=>isFinite(amtOf(v)))>.8)ai=j;
+  for(let j=0;j<w;j++){if(j===di||j===ai)continue;const L=sample.reduce((a,r)=>a+String(r[j]??'').length,0);if(L>best&&share(j,v=>!isFinite(amtOf(v)))>.5){best=L;ni=j}}
+  if(di<0||ai<0)throw new Error("Couldn't find the dates and amounts in that file. Is it a list of transactions?");
+  h[di]='date';h[ai]='amount';if(ni>-1)h[ni]='description'}
+ const di=pickCol(h,[/^completed date$|^date completed$/,/^(transaction|trans\.?|posting|posted|booking|value) date$/,/^date$/,/date/,/datum|fecha|posted|^when$/]);
+ const ti=pickCol(h,[/^(time|completed time|transaction time)$/]);
+ const sgi=pickCol(h,[/^(debit\/credit|credit\/debit|dr\/cr|cr\/dr|credit debit indicator|direction|in\/out)$/]);
+ const ai=pickCol(h,[/^amount$/,/^amount \((gbp|£|eur|usd)\)$/,/^(transaction |billing )?amount/,/^value$/,/^(betrag|bedrag|importe|montant)/],[sgi]);
+ const oi=pickCol(h,[/^(paid out|money out|debit amount|debit|debits|withdrawals?|out|spent|amount out|outgoing)$/,/paid out|money out|debit|withdraw/],[sgi,ai]);
+ const ii=pickCol(h,[/^(paid in|money in|credit amount|credit|credits|deposits?|in|received|amount in|incoming)$/,/paid in|money in|credit|deposit/],[sgi,ai,oi]);
+ const ni=pickCol(h,[/^(merchant|merchant name|counter ?party|payee|name|description|transaction description|narrative|details|memo|particulars|beschreibung|omschrijving|verwendungszweck|concepto|libellé)$/,/merchant|counter ?party|payee|description|narrative|details|memo|name/,/reference/]);
+ const ri=pickCol(h,[/reference|memo|notes?/],[ni]);
+ const ci=pickCol(h,[/^(currency|ccy|curr|currency code)$/]);
+ const fi=pickCol(h,[/^fees?$|^fee amount$/]);
+ const sti=pickCol(h,[/^(state|status)$/]);
+ const tyi=pickCol(h,[/^(transaction )?type$|^category$/]);
+ if(di<0||(ai<0&&oi<0&&ii<0))throw new Error("Couldn't find date and amount columns in that file.");
+ const mdy=detectMDY(body.map(r=>r[di]));const raws=[];
+ for(const r of body){
+  if(!r||r.every(x=>!String(x??'').trim()))continue;
+  if(sti>-1&&/declined|reverted|failed|pending|cancel/i.test(r[sti]||''))continue;
+  const ts=anyTs(String(r[di]??'')+(ti>-1&&r[ti]?' '+r[ti]:''),mdy);if(!isFinite(ts))continue;
+  let a=ai>-1?amtOf(r[ai]):NaN;
+  if(!isFinite(a)){const o=oi>-1?amtOf(r[oi]):NaN,i=ii>-1?amtOf(r[ii]):NaN;if(!isFinite(o)&&!isFinite(i))continue;a=(isFinite(i)?Math.abs(i):0)-(isFinite(o)?Math.abs(o):0)}
+  if(sgi>-1){const s=String(r[sgi]||'').trim().toLowerCase();if(/^(d|dr|debit|out|outgoing)/.test(s))a=-Math.abs(a);else if(/^(c|cr|credit|in|incoming)/.test(s))a=Math.abs(a)}
+  const fee=fi>-1&&isFinite(amtOf(r[fi]))?Math.abs(amtOf(r[fi])):0;a-=fee;
+  if(!a)continue;
+  const nm=String((ni>-1?r[ni]:'')||(ri>-1?r[ri]:'')||'').trim();
+  raws.push({ts,a,cur:ci>-1&&/^[A-Za-z]{3}$/.test(String(r[ci]||'').trim())?String(r[ci]).trim().toUpperCase():(opts.cur||'GBP'),name:nm||'Payment',type:(tyi>-1?r[tyi]:'')+' '+(ri>-1?r[ri]:''),fee})}
+ // which way round: most banks show spending as minus, but some card statements (Amex and others) show it as plus
+ const canFlip=ai>-1&&sgi<0&&oi<0&&ii<0;let flip=opts.flip;
+ if(flip==null){flip=false;if(canFlip&&raws.length>=3&&raws.filter(x=>x.a>0).length/raws.length>=.75)flip=true}
+ if(flip&&canFlip)raws.forEach(x=>x.a=-x.a);
+ return {raws,flip:!!(flip&&canFlip),canFlip}}
+function fromOFX(t){
+ const cur=((t.match(/<CURDEF>\s*([A-Z]{3})/i)||[])[1]||'GBP').toUpperCase();const out=[];
+ const tag=(b,k)=>{const x=b.match(new RegExp('<'+k+'>\\s*([^<\\r\\n]*)','i'));return x?x[1].trim().replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>'):''};
+ for(const b of t.split(/<STMTTRN>/i).slice(1)){const a=amtOf(tag(b,'TRNAMT')),ts=anyTs(tag(b,'DTPOSTED')||tag(b,'DTUSER'));if(!isFinite(a)||!isFinite(ts)||!a)continue;
+  const fit=tag(b,'FITID').replace(/[^A-Za-z0-9_\-.~:@+]/g,'').slice(0,100);out.push({ts,a,cur,name:tag(b,'NAME')||tag(b,'MEMO')||tag(b,'PAYEE')||'Payment',type:tag(b,'TRNTYPE')+' '+tag(b,'MEMO'),fid:fit?'o_'+fit:''})}
+ return out}
+function fromQIF(t){const recs=[];let o={};
+ for(const l of t.split(/\r?\n/)){const k=l[0],v=l.slice(1).trim();if(k==='^'){if(o.d&&o.a)recs.push(o);o={}}else if(k==='D')o.d=v.replace(/'\s*/,'/');else if((k==='T'||k==='U')&&o.a==null)o.a=v;else if(k==='P')o.p=v;else if(k==='M')o.m=v}
+ if(o.d&&o.a)recs.push(o);const mdy=detectMDY(recs.map(x=>x.d));
+ return recs.map(x=>({ts:anyTs(x.d,mdy),a:amtOf(x.a),cur:'GBP',name:x.p||x.m||'Payment',type:x.m||''})).filter(x=>isFinite(x.ts)&&isFinite(x.a)&&x.a)}
+function rawToTx(raws){const seen={};return raws.map(x=>{const name=String(x.name||'Payment').trim().replace(/\s+/g,' ')||'Payment';const amt=+(+x.a).toFixed(2);
+ const base=x.fid||('g_'+norm(dayKey(x.ts)+' '+amt+' '+name).replace(/ /g,'_').slice(0,120));seen[base]=(seen[base]||0)+1;const id=x.fid&&seen[base]===1?base:base+'_'+seen[base];
+ const cur=(x.cur||'GBP').toUpperCase(),gbp=cur==='GBP'?amt:toGBP(amt,cur),hay=name+' '+(x.type||'');
+ const isX=/transfer|faster payment|standing order|\bbacs\b|^to |^from /i.test(hay),atm=/\batm\b|cash withdrawal|cash machine|cashpoint|^cash\b/i.test(hay);
+ const kind=amt<0?(atm?'cash':'spend'):/salary|payroll|\bwages?\b/i.test(hay)?'income':/payment received|thank you|direct debit payment|autopay/i.test(hay)?'skip':'refund';
+ const fee=kind==='cash'&&x.fee?+x.fee.toFixed(2):0,feeGbp=fee?+(cur==='GBP'?fee:toGBP(fee,cur)).toFixed(2):0;
+ return {id,ts:x.ts,name:title(name),sub:'',cat:guess(hay,'',isX,norm(name)),kind,method:isX?'transfer':'card',gbp:+gbp.toFixed(2),local:amt,cur,split:1,oneoff:false,settled:false,note:'',person:'',src:'csv',key:norm(name),...(fee?{fee,feeGbp}:{})}})}
 
 function fromMonzo(o){
  const id=(o['Transaction ID']||'').trim(),gbp=num(o['Amount']);if(!id||!isFinite(gbp)||!/^[A-Za-z0-9_\-.~:@+]{1,190}$/.test(id))return null;
@@ -475,23 +575,92 @@ function fromBackup(o){
  const ts=anyTs((o.date||'')+' '+(o.time||''));const gbp=num(o.gbp);if(!isFinite(ts)||!isFinite(gbp))return null;
  const kind=KINDS.some(k=>k[0]===o.kind)?o.kind:'spend';
  return {id,ts,name:o.name||'Payment',sub:o.sub||'',cat:CAT[o.category]?o.category:'other',kind,method:['card','cash','transfer'].includes(o.method)?o.method:'card',gbp,local:isFinite(num(o.local))?num(o.local):gbp,cur:(o.currency||'GBP').toUpperCase(),split:Math.max(1,Math.min(20,parseInt(o.split)||1)),oneoff:o.oneoff==='yes',settled:o.settled==='yes',note:o.note||'',person:o.person||'',src:o.source||'csv',fee:num(o.fee)||0,feeGbp:num(o.feegbp)||0,key:norm(o.name),edited:true}}
-function fromGeneric(h,rows){
- const find=re=>h.findIndex(x=>re.test(x));
- const di=find(/completed date|^date|started date|date/i),ai=find(/^amount$|amount \(gbp\)|^amount|value/i),ni=find(/description|^name|merchant|payee|counter ?party|details|reference/i),ci=find(/^currency$/i),fi=find(/^fee$/i),si=find(/^state$|status/i);
- if(di<0||ai<0)throw new Error("Couldn't find date and amount columns in that file.");
- const seen={};return rows.slice(1).map(r=>{
-  if(si>-1&&/declined|reverted|failed|pending/i.test(r[si]||''))return null;
-  const ts=anyTs(r[di]);let amt=num(r[ai]);if(!isFinite(ts)||!isFinite(amt))return null;if(fi>-1&&isFinite(num(r[fi])))amt-=Math.abs(num(r[fi]));
-  const cur=(ci>-1&&r[ci]?r[ci]:'GBP').trim().toUpperCase();const name=(ni>-1?r[ni]:'')||'Payment';
-  const base='g_'+norm(dayKey(ts)+' '+amt+' '+name).replace(/ /g,'_').slice(0,120);seen[base]=(seen[base]||0)+1;
-  const gbp=cur==='GBP'?amt:toGBP(amt,cur);const x=/transfer|to |from /i.test(name);
-  return {id:base+'_'+seen[base],ts,name:title(name.trim()),sub:'',cat:guess(name,'',false,norm(name)),kind:amt<0?(/atm|cash withdrawal/i.test(name)?'cash':'spend'):'refund',method:x?'transfer':'card',gbp:+gbp.toFixed(2),local:amt,cur,split:1,oneoff:false,settled:false,note:'',person:'',src:'csv',key:norm(name)}}).filter(Boolean)}
-function parseImport(text){
- const rows=parseCSV(text.replace(/^﻿/,''));if(rows.length<2)throw new Error('That file has no rows.');
- const h=rows[0].map(x=>x.trim());const obj=r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]));
+function parseImport(input,opts){opts=opts||{};let rows=input;
+ if(typeof input==='string'){const text=input.replace(/^﻿/,'');
+  if(/<OFX>|OFXHEADER/i.test(text.slice(0,4000))){const r=fromOFX(text);if(!r.length)throw new Error('No payments found in that OFX file.');return {src:'OFX file',list:rawToTx(r)}}
+  if(/^\s*!(Type|Account|Option)/i.test(text)){const r=fromQIF(text);if(!r.length)throw new Error('No payments found in that QIF file.');return {src:'QIF file',list:rawToTx(r)}}
+  rows=parseCSV(text,sniffDelim(text))}
+ if(!rows||rows.length<2)throw new Error('That file has no rows.');
+ const h=rows[0].map(x=>String(x??'').trim());const obj=r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]));
  if(h.includes('Transaction ID')&&h.includes('Amount'))return {src:'Monzo export',list:rows.slice(1).map(r=>fromMonzo(obj(r))).filter(Boolean)};
  if(h.includes('id')&&h.includes('gbp')&&h.includes('kind'))return {src:'Trip money backup',list:rows.slice(1).map(r=>fromBackup(obj(r))).filter(Boolean)};
- return {src:'bank CSV',list:fromGeneric(h,rows)}}
+ const g=fromRows(rows,opts);return {src:'Bank file',list:rawToTx(g.raws),flipped:g.flip,canFlip:g.canFlip}}
+
+/* Excel (.xlsx): a zip of XML files, opened here with the browser's own unzip (no library) */
+async function inflateRaw(u8){const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(s).arrayBuffer())}
+function unzip(buf){const u=new Uint8Array(buf),dv=new DataView(buf),td=new TextDecoder();let e=-1;
+ for(let i=u.length-22;i>=Math.max(0,u.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+ if(e<0)throw new Error('That file isn’t a readable Excel file.');
+ const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+ for(let k=0;k<n&&p+46<=u.length;k++){if(dv.getUint32(p,true)!==0x02014b50)break;const nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);
+  files[td.decode(u.subarray(p+46,p+46+nl))]={meth:dv.getUint16(p+10,true),csize:dv.getUint32(p+20,true),lo:dv.getUint32(p+42,true)};p+=46+nl+xl+cl}
+ return async name=>{const f=files[name];if(!f)return null;const ln=dv.getUint16(f.lo+26,true),lx=dv.getUint16(f.lo+28,true),st=f.lo+30+ln+lx,d=u.subarray(st,st+f.csize);return td.decode(f.meth===0?d:await inflateRaw(d))}}
+async function xlsxRows(buf){
+ if(typeof DecompressionStream==='undefined')throw new Error('This phone can’t open Excel files. Choose CSV when you export instead.');
+ const get=unzip(buf),P=s=>new DOMParser().parseFromString(s||'<x/>','application/xml'),ss=[];
+ const sx=await get('xl/sharedStrings.xml');if(sx)[...P(sx).getElementsByTagName('si')].forEach(si=>ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join('')));
+ let path='xl/worksheets/sheet1.xml';
+ try{const wb=P(await get('xl/workbook.xml')),rel=P(await get('xl/_rels/workbook.xml.rels')),sh=wb.getElementsByTagName('sheet')[0];
+  const rid=sh&&(sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));
+  const r=[...rel.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid);if(r){const t=r.getAttribute('Target');path=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}}catch(e){}
+ const sheet=await get(path);if(!sheet)throw new Error('That Excel file has no sheet I can read.');
+ const col=ref=>{let n=0;for(const ch of ref.replace(/[^A-Z]/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};const rows=[];
+ for(const row of P(sheet).getElementsByTagName('row')){const r=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),ref=c.getAttribute('r'),v=c.getElementsByTagName('v')[0];
+   const val=t==='s'?(v?ss[+v.textContent]??'':''):t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):(v?v.textContent:'');r[ref?col(ref):r.length]=val}
+  const a=Array.from(r,x=>x??'');if(a.some(x=>String(x).trim()))rows.push(a)}
+ return rows}
+// a chosen file: Excel by its first bytes (a zip), PDFs and old .xls refused with what to do instead, anything else read as text
+async function readImport(f){const buf=await f.arrayBuffer(),u=new Uint8Array(buf.slice(0,8));
+ if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46)throw new Error('That’s a PDF statement, which can’t be read. Export a CSV, Excel, OFX or QIF file instead (see “Getting the file” on this page), or paste the spends from your notes.');
+ if(u[0]===0x50&&u[1]===0x4b)return xlsxRows(buf);
+ if(u[0]===0xd0&&u[1]===0xcf)throw new Error('That’s an old-style Excel file (.xls). Export CSV instead.');
+ let text=new TextDecoder('utf-8').decode(buf);if(text.includes('�'))try{text=new TextDecoder('windows-1252').decode(buf)}catch(e){}
+ return text}
+
+/* ---------- cash spends pasted from your notes: "500 baht taxi", one per line ---------- */
+const DOWS={sun:0,mon:1,tue:2,tues:2,wed:3,weds:3,thu:4,thur:4,thurs:4,fri:5,sat:6};
+function noteYear(d,mo,y,base){const b=dayDate(base);let yr=y?(+y<100?2000+ +y:+y):b.getFullYear();if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return null;
+ if(!y&&new Date(yr,mo-1,d)>new Date(b.getFullYear(),b.getMonth(),b.getDate()+1))yr--;const t=new Date(yr,mo-1,d,12);return t.getDate()===d?dayKey(t.getTime()):null}
+// a date as you'd write it in notes: 1 Dec, Dec 1, 1/12, 01/12/26, Mon, Monday, today, yesterday (the last one before base)
+function noteDate(s,base){s=String(s||'').trim().toLowerCase().replace(/[:\-–—,.]+$/,'').trim();let m;
+ if(s==='today')return base;if(s==='yesterday')return addDays(base,-1);
+ const w=s.replace(/day$/,'').replace(/nes$/,'').replace(/rs$/,'r');
+ if(DOWS[w]!=null||DOWS[s]!=null){const wd=DOWS[w]!=null?DOWS[w]:DOWS[s];let k=base;for(let i=0;i<7;i++){if(dayDate(k).getDay()===wd)return k;k=addDays(k,-1)}}
+ s=s.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/,'');
+ if(m=s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})(?:\s+(\d{2,4}))?$/)){const mo=MONTHS[m[2]];return mo?noteYear(+m[1],mo,m[3],base):null}
+ if(m=s.match(/^([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{2,4}))?$/)){const mo=MONTHS[m[1]];return mo?noteYear(+m[2],mo,m[3],base):null}
+ if(m=s.match(/^(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?$/))return noteYear(+m[1],+m[2],m[3],base);
+ return null}
+const NOTE_CUR=/(baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|pounds?|kip|lak|ringgit|myr|euros?|eur|rm|b|d)\b|[£฿₫៛₭€$]/i;
+function hashStr(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)}
+// one spend from a line; null when there's no amount in it
+function parseNoteLine(s){
+ let t=s.replace(/\b7\s*-?\s*(?:11|eleven)\b/ig,'sevenelevenx');let split=null,hh=null,mm=0,refund=false,m;
+ if(m=t.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?\s+(?=\S)/i)||t.match(/^(\d{1,2})(?:\.(\d{2}))?\s*(am|pm)\s+(?=\S)/i)){let h=+m[1];const mi=+(m[2]||0),ap=(m[3]||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(h<24&&mi<60){hh=h;mm=mi;t=t.slice(m[0].length)}}
+ t=t.replace(/\b(?:split|between|shared?)\s*(?:by|between|with|among)?\s*(\d{1,2})\b(?:\s*(?:ways?|people|of us))?|\b(\d{1,2})\s*ways?\b|÷\s*(\d{1,2})/i,(x,a,b,c)=>{split=+(a||b||c);return ' '});
+ if(/^\s*\+/.test(t)||/\b(refund(ed)?|got back|paid (me )?back|money back)\b/i.test(t))refund=true;
+ const toks=[...t.matchAll(/(?:([£฿₫€$])\s*)?(\d+(?:[.,]\d+)*)(k\b)?(?:\s*(baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|pounds?|kip|lak|ringgit|myr|euros?|eur|rm|b|d)\b|\s*([£฿₫៛₭€$]))?/gi)].filter(x=>!/[a-z]/i.test(t[x.index-1]||''));
+ if(!toks.length)return null;
+ const withCur=toks.filter(x=>x[1]||x[4]||x[5]),val=x=>parseFloat(x[2].replace(/,(?=\d{3}\b)/g,'').replace(',','.'))*(x[3]?1e3:1);
+ const edge=toks.filter(x=>x.index<=1||x.index+x[0].length>=t.trimEnd().length);
+ const pick=withCur[0]||(edge.length?edge.sort((a,b)=>val(b)-val(a))[0]:toks.sort((a,b)=>val(b)-val(a))[0]);
+ const rest=(t.slice(0,pick.index)+' '+t.slice(pick.index+pick[0].length)).replace(/^\s*\+/,'');
+ const o=parseQuick(pick[0].trim()+' '+rest);if(o.amount==null||!(o.amount>0))return null;
+ const name=(o.name||'').replace(/sevenelevenx/ig,'7-Eleven').replace(/\b(refund(ed)?|got back|money back)\b/ig,'').replace(/\s+/g,' ').trim();
+ return {amount:o.amount,cur:o.cur,name:name?name[0].toUpperCase()+name.slice(1):'',split:split||o.split||1,meth:o.meth,hh,mm,refund}}
+function parseNotes(text,o){o=o||{};const base=today();let day=o.date||base;const list=[],skipped=[],seen={};
+ String(text||'').split(/\r?\n/).forEach((raw,li)=>{
+  const s=raw.replace(/^\s*(?:[-*•·–—]|\[[ xX]?\]|[☐☑✓✔]|\d{1,2}[.)](?=\s))\s*/,'').trim();if(!s)return;
+  const hd=noteDate(s,base);if(hd){day=hd;return}
+  let d=day,body=s,m=s.match(/^((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}|\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?)|today|yesterday)\s*[:\-–—,]?\s+(?=\S)/i);
+  if(m){const nd=noteDate(m[1],base);if(nd&&/\d/.test(s.slice(m[0].length))){d=nd;body=s.slice(m[0].length)}}
+  const p=parseNoteLine(body);if(!p){skipped.push(s);return}
+  const c=p.cur&&rate(p.cur)?p.cur:(o.cur||localCur()),name=p.name||'Cash spend';
+  const base0='n_'+hashStr(d+'|'+norm(s));seen[base0]=(seen[base0]||0)+1;
+  const ts=dayDate(d).getTime()+(p.hh!=null?p.hh*36e5+p.mm*6e4:12*36e5+li*1e3);
+  const g=+toGBP(p.amount,c).toFixed(2),sg=p.refund?1:-1;
+  list.push({id:base0+'_'+seen[base0],ts,name,sub:'',cat:p.refund?'other':guess(name,'',false,norm(name)),kind:p.refund?'refund':'spend',method:p.meth||'cash',gbp:sg*g,local:sg*p.amount,cur:c,split:p.refund?1:Math.max(1,Math.min(20,p.split)),oneoff:false,settled:false,note:'From your notes',person:'',src:'manual',key:norm(name),edited:true})});
+ return {list,skipped}}
 
 /* ---------- store ---------- */
 const chains={};
@@ -562,7 +731,7 @@ function renderToday(){
  $('#kpis').innerHTML=k.map(x=>'<div class="kpi"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b><span>'+esc(x[2])+'</span></div>').join('');
  drawBurn();
  const R=sorted().filter(t=>t.kind!=='skip').slice(0,6);
- $('#recent').innerHTML=R.length?R.map(rowHTML).join(''):'<div class="empty">Nothing yet. Import your Monzo CSV or add a cash spend.<div class="btns" style="margin-top:12px"><button class="btn" data-go="bank" type="button">Import Monzo</button><button class="btn ghost" data-add type="button">Add cash</button></div></div>';
+ $('#recent').innerHTML=R.length?R.map(rowHTML).join(''):'<div class="empty">Nothing yet. Import a bank file, paste spends from your notes, or add one.<div class="btns" style="margin-top:12px"><button class="btn" data-go="bank" type="button">Import</button><button class="btn ghost" data-add type="button">Add cash</button></div></div>';
  const cats=Object.entries(s.byCat).filter(x=>Math.abs(x[1])>=.005).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1e-9,...cats.map(x=>x[1]));const tot=cats.reduce((a,x)=>a+Math.max(0,x[1]),0);
  $('#catH').textContent=cats.length&&tot>0?'Most goes on '+CAT[cats[0][0]].n.toLowerCase()+' ('+Math.round(cats[0][1]/tot*100)+'%)':'Where it goes';
  $('#cats').innerHTML=cats.length?cats.map(([c,v])=>'<button class="bar" type="button" data-cat="'+c+'"><span>'+esc(CAT[c].n)+'</span><i style="width:'+Math.max(0,v/mx*100).toFixed(1)+'%;background:'+CAT[c].c+'"></i><b>'+esc(D(v))+'</b></button>').join(''):'<div class="empty">Spending by category shows here.</div>';
@@ -626,7 +795,7 @@ function renderActivity(){
  const oth=[...S.tx.values()].filter(t=>catOf(t)==='other'&&t.kind==='spend'&&!t.edited);
  $('#tidyRow').classList.toggle('hidden',!(S.cap.sample&&oth.length));$('#tidy').textContent='Sort '+oth.length+' uncategorised with Claude'}
 
-function renderBank(){const li=S.set.lastImport;$('#lastImp').textContent=li?'Last import '+fmtDay(dayKey(li.at))+' at '+hm(li.at)+': '+li.added+' new, '+li.dup+' already here.':'No imports yet.'}
+function renderBank(){const nc=$('#notesCur'),cur=nc.value||localCur();if(nc.options.length!==curs().length)fillCurSel(nc,cur);if(!$('#notesDate').value)$('#notesDate').value=today();const li=S.set.lastImport;$('#lastImp').textContent=li?'Last import '+fmtDay(dayKey(li.at))+' at '+hm(li.at)+': '+li.added+' new, '+li.dup+' already here.':'No imports yet.'}
 
 function renderSettings(){
  const used=new Set([...S.tx.values()].map(t=>t.cur).filter(c=>c&&c!=='GBP'));['THB','VND','KHR','USD'].forEach(c=>used.add(c));
@@ -657,7 +826,7 @@ function renderSettings(){
 /* ---------- navigation ---------- */
 function go(v){S.view=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.tab[data-go]').forEach(b=>{if(b.dataset.go===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});window.scrollTo(0,0);render()}
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+ const g=e.target.closest('[data-go]');if(g){if(g.closest('.scrim'))closeSheets();go(g.dataset.go);return}
  if(e.target.closest('[data-add]')){openAdd();return}
  const st=e.target.closest('[data-settle]');if(st){const t=S.tx.get(st.dataset.settle);if(t){putTx({...t,settled:true,edited:true});setUndo('Marked as paid back',()=>putTx({...t}));changed()}return}
  const row=e.target.closest('.row[data-id]');if(row){openEdit(row.dataset.id);return}
@@ -804,9 +973,10 @@ function countUI(){
   putTx(t);changed();setUndo(d>0?money(d,c)+' logged as untracked':'Added '+money(-d,c)+' starting cash',()=>delTx(t.id))})}
 
 /* import */
-async function doImport(text,fname){
+async function doImport(input,fname,opts){
  const box=$('#impRes');
- try{const {src,list}=parseImport(text);if(!list.length)throw new Error('No payments found in that file.');
+ try{if(input&&typeof input.then==='function')input=await input;
+  const {src,list,flipped,canFlip}=parseImport(input,opts);if(!list.length)throw new Error('No payments found in that file.');
   const added=[],dup=[],merged=[];
   for(const t of list){if(S.tx.has(t.id)){dup.push(t);continue}
    if(t.method==='card'&&t.kind==='spend'){const m=[...S.tx.values()].find(x=>x.src==='manual'&&x.method==='card'&&x.kind==='spend'&&x.cur===t.cur&&Math.abs(Math.abs(x.local)-Math.abs(t.local))<=Math.max(1,.02*Math.abs(t.local))&&Math.abs(diffDays(dayKey(x.ts),dayKey(t.ts)))<=1&&!merged.some(y=>y.id===x.id));
@@ -815,14 +985,34 @@ async function doImport(text,fname){
   merged.forEach(m=>delTx(m.id));added.forEach(putTx);
   S.set.lastImport={at:Date.now(),added:added.length,dup:dup.length,file:fname||src};putSet();
   const sp=added.filter(t=>t.kind==='spend').reduce((a,t)=>a+share(t),0);
-  box.innerHTML='<div class="res"><b>'+esc(src)+': '+added.length+' new</b><span class="small">'+dup.length+' already here'+(merged.length?' · '+merged.length+' hand-logged card spends merged':'')+(added.length?' · '+esc(D(sp))+' of new spending':'')+'</span>'+(added.length?'<div class="btns"><button class="btn" data-go="today" type="button">See today</button><button class="btn ghost" id="impU" type="button">Undo import</button></div>':'')+'</div>';
-  const u=$('#impU');u&&u.addEventListener('click',()=>{added.forEach(t=>delTx(t.id));merged.forEach(putTx);box.innerHTML='<div class="res"><b>Import undone</b></div>';changed()});
+  const undo=()=>{added.forEach(t=>delTx(t.id));merged.forEach(putTx);changed()};
+  box.innerHTML='<div class="res"><b>'+esc(src)+': '+added.length+' new</b><span class="small">'+dup.length+' already here'+(merged.length?' · '+merged.length+' hand-logged card spends merged':'')+(added.length?' · '+esc(D(sp))+' of new spending':'')+'</span>'+
+   (canFlip&&flipped?'<span class="small">This file shows spending as plus amounts, so they were read as spending.</span>':'')+
+   '<div class="btns">'+(added.length?'<button class="btn" data-go="today" type="button">See today</button><button class="btn ghost" id="impU" type="button">Undo import</button>':'')+(canFlip&&flipped&&added.length?'<button class="btn ghost" id="impF" type="button">Spending the wrong way round? Flip it</button>':'')+'</div></div>';
+  const u=$('#impU');u&&u.addEventListener('click',()=>{undo();box.innerHTML='<div class="res"><b>Import undone</b></div>'});
+  const fl=$('#impF');fl&&fl.addEventListener('click',()=>{undo();doImport(input,fname,{...(opts||{}),flip:!flipped})});
   changed()}
  catch(e){box.innerHTML='<div class="res err"><b>Couldn’t import that</b><span class="small">'+esc(e.message||String(e))+'</span></div>'}}
-$('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;f.text().then(t=>doImport(t,f.name));e.target.value=''});
+$('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;doImport(readImport(f),f.name);e.target.value=''});
 const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot')}));['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot')}));
-drop.addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)f.text().then(t=>doImport(t,f.name))});
+drop.addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)doImport(readImport(f),f.name)});
 $('#pasteGo').addEventListener('click',()=>{const v=$('#paste').value;if(v.trim())doImport(v,'pasted text')});
+
+/* notes */
+function notesOpts(){return {cur:$('#notesCur').value||localCur(),date:$('#notesDate').value||today()}}
+function notesPreview(){
+ const r=parseNotes($('#notesIn').value,notesOpts());const n=r.list.length;
+ $('#notesPrev').innerHTML=n||r.skipped.length?'<div class="nprev">'+r.list.slice(0,40).map(t=>'<div><span>'+esc(fmtDay(dayKey(t.ts)))+' · '+esc(t.name)+' · '+esc(CAT[catOf(t)].n)+(t.split>1?' ÷'+t.split:'')+(t.method==='card'?' · card':'')+'</span><b>'+(t.kind==='refund'?'+':'')+esc(money(Math.abs(t.local),t.cur))+'</b></div>').join('')+(n>40?'<div><span>and '+(n-40)+' more</span></div>':'')+'</div>'+(r.skipped.length?'<p class="small" style="margin:8px 0 0">No amount found, so left out: '+r.skipped.slice(0,5).map(x=>'“'+esc(x.slice(0,40))+'”').join(', ')+(r.skipped.length>5?' and '+(r.skipped.length-5)+' more':'')+'</p>':''):'';
+ const b=$('#notesGo');b.disabled=!n;b.textContent=n?'Add '+n+(n===1?' spend':' spends'):'Add spends';return r}
+$('#notesIn').addEventListener('input',notesPreview);$('#notesCur').addEventListener('change',notesPreview);$('#notesDate').addEventListener('change',notesPreview);
+$('#notesClip').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(t){const el=$('#notesIn');el.value=(el.value.trim()?el.value.trimEnd()+'\n':'')+t;notesPreview()}else toast('Nothing to paste')}catch(e){toast('Paste was blocked: press and hold in the box, then Paste')}});
+$('#notesGo').addEventListener('click',()=>{
+ const r=parseNotes($('#notesIn').value,notesOpts());const add=r.list.filter(t=>!S.tx.has(t.id)),dup=r.list.length-add.length;
+ add.forEach(putTx);changed();
+ const tot=add.reduce((a,t)=>a+share(t),0);
+ $('#notesRes').innerHTML='<div class="res"><b>Added '+add.length+(add.length===1?' spend':' spends')+(add.length?', '+esc(D(tot))+' your share':'')+'</b>'+(dup?'<span class="small">'+dup+' already added before, skipped</span>':'')+(add.length?'<div class="btns"><button class="btn" data-go="activity" type="button">See them</button><button class="btn ghost" id="notesU" type="button">Undo</button></div>':'')+'</div>';
+ const u=$('#notesU');u&&u.addEventListener('click',()=>{add.forEach(t=>delTx(t.id));changed();$('#notesRes').innerHTML='<div class="res"><b>Undone</b></div>'});
+ if(add.length){$('#notesIn').value='';notesPreview()}});
 
 /* export */
 function csv(){const cols=['id','date','time','name','sub','category','kind','method','gbp','local','currency','split','oneoff','settled','note','person','source','fee','feegbp'];const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
@@ -855,7 +1045,7 @@ use('sample').then(x=>{S.cap.sample=x||null;if(S.view==='today')renderToday();if
 use('downloads').then(x=>{S.cap.downloads=x||null});
 use('dictation').then(x=>{if(x)wireDict(x);else{const d=webDict();if(d)wireDict(d)}});
 setInterval(()=>{if(S.view==='today'&&!$$('.scrim.open').length)render()},60000);
-window.__tm={S,parseImport,parseQuick,stats,doImport};
+window.__tm={S,parseImport,parseQuick,parseNotes,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
 }
 </script>
 </body>

@@ -1453,6 +1453,27 @@ test("transport: fares added 23 Nov 2026 are sourced; a flight's lowest-seen far
       near(bal[me1.uid], P1.toGBP(50000, "IDR"), 0.02, "Dylan is owed half the difference");
       near(bal[me2.uid], -P1.toGBP(50000, "IDR"), 0.02);
     });
+    // group chats: the same groups; members post text, stickers and place cards; strangers can't read or post; only your own messages can be deleted
+    const cid1 = await P1.chatSend(gid, {x:"Sticky waterfall tomorrow? 🛵"});
+    const plc = {id:"osm-n123", n:"Bua Tong Sticky Waterfall", c:"cool", city:"Mae Taeng", lat:19.07, lng:99.08, t:["Waterfall"], s:[], tips:[], cc:"th"};
+    fb.tick(1000); const cid2 = await P2.chatSendPlace(gid, plc);
+    const chat2 = P1.chatList(await P1.frDb("GET", `groups/${gid}/chat`));
+    const cardIt = P3.chatPlaceOf(chat2[1].p);
+    const chatPeek = await status(P3.frDb("GET", `groups/${gid}/chat`));
+    const chatPost = await status(P3.frDb("PUT", `groups/${gid}/chat/zz`, {f:me3.uid, x:"hi", t:1}));
+    const chatForge = await status(P2.frDb("PUT", `groups/${gid}/chat/zz`, {f:me1.uid, x:"I owe Sam £50", t:1}));
+    const chatDelOther = await status(P2.chatDelete(gid, cid1));
+    const chatEmpty = await status(P1.frDb("PUT", `groups/${gid}/chat/zy`, {f:me1.uid, t:1}));
+    test("group chats: members send text, emojis and place cards; the card opens the place on a phone that hasn't loaded it", () => {
+      eq(chat2.map(m => [m.f, m.x || m.p.n]), [[me1.uid, "Sticky waterfall tomorrow? 🛵"], [me2.uid, "Bua Tong Sticky Waterfall"]]);
+      ok(typeof chat2[1].p.snap === "string" && cardIt && cardIt.n === "Bua Tong Sticky Waterfall" && cardIt.lat === 19.07, "the card carries the place " + JSON.stringify(cardIt));
+      eq(P3.findPlace("osm-n123") && P3.findPlace("osm-n123").n, "Bua Tong Sticky Waterfall", "and the details sheet can find it");
+    });
+    test("group chats: strangers can't read or post, nobody can post as someone else, delete another's message or send an empty one", () => {
+      eq([chatPeek, chatPost, chatForge, chatDelOther, chatEmpty], [401, 401, 401, 401, 401]);
+    });
+    await P2.chatDelete(gid, cid2);
+    test("group chats: you can delete your own message", () => eq(Object.keys(fb.root.groups[gid].chat || {}), [cid1]));
     const solo = await m1b.add({what:"Snack", amount:"10", cur:"GBP", by:me1.uid, to:[me1.uid]});
     const forOthers = await m1b.add({what:"Gift", amount:"10", cur:"GBP", by:me1.uid, to:[me2.uid]});
     const m1g = await P1.liveSplitModel(gid), gift = m1g.items.find(x => x.w === "Gift");

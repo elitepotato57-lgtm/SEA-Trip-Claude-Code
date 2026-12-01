@@ -52,6 +52,13 @@
             ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 30)"
           }
         },
+        "chat": {
+          ".write": "auth != null && !newData.exists() && root.child('owner').val() === auth.uid && root.child('groups').child($gid).child('members').child(auth.uid).exists()",
+          "$mid": {
+            ".write": "auth != null && root.child('groups').child($gid).child('members').child(auth.uid).exists() && ((!data.exists() && newData.child('f').val() === auth.uid) || (data.exists() && !newData.exists() && (data.child('f').val() === auth.uid || root.child('owner').val() === auth.uid)))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['f', 't']) && newData.child('t').val() <= now && (newData.child('x').exists() || newData.child('s').exists() || newData.child('p').exists()) && (!newData.child('x').exists() || (newData.child('x').isString() && newData.child('x').val().length <= 1000)) && (!newData.child('s').exists() || (newData.child('s').isString() && newData.child('s').val().length <= 40)) && (!newData.child('p').exists() || (newData.child('p').hasChildren(['id', 'n']) && (!newData.child('p').child('snap').exists() || (newData.child('p').child('snap').isString() && newData.child('p').child('snap').val().length < 6000)))))"
+          }
+        },
         "items": {
           "$iid": {
             ".write": "auth != null && root.child('groups').child($gid).child('members').child(auth.uid).exists()",

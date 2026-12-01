@@ -276,6 +276,7 @@ async function frPoll(){
       frMsgs = got;
       frMsgPopup();
       frSosCheck().catch(() => {});
+      if (typeof chatCheck === "function") chatCheck().catch(() => {});
     }
   } catch(e){}
   // someone added you to a live split group while Friends is open: show it
@@ -457,8 +458,9 @@ function renderFriendsPage(root = $("#pageview")){
       : `<p class="note">No friends yet. Tap <b>Add friend</b> at the top, send your code to your mates, or type theirs.</p>`}</div>
     <div class="tgrid fr-tiles">
       <a class="tool" href="#map" id="fr-go-map"><span class="ti">${icon("map")}</span><span><b>Map</b><small>See everyone on the map</small></span></a>
-      <a class="tool alt" href="#tools/friends-split"><span class="ti">${icon("cash")}</span><span><b>Split costs</b><small>Who owes who</small></span></a>
-      <a class="tool" href="#tools/friends-play"><span class="ti">${icon("spark")}</span><span><b>Play</b><small>Five games and the Trip tally</small></span></a>
+      <a class="tool alt chat-tile" href="#tools/friends-chats"><span class="ti">${icon("send")}</span><span><b>Group chats</b><small>Messages, stickers, places</small></span><span class="chat-badge" data-chatbadge="*" hidden></span></a>
+      <a class="tool" href="#tools/friends-split"><span class="ti">${icon("cash")}</span><span><b>Split costs</b><small>Who owes who</small></span></a>
+      <a class="tool alt" href="#tools/friends-play"><span class="ti">${icon("spark")}</span><span><b>Play</b><small>Five games and the Trip tally</small></span></a>
     </div></div>`;
   root.innerHTML = html;
   paintFriendsLive();
@@ -843,6 +845,7 @@ async function liveDeleteGroup(id){
   const me = await frMe(), g = await frDb("GET", `groups/${id}`) || {};
   await frDb("DELETE", `groups/${id}/n`);           // first, because only the developer may: anyone else stops here with nothing lost
   await Promise.all(Object.keys(g.items || {}).map(iid => frDb("DELETE", `groups/${id}/items/${iid}`)));
+  if (g.chat) await frDb("DELETE", `groups/${id}/chat`);
   const others = Object.keys(g.members || {}).filter(uid => uid !== me.uid);
   await Promise.all(others.map(uid => frDb("DELETE", `mygroups/${uid}/${id}`).catch(() => {})));
   await Promise.all(others.map(uid => frDb("DELETE", `groups/${id}/members/${uid}`)));

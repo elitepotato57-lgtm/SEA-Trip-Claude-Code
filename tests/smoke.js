@@ -483,7 +483,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await B.pg.evaluate(() => frPoll()); await B.pg.waitForTimeout(1500);
     const uidA = await A.pg.evaluate(() => frMyId()), uidB = await B.pg.evaluate(() => frMyId());
     const fb1 = await B.pg.evaluate(uid => ({row:(document.querySelector(`[data-frloc="${uid}"]`) || {}).textContent || "", col:getComputedStyle(document.querySelector(`[data-frav="${uid}"] .fr-av`)).getPropertyValue("--c").trim(), tiles:[...document.querySelectorAll(".fr-tiles .tool b")].map(b => b.textContent)}), uidA);
-    ok(/Seen just now/.test(fb1.row) && /^#/.test(fb1.col) && fb1.tiles.join() === "Map,Split costs,Play", "Sam's Friends page: Dylan in the list in his own colour, and Map / Split costs / Play as separate screens " + JSON.stringify(fb1));
+    ok(/Seen just now/.test(fb1.row) && /^#/.test(fb1.col) && fb1.tiles.join() === "Map,Group chats,Split costs,Play", "Sam's Friends page: Dylan in the list in his own colour, and Map / Group chats / Split costs / Play as separate screens " + JSON.stringify(fb1));
     await B.pg.click(`[data-frgo="${uidA}"]`); await B.pg.waitForTimeout(1500);
     // the glide takes longer on a busy machine: wait for the map to stop moving (up to 10 s) before checking what it shows
     await B.pg.waitForFunction(() => typeof map !== "undefined" && map && !map.isMoving(), null, {timeout:10000}).catch(() => {}); await B.pg.waitForTimeout(500);
@@ -531,6 +531,35 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     ok(opened && opened.name === "kata" && opened.img && !Object.keys((fb.root.msgs || {})[uidA] || {}).length, "Open shows the sticker and its name, and the message is deleted " + JSON.stringify(opened));
     await A.pg.click('#msgRoot [data-msg="done"]'); await A.pg.waitForTimeout(600);
     ok(!(await A.pg.$("#msgRoot")), "Close puts the popup away");
+    // group chats: Dylan starts one with Sam, sends text, an emoji and a sticker; Sam gets a banner, reads it and sends a place card back
+    await A.pg.goto(BASE + "#tools/friends"); await A.pg.waitForTimeout(1200);
+    ok(await A.pg.evaluate(() => !!document.querySelector('#pageview a[href="#tools/friends-chats"]')), "Friends has a Group chats tile");
+    await A.pg.goto(BASE + "#tools/friends-chats"); await A.pg.waitForTimeout(1500);
+    await A.pg.click("#chat-new"); await A.pg.fill("#chat-gname", "Chiang Mai crew"); await A.pg.click("#chat-gmake"); await A.pg.waitForTimeout(2500);
+    ok(await A.pg.evaluate(() => /^friends-chat\?g=/.test(ui.sub) && !!document.querySelector("#chat-in")), "a new group chat opens straight away");
+    await A.pg.fill("#chat-in", "Sticky waterfall tomorrow?"); await A.pg.click("#chat-go"); await A.pg.waitForTimeout(1500);
+    await A.pg.click("#chat-emo"); await A.pg.click('#chat-tray [data-emo="🔥"]'); await A.pg.click("#chat-go"); await A.pg.waitForTimeout(1500);
+    await A.pg.click("#chat-stk"); await A.pg.waitForTimeout(300); await A.pg.click("#chat-tray [data-stk]"); await A.pg.waitForTimeout(1800);
+    const ca = await A.pg.evaluate(() => ({n:document.querySelectorAll("#chat-list .chat-msg.me").length, big:!!document.querySelector("#chat-list .chat-txt.big"), stk:!!document.querySelector("#chat-list img.chat-stk"), w:document.documentElement.scrollWidth, bar:Math.round(document.querySelector("#chat-bar").getBoundingClientRect().bottom), tabs:Math.round(document.querySelector("nav.tabs").getBoundingClientRect().top)}));
+    if (process.env.SHOTS) await A.pg.screenshot({path:"/tmp/chatA.png"});
+    ok(ca.n === 3 && ca.big && ca.stk && ca.w <= 393 && ca.bar <= ca.tabs + 1 && ca.bar >= ca.tabs - 30, "Dylan's text, emoji (shown big) and sticker are in the chat, and the message box sits above the tab bar " + JSON.stringify(ca));
+    await B.pg.goto(BASE + "#map"); await B.pg.waitForTimeout(800);
+    await B.pg.evaluate(() => liveListGroups().then(() => frPoll())); await B.pg.waitForTimeout(2500);
+    const note = await B.pg.evaluate(() => { const n = document.querySelector("#chatNote .chat-note"); return n ? n.innerText.replace(/\s+/g, " ") : ""; });
+    ok(/Chiang Mai crew/.test(note), "Sam gets a banner on whatever screen he's on: " + JSON.stringify(note));
+    await B.pg.click("#chatNote [data-chatgo]"); await B.pg.waitForTimeout(2500);
+    const cb = await B.pg.evaluate(() => ({txt:[...document.querySelectorAll("#chat-list .chat-txt")].map(x => x.textContent), stk:!!document.querySelector("#chat-list img.chat-stk"), who:(document.querySelector("#chat-list .chat-who") || {}).textContent}));
+    ok(cb.txt.includes("Sticky waterfall tomorrow?") && cb.txt.includes("🔥") && cb.stk && cb.who, "Open takes Sam to the chat, with all three " + JSON.stringify(cb));
+    await B.pg.evaluate(() => openDetail(SURF[0].id)); await B.pg.waitForTimeout(800);
+    await B.pg.click("#sheetRoot #dtChat"); await B.pg.waitForTimeout(1500);
+    await B.pg.click("#sheetRoot [data-chsend]"); await B.pg.waitForTimeout(2500);
+    const surfName = await B.pg.evaluate(() => SURF[0].n);
+    await A.pg.waitForTimeout(2500);
+    ok(await A.pg.evaluate(n => [...document.querySelectorAll("#chat-list .chat-place b")].some(b => b.textContent === n), surfName), "a place Sam sends from its details turns up on Dylan's open chat as a card");
+    if (process.env.SHOTS){ await A.pg.screenshot({path:"/tmp/chatA2.png"}); await B.pg.screenshot({path:"/tmp/chatB.png"}); }
+    await A.pg.click("#chat-list .chat-place"); await A.pg.waitForTimeout(1000);
+    ok(await A.pg.evaluate(n => (document.querySelector("#sheetRoot #sheet-title") || {}).textContent === n, surfName), "tapping the card opens the place");
+    await A.pg.evaluate(() => closeDetail());
     await A.pg.goto(BASE + "#tools/developer"); await A.pg.waitForTimeout(2500);
     await A.pg.fill("#fr-dev [data-stkname]", "Cooked"); await A.pg.press("#fr-dev [data-stkname]", "Enter"); await A.pg.waitForTimeout(2000);
     ok(Object.values(fb.root.stickerIndex || {}).includes("Cooked"), "a developer renames a sticker by typing over its name in Tools › Developer");

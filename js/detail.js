@@ -465,6 +465,7 @@ function detailActions(it, ref){
       <div class="dt-small">
         <button class="btn small" type="button" data-save="${esc(it.id)}" aria-pressed="${isSaved(it.id)}">${icon("bookmark","i s")}<span id="dtSaveTxt">${isSaved(it.id) ? "Saved" : "Save"}</span></button>
         <button class="btn small" type="button" id="dtShare">${icon("share","i s")}Share</button>
+        ${frCfg() ? `<button class="btn small" type="button" id="dtChat">${icon("send","i s")}Send to a chat</button>` : ""}
         <a class="btn small" href="${esc(satLink(it.lat, it.lng, it.ap ? 16 : 18))}" target="_blank" rel="noopener">${icon("layers","i s")}Satellite</a>
         <button class="btn small" type="button" id="dtMap">${icon("map","i s")}On the map</button>
         ${far ? "" : `<button class="btn small" type="button" id="dtPoint">${icon("nav","i s")}Point me there</button><button class="btn small" type="button" id="dtPlan">${icon("route","i s")}Plan a journey</button>`}
@@ -479,6 +480,7 @@ function detailActions(it, ref){
     <a class="btn" href="${esc(L_apple(it))}" target="_blank" rel="noopener">${icon("nav")}Apple Maps</a>
     <button class="btn" type="button" id="dtMap">${icon("map")}Show on map</button>
     <button class="btn" type="button" data-save="${esc(it.id)}" aria-pressed="${isSaved(it.id)}">${icon("bookmark")}<span id="dtSaveTxt">${isSaved(it.id) ? "Saved" : "Save"}</span></button>
+    ${frCfg() ? `<button class="btn" type="button" id="dtChat">${icon("send")}Send to a chat</button>` : ""}
     ${it.c === "move" || it.c === "ess" ? "" : `<a class="btn" href="${esc(L_google(it.n + " " + it.city + " reviews"))}" target="_blank" rel="noopener">${icon("ext")}Read reviews</a>`}
     <a class="btn" href="${esc(satLink(it.lat, it.lng, it.ap ? 16 : 18))}" target="_blank" rel="noopener">${icon("layers")}Satellite view</a>
     ${!far ? `<button class="btn" type="button" id="dtPlan">${icon("route")}Plan a journey here</button>` : ""}
@@ -577,6 +579,7 @@ function openDetail(id){
   const sayAd = $("#sayAddr"); if (sayAd) sayAd.onclick = () => speak(it.ad, "th");
   $("#dtMap").onclick = () => { closeDetail(); if (it.c !== "ess" && !ui.mapCats.has(it.c)) ui.mapCats.add(it.c); if (it.c === "ess"){ const e = essOfKind(it.k); if (e) ui.essKinds.add(e.id); } ui.mapSaved = false; ui.mapMode = "map"; ui.mapSel = it.id; flyTo(it, 16); go("#map"); };
   const shr = $("#dtShare"); if (shr) shr.onclick = () => shareIt(it);
+  const sch = $("#dtChat"); if (sch) sch.onclick = () => chatShareSheet(it);
   const drv = $("#dtDriver"); if (drv) drv.onclick = () => openDriverCard(it);
   const pt = $("#dtPoint"); if (pt) pt.onclick = () => pointMe(it);
   const plan = $("#dtPlan"); if (plan) plan.onclick = () => { closeDetail(); ui.tp.to = {n:it.n, lat:it.lat, lng:it.lng}; ui.tp.sel = 0; go("#tools/transport"); };

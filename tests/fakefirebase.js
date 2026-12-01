@@ -53,6 +53,14 @@ function makeFake(){
       if (p[2] === "members" && p.length === 4) return (isMember && isAdmin) || (isMember && get(p) === undefined && val != null) || (get(["groups", a]) === undefined && p[3] === uid);
       if (p[2] === "n" && p.length === 3) return isMember && (val != null || isAdmin);
       if (p[2] === "items" && p.length === 4) return isMember;
+      // group chats: members post as themselves; you delete your own messages; the owner can clear the whole chat
+      if (p[2] === "chat" && p.length === 3) return isMember && isAdmin && val == null;
+      if (p[2] === "chat" && p.length === 4){
+        if (!isMember) return false;
+        const cur = get(p);
+        if (cur === undefined) return !!val && val.f === uid && val.t <= now && !!(val.x || val.s || val.p) && (!val.x || (typeof val.x === "string" && val.x.length <= 1000)) && (!val.p || (val.p.id && val.p.n && (!val.p.snap || (typeof val.p.snap === "string" && val.p.snap.length < 6000))));
+        return val == null && (cur.f === uid || isAdmin);
+      }
       if (p[2] === "ff" && p.length === 3) return isMember && (val == null || (typeof val === "string" && val.length <= 80));      // the Trip tally's shared forfeit
       return false;
     }

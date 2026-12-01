@@ -102,3 +102,10 @@ Until you do, starting a game says "Firebase said no".
 
 From then on only your phone can delete a split-costs group or take someone out of one; the database refuses everyone else,
 including other developers. Until step 2 is done, nobody can delete groups.
+
+## Group chats (1 Dec 2026)
+
+Group chats (Tools › Friends › Group chats) need the new rules: re-publish `firebase/database.rules.json`
+(Realtime Database › Rules › delete everything › paste › **Publish**). They add `chat` inside `groups`: only people in a
+group can read or post in its chat, each message is posted as yourself, and you can only delete your own.
+Until the rules are re-published, sending a chat message says "Firebase said no".
