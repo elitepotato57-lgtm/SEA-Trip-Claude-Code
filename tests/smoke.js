@@ -378,6 +378,19 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   await page.click("#navLift0"); await page.waitForTimeout(300);
   ok(await page.evaluate(() => S.navLift === 0 && document.getElementById("tabs").getBoundingClientRect().bottom <= innerHeight), "Put it back returns the bar to the bottom");
 
+  // Tools › Trip money: the budgeting page opens inside the app, works without Claude, and links back
+  await page.goto(BASE + "#tools"); await page.waitForTimeout(800);
+  ok(await page.evaluate(() => !!document.querySelector('#pageview a[href="money/"]')), "Tools has the Trip money tile");
+  {
+    const p2 = await page.context().newPage(); const errs = []; p2.on("pageerror", e => errs.push(e.message));
+    await p2.setViewportSize({width:393, height:852}); await p2.goto(BASE + "money/"); await p2.waitForTimeout(1500);
+    const tm = await p2.evaluate(() => ({left:!!document.querySelector("#left"), back:!!document.querySelector('a[href="../#tools"]'), sync:document.querySelector("#sync").textContent, w:document.documentElement.scrollWidth}));
+    await p2.click("#addTab"); await p2.fill("#qa", "80 pad thai"); await p2.waitForTimeout(200); await p2.click("#aGo"); await p2.waitForTimeout(400);
+    const n = await p2.evaluate(() => window.__tm.S.tx.size);
+    ok(tm.left && tm.back && /This device only/.test(tm.sync) && tm.w <= 393 && n === 1 && !errs.length, "Trip money works inside the app, saved on the phone " + JSON.stringify({tm, n, errs}));
+    await p2.close();
+  }
+
   // Camera translator: switched off (it needed a paid Google service); Tools has no tile, an old link asks for nothing and explains the free phone apps
   await page.goto(BASE + "#tools"); await page.waitForTimeout(600);
   ok(await page.evaluate(() => !document.querySelector('#pageview a[href="#tools/camera"]')), "no camera translator tile in Tools");

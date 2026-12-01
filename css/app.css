@@ -1062,3 +1062,6 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pt-arrow{width:min(62vw,240px);height:min(62vw,240px);fill:var(--move);stroke:var(--ink);stroke-width:2;stroke-linejoin:round;transition:transform .25s ease-out}
 .pt-dist{font-size:calc(40px * var(--ts,1));font-weight:800;color:var(--ink)}
 .pt-turn{font-size:calc(19px * var(--ts,1));font-weight:600;color:var(--muted);min-height:1.3em}
+.sp-addh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sp-openrow{gap:8px}
+#sp-mic.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}

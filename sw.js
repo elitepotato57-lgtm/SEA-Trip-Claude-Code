@@ -1,5 +1,5 @@
 // Keeps the app working offline, but always shows the newest version when there's signal.
-const APP = "sea-trip-app-v2-47";        // the app itself: bump this name when the files below change
+const APP = "sea-trip-app-v2-48";        // the app itself: bump this name when the files below change
 const TILES = "sea-trip-tiles-v2";      // street-map and satellite tiles you have already looked at
 const PLACES = "sea-trip-places-v1";    // the parts of the places database you have already opened
 const MEDIA = "sea-trip-media-v1";      // funny mode's video and sounds: kept across updates, so the intro never has to download again
@@ -7,7 +7,7 @@ const PACKS = "sea-trip-packs-v1";      // cities saved for offline in Tools > O
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./config.js",
   "./css/app.css", "./js/data.js", "./js/core.js", "./js/design.js", "./js/places.js", "./js/estimate.js", "./js/shell.js", "./js/lists.js", "./js/map.js", "./js/ask.js",
   "./js/transport.js", "./js/tools.js", "./js/camera.js", "./js/tools-more.js", "./js/ask-more.js", "./js/split.js", "./js/friends.js", "./js/games.js", "./js/funny.js", "./js/offline.js", "./js/docs.js", "./js/trips.js", "./js/detail.js", "./js/road.js", "./js/boot.js",
-  "./vendor/maplibre-gl.js", "./vendor/maplibre-gl.css", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs",
+  "./money/index.html", "./vendor/maplibre-gl.js", "./vendor/maplibre-gl.css", "./vendor/pdfjs/pdf.min.mjs", "./vendor/pdfjs/pdf.worker.min.mjs",
   "./img/hero-gaffs.jpg", "./img/hero-munch.jpg", "./img/hero-activities.jpg", "./img/hero-tools.jpg", "./img/hero-discover.jpg", "./img/ben-wave.png", "./img/tom-fried.jpg", "./img/tom-aid-ping.png",
   // typical photos for places that have none of their own (js/detail.js KIND_PHOTO), so toilets and ATMs show one offline too
   "./img/kind/airport.jpg", "./img/kind/atm.jpg", "./img/kind/bakery.jpg", "./img/kind/bar.jpg", "./img/kind/beach.jpg", "./img/kind/bike.jpg", "./img/kind/bus.jpg", "./img/kind/cafe.jpg", "./img/kind/campsite.jpg", "./img/kind/carrental.jpg", "./img/kind/cave.jpg", "./img/kind/climbing.jpg", "./img/kind/club.jpg", "./img/kind/convenience.jpg", "./img/kind/cooking.jpg", "./img/kind/culture.jpg", "./img/kind/dessert.jpg", "./img/kind/dive.jpg", "./img/kind/fastfood.jpg", "./img/kind/ferry.jpg", "./img/kind/foodcourt.jpg", "./img/kind/fuel.jpg", "./img/kind/historic.jpg", "./img/kind/hospital.jpg", "./img/kind/hostel.jpg", "./img/kind/hotel.jpg", "./img/kind/hotspring.jpg", "./img/kind/laundry.jpg", "./img/kind/liquor.jpg", "./img/kind/luggage.jpg", "./img/kind/mall.jpg", "./img/kind/massage.jpg", "./img/kind/metro.jpg", "./img/kind/motel.jpg", "./img/kind/muaythai.jpg", "./img/kind/nationalpark.jpg", "./img/kind/park.jpg", "./img/kind/pharmacy.jpg", "./img/kind/police.jpg", "./img/kind/post.jpg", "./img/kind/resort.jpg", "./img/kind/restaurant.jpg", "./img/kind/sim.jpg", "./img/kind/supermarket.jpg", "./img/kind/taxi.jpg", "./img/kind/themepark.jpg", "./img/kind/toilet.jpg", "./img/kind/tour.jpg", "./img/kind/train.jpg", "./img/kind/viewpoint.jpg", "./img/kind/water.jpg", "./img/kind/waterfall.jpg", "./img/kind/wifi.jpg", "./img/kind/zoo.jpg"];
@@ -44,6 +44,16 @@ const MAP_HOSTS = /^tiles\.openfreemap\.org$|^server\.arcgisonline\.com$/;
 // The app page itself: get the latest from the internet first; fall back to the saved copy with no signal.
 async function pageFirst(req){
   const cache = await caches.open(APP);
+  // Trip money (money/) is a page of its own: kept under its own name, never in place of the app's page
+  if (/\/money\/(index\.html)?$/.test(new URL(req.url).pathname)){
+    try {
+      const res = await Promise.race([fetch(req.url, {cache: "no-cache", credentials: "same-origin"}), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 5000))]);
+      if (res && res.ok){ cache.put("./money/index.html", res.clone()).catch(() => {}); return res; }
+      throw new Error("bad response");
+    } catch (err) {
+      return (await cache.match("./money/index.html")) || (await cache.match("./money/")) || new Response("Offline and not saved yet. Open Trip money once with signal.", {status: 503});
+    }
+  }
   try {
     const res = await Promise.race([
       fetch(req.url, {cache: "no-cache", credentials: "same-origin"}),

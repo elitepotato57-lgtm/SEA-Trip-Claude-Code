@@ -49,6 +49,8 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
 - Surf: `D.surf` (hand-researched surf breaks with sources and photos in `img/surf/`, written by `node tools/surf-spots.js`) becomes
   `SURF` in `js/places.js`. Activities › Surf opens the map in surf mode (`ui.mapSurf`, `openSurfMap`). The wave forecast (`surfNow`,
   Open-Meteo, free) and the Surfline button are in `js/tools-more.js`. Surfline has no open data: never scrape it. No schools or shops.
+- **Trip money** (Dylan, 1 Dec 2026): `money/index.html`, the budgeting page first made as a Claude artifact ("Trip Money"), copied in as its own page and opened from the Tools tile (`href:"money/"`). Without Claude's runtime it saves in localStorage (`tripmoney.v1`), uses the phone's speech recognition (`webDict`), downloads CSV backups itself and links back with ‹ App. sw.js keeps it under `./money/index.html` (never in place of the app page).
+- Split costs by voice (Dylan, 1 Dec 2026): **Say one** / **Say it** in the payment form (`splitParseSpeech` in js/split.js, pure and tested): what it was for, the total, who paid, who owes what (custom split with the rest to the payer) or who it's split with; it only fills the form.
 - `js/friends.js`: Tools › Friends: friends list, friends on the main map (only while the map's Friends chip is on: `ui.mapFriends === true`,
   off on every start), live split (embedded `splitSectionHTML`), sticker messages (`msgs/`: a "Sam sent you a message" popup on any
   screen, `frMsgPopup`; Open shows the sticker and its name, then deletes it). `boot.js` starts `frLoop`, so messages and game invites

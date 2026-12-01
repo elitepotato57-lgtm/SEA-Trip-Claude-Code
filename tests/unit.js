@@ -720,7 +720,7 @@ test("split costs: custom amounts must add up to the total, and they change who 
 test("Tools: the order Dylan asked for, and Split costs only in Friends", () => {
   // the life-on-the-road tools (js/road.js) are experiments: their tiles come after the others, and only when switched on
   const road = ["fair", "headsup", "events", "journal", "visa"], ids = A.toolsInOrder().map(t => t.id);
-  eq(ids.filter(id => !road.includes(id)), ["friends", "translate", "currency", "emergency", "docs", "trips", "wifi", "weather", "deals", "guide", "assistant", "transport"]);
+  eq(ids.filter(id => !road.includes(id)), ["friends", "translate", "currency", "money", "emergency", "docs", "trips", "wifi", "weather", "deals", "guide", "assistant", "transport"]);
   eq(ids.filter(id => road.includes(id)), process.env.SEA_EXP === "all" ? road : []);
 });
 test("questions: costs, journey times, distances", () => {
@@ -1286,6 +1286,18 @@ test("transport: fares added 23 Nov 2026 are sourced; a flight's lowest-seen far
     const s = A.DOC_SECTIONS.find(x => x.id === "flight"), t = "LHR → BKK, 26 Nov";
     const g = A.docTrips(s, [{name:`E-ticket · Dylan Murphy · ${t}`, trip:t}, {name:`Boarding pass · Sam Jones · ${t}`, trip:t}, {name:`Boarding pass · Dylan Murphy · ${t}`, trip:t}]);
     eq(g[0][1].map(d => d.name.split(" · ").slice(0, 2).join(" · ")), ["Boarding pass · Dylan Murphy", "E-ticket · Dylan Murphy", "Boarding pass · Sam Jones"]);
+  });
+  test("split costs by voice: what it was for, how much, who paid and who owes what", () => {
+    const P = [{id:"d", name:"Dylan"}, {id:"s", name:"Sam Jones"}, {id:"b", name:"Ben"}], say = t => A.splitParseSpeech(t, P, "d");
+    const a = say("I paid 900 baht for dinner, Sam owes me 300 and Ben owes me 300");
+    eq([a.what, a.amt, a.cur, a.by, a.mode, a.cust], ["Dinner", "900", "THB", "d", "custom", {s:300, b:300, d:300}]);
+    const b = say("Ben paid 1200 for the taxi split with me and Sam");
+    eq([b.what, b.amt, b.by, b.mode, b.to.slice().sort()], ["Taxi", "1200", "b", "equal", ["b", "d", "s"]]);
+    eq(say("600 baht for beers, Sam and Ben owe me 200 each").cust, {s:200, b:200, d:200});
+    const c = say("Taxi to the airport 450 baht split between Sam and Ben");
+    eq([c.what, c.amt, c.cur, c.to], ["Taxi to the airport", "450", "THB", ["s", "b"]]);
+    eq(say("I paid £30 for the boat, Sam owes 10").cust, {s:10, d:20});
+    const d = say("Sam owes me 200 for the hostel"); eq([d.amt, d.to, d.by], ["200", ["s"], "d"]);
   });
   // asking once: a recent position is shared instead of asking the phone again, and one microphone recogniser is reused
   {

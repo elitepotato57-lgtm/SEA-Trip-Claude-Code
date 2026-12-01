@@ -128,7 +128,77 @@ function splitSummary(){
    One section for two kinds of tally: "On this phone" (S.split, shared by link) and live groups with friends (Firebase,
    js/friends.js: everyone in the group adds payments and sees the same tally). Both go through a small "model".
    It shows on Tools › Split costs (with its own header) and inside Tools › Friends (live groups only). */
-const splitUi = {to:null, by:"", cur:"", what:"", amt:"", key:"", newGroup:false, tab:"tally", mode:"equal", cust:{}, adding:false};
+/* ---------- saying a payment (Dylan, 1 Dec 2026) ----------
+   "I paid 900 baht for dinner, Sam owes me 300 and Ben owes me 300", "Ben paid 1200 for the taxi split with me and Sam",
+   "600 baht for beers, Sam and Ben owe me 200 each". Pure (tested): people = [{id, name}], me = the id of whoever "I" is.
+   Returns {what, amt, cur, by, to:[ids], mode:"equal"|"custom", cust:{id: amount}} with only what was heard. */
+const SPLIT_CUR_WORDS = [[/^(baht|bart|bhat|thb|฿)$/, "THB"], [/^(pounds?|quid|gbp|£)$/, "GBP"], [/^(dollars?|bucks|usd|\$)$/, "USD"], [/^(euros?|eur|€)$/, "EUR"],
+  [/^(dong|vnd|₫)$/, "VND"], [/^(riels?|khr)$/, "KHR"], [/^(kip|lak)$/, "LAK"], [/^(ringgit|rm|myr)$/, "MYR"], [/^(rupiah|idr|rp)$/, "IDR"], [/^(sgd)$/, "SGD"], [/^(aud)$/, "AUD"]];
+const splitCurWord = w => { for (const [re, c] of SPLIT_CUR_WORDS) if (re.test(w)) return c; return ""; };
+function splitParseSpeech(text, people, me){
+  let t = " " + String(text || "").toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/[£$€฿₫]/g, m => " " + m + " ").replace(/[.,!?;:](?!\d)/g, " , ") + " ";
+  const out = {to:[], cust:{}};
+  const NUM = "(\\d+(?:\\.\\d+)?)(k)?(?![\\d.])";
+  const val = (n, k) => +n * (k ? 1000 : 1);
+  // names: the full name, or the first word of it (the phone hears "Sam", the group says "Sam Jones")
+  const pats = people.map(p => {
+    const full = String(p.name || "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").trim(), first = full.split(" ")[0];
+    return {id:p.id, re:new RegExp("\\b(" + [full, first].filter((x, i, a) => x && x.length > 1 && a.indexOf(x) === i).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "g")};
+  }).filter(p => String(p.re) !== "/\\b()\\b/g");
+  const curNear = sfx => { const w = (sfx || "").trim().split(/\s+/)[0] || ""; return splitCurWord(w); };
+  // who paid
+  const pm = t.match(/\b(i|we)\s+(?:just\s+)?(?:paid|spent|got|bought|covered)\b/);
+  for (const p of pats){ p.re.lastIndex = 0; const m = new RegExp(p.re.source + "\\s+(?:just\\s+)?(?:paid|spent|got|bought|covered)\\b").exec(t); if (m && (!pm || m.index < pm.index)){ out.by = p.id; break; } }
+  if (!out.by && (pm || /\bowes? me\b|\bowe me\b/.test(t)) && me) out.by = me;
+  // amounts tied to a person: "Sam owes (me) 300", "Sam 300", "300 for Sam"; "each" after a list of names
+  const used = [];
+  for (const p of pats){
+    if (p.id === out.by) continue;
+    p.re.lastIndex = 0; let m;
+    while ((m = p.re.exec(t))){
+      const after = t.slice(m.index + m[0].length, m.index + m[0].length + 26);
+      const a = new RegExp("^\\s*(?:owes?|owe|needs to pay|has to pay|pays?|should pay|is)?\\s*(?:me|you)?\\s*(?:[£$€฿₫]\\s*)?" + NUM + "(?!\\s*(?:each|[a-z]+\\s+each)\\b)\\s*([a-z£$€฿₫]+)?").exec(after);
+      if (a){ out.cust[p.id] = val(a[1], a[2]); used.push(m.index + m[0].length + a.index); if (!out.cur) out.cur = splitCurWord(a[3] || ""); if (!out.to.includes(p.id)) out.to.push(p.id); continue; }
+      if (!out.to.includes(p.id)) out.to.push(p.id);
+    }
+  }
+  const each = new RegExp("(?:[£$€฿₫]\\s*)?" + NUM + "\\s*([a-z£$€฿₫]+)?\\s+each\\b").exec(t);
+  if (each){ const v = val(each[1], each[2]); used.push(each.index); out.to.filter(id => id !== out.by && out.cust[id] == null).forEach(id => out.cust[id] = v); if (!out.cur) out.cur = splitCurWord(each[3] || ""); }
+  // the total: the first number that isn't someone's part
+  const nre = new RegExp("(?:([£$€฿₫])\\s*)?" + NUM + "\\s*([a-z£$€฿₫]+)?", "g"); let n;
+  while ((n = nre.exec(t))){
+    if (used.some(u => Math.abs(u - n.index) <= 3) || (each && n.index >= each.index && n.index <= each.index + each[0].length)) continue;
+    const v = val(n[2], n[3]); if (Object.values(out.cust).includes(v) && Object.keys(out.cust).length) { /* "200 each" said twice */ }
+    out.amt = v; if (!out.cur) out.cur = splitCurWord(n[1] || "") || splitCurWord(n[4] || ""); break;
+  }
+  if (!out.cur){ const cw = t.match(/\b(baht|bart|pounds?|quid|dollars?|euros?|dong|riels?|kip|ringgit|rupiah)\b/); if (cw) out.cur = splitCurWord(cw[1]); }
+  // "with me", "between me and Sam", "me and Ben": the speaker is in it too
+  if (me && /\b(?:with|between|and)\s+me\b|\bme\s+and\b/.test(t) && !out.to.includes(me)) out.to.push(me);
+  const parts = Object.values(out.cust), sum = Math.round(parts.reduce((s, v) => s + v, 0) * 100) / 100;
+  if (parts.length){
+    out.mode = "custom";
+    if (!(out.amt > 0)) out.amt = sum;
+    const rest = Math.round((out.amt - sum) * 100) / 100;
+    if (rest > 0.005 && out.by){ out.cust[out.by] = rest; if (!out.to.includes(out.by)) out.to.push(out.by); }
+  } else if (out.to.length){ out.mode = "equal"; if (out.by && !out.to.includes(out.by)) out.to.push(out.by); }
+  if (!out.to.length) delete out.to;
+  // what it was for: "for (the) dinner", else "on X", else nothing
+  const names = pats.map(p => p.re.source.slice(3, -3)).join("|");
+  const w = t.match(/\bfor\s+(?:the\s+|a\s+|an\s+|our\s+|some\s+)?([a-z][a-z' ]{1,40}?)(?=\s*(?:,|\band\b|\bwith\b|\bsplit\b|\bbetween\b|\beach\b|\bowes?\b|\bpaid\b|\d|[£$€฿₫]|$))/);
+  const what = w && w[1].trim();
+  let what2 = what;
+  if (!what2){                                                       // "Taxi to the airport 450 baht…": the words before the first number
+    const b = t.split(/[£$€฿₫]|\d/)[0].replace(/\b(i|we|just|paid|spent|got|bought|covered|so|um|uh|ok|okay|right)\b/g, " ").replace(/[ ,]+/g, " ").trim();
+    if (b && b.length <= 40 && !(names && new RegExp("\\b(" + names + ")\\b").test(b))) what2 = b;
+  }
+  if (what2 && what2 !== what && !(names && new RegExp("^(" + names + ")$").test(what2))) out.what = what2[0].toUpperCase() + what2.slice(1);
+  if (what && !(names && new RegExp("^(" + names + ")$").test(what)) && !/^(me|us|everyone|all|him|her|them)$/.test(what)) out.what = what[0].toUpperCase() + what.slice(1);
+  if (!(out.amt > 0)) delete out.amt; else out.amt = String(Math.round(out.amt * 100) / 100);
+  if (!out.cur) delete out.cur;
+  if (!Object.keys(out.cust).length) delete out.cust;
+  return out;
+}
+const splitUi = {to:null, by:"", cur:"", what:"", amt:"", key:"", newGroup:false, tab:"tally", mode:"equal", cust:{}, adding:false, heard:"", listening:false};
 // the developer phone (Firebase admins/) is the only one that can delete a live group or take someone out of it
 const splitDev = () => typeof frIsOwner === "function" && frIsOwner();
 const splitWhen = t => t ? new Date(t).toLocaleString("en-GB", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}) : "";
@@ -214,7 +284,8 @@ function splitSectionHTML(m, groups, live, opt = {}){
     }).join("")}</div>` : `<p class="note">Nothing yet. Payments show here with who paid and how it was split.</p>`;
     return html;
   }
-  const form = !splitUi.adding ? "" : `<div class="sp-add"><h3>Add a payment</h3>
+  const form = !splitUi.adding ? "" : `<div class="sp-add"><div class="sp-addh"><h3>Add a payment</h3><button class="btn small" type="button" id="sp-mic" aria-label="Say the payment">${icon("mic","i s")}Say it</button></div>
+      <p class="note" id="sp-heard">${splitUi.heard ? `Heard: “${esc(splitUi.heard)}”. Check it, then Add payment.` : `Tap Say it and say what you paid for, how much, and who owes what, e.g. “I paid 900 baht for dinner, Sam owes me 300 and Ben owes me 300”.`}</p>
       <label class="field">What for<input id="sp-what" type="text" maxlength="60" placeholder="Taxi to the airport" value="${esc(splitUi.what)}"></label>
       <div class="pair2"><label class="field">How much<input id="sp-amt" type="text" inputmode="decimal" placeholder="0" value="${esc(splitUi.amt)}"></label>
         <label class="field">Money<select id="sp-cur">${curs.map(k => `<option value="${k}" ${k === splitUi.cur ? "selected" : ""}>${k}</option>`).join("")}</select></label></div>
@@ -226,7 +297,7 @@ function splitSectionHTML(m, groups, live, opt = {}){
       ${splitUi.mode === "custom" ? `<div class="sp-cust">${m.people.filter(p => splitUi.to.has(p)).map(p => `<label class="sp-crow"><span class="who">${splitAvatar(m, p, 24)}<b>${nm(p)}</b></span><input class="sp-in" type="text" inputmode="decimal" placeholder="0" data-cust="${esc(p)}" value="${esc((splitUi.cust || {})[p] || "")}" aria-label="Amount for ${nm(p)}"></label>`).join("")}
         <p class="note" id="sp-left"></p></div>` : ""}
       <div class="row" style="margin-top:12px;gap:8px"><button class="btn primary" type="button" id="sp-add" style="flex:1">Add payment</button><button class="btn" type="button" id="sp-cancel">Cancel</button></div></div>`;
-  html += (splitUi.adding ? form : `<button class="btn primary wide" type="button" id="sp-open">${icon("plus","i s")}Add a payment</button>`) + `
+  html += (splitUi.adding ? form : `<div class="row sp-openrow"><button class="btn primary" type="button" id="sp-open" style="flex:1">${icon("plus","i s")}Add a payment</button><button class="btn" type="button" id="sp-say">${icon("mic","i s")}Say one</button></div>`) + `
     ${mine ? splitMineHTML(m) : `<h3 style="margin-top:14px">Running tally</h3><div class="sp-bal">${m.people.map(p => {
       const v = bal[p] || 0;
       return `<div class="sp-row"><span class="who">${splitAvatar(m, p, 26)}<b>${nm(p)}</b></span><span class="${v > 0.005 ? "good" : v < -0.005 ? "bad" : ""}">${v > 0.005 ? `gets back ${showAmt(v)}` : v < -0.005 ? `owes ${showAmt(v)}` : "all square"}</span></div>`;
@@ -287,8 +358,38 @@ function bindSplit(root, m, again){
     if (!(await askConfirm(`Take ${n} out of ${m.title}?`, "Take out", true))) return;
     liveRemoveMember(m.id, p).then(() => { splitUi.key = ""; toast(`${n} is out of ${m.title}`); again(); }, fail);
   });
+  // saying a payment: the words fill the form, nothing is added until Add payment is pressed
+  const hear = () => {
+    if (typeof listen !== "function"){ toast("Voice isn't available here. Type it instead."); return; }
+    const people = m.people.map(p => ({id:p, name:m.name(p)})), me = m.me || splitUi.by || m.people[0];
+    let rec = null;
+    const done = (text, err) => {
+      splitUi.listening = false;
+      if (err === "not-allowed" || err === "service-not-allowed"){ toast("The microphone is switched off for this app"); again(); return; }
+      if (!text){ toast("Didn't catch that. Tap Say it and try again"); again(); return; }
+      const r = splitParseSpeech(text, people, me);
+      splitUi.heard = text; splitUi.adding = true;
+      if (r.what) splitUi.what = r.what;
+      if (r.amt) splitUi.amt = r.amt;
+      if (r.cur && (r.cur === "GBP" || D.rates[r.cur])) splitUi.cur = r.cur;
+      if (r.by && m.people.includes(r.by)) splitUi.by = r.by;
+      if (r.to && r.to.length) splitUi.to = new Set(r.to.filter(p => m.people.includes(p)));
+      if (r.mode) splitUi.mode = r.mode;
+      splitUi.cust = r.cust ? Object.fromEntries(Object.entries(r.cust).map(([k, v]) => [k, String(v)])) : {};
+      again();
+    };
+    splitUi.adding = true; splitUi.listening = true;
+    Promise.resolve(again()).then(() => {
+      const h = root.querySelector("#sp-heard"); if (h) h.textContent = "Listening… say what it was for, how much, and who owes what.";
+      rec = listen(t => { const h2 = root.querySelector("#sp-heard"); if (h2) h2.textContent = "“" + t + "”"; }, done);
+      if (!rec){ splitUi.listening = false; toast("Voice isn't available here. Type it instead."); }
+      const mic = root.querySelector("#sp-mic"); if (mic && rec){ mic.classList.add("on"); mic.onclick = () => { try { rec.stop(); } catch(e){} }; }
+    });
+  };
+  const sy = q("#sp-say"); if (sy) sy.onclick = hear;
+  const mc = q("#sp-mic"); if (mc) mc.onclick = hear;
   const op = q("#sp-open"); if (op) op.onclick = () => { splitUi.adding = true; Promise.resolve(again()).then(() => { const i = root.querySelector("#sp-what"); if (i) i.focus(); }); };
-  const cc = q("#sp-cancel"); if (cc) cc.onclick = () => { splitUi.adding = false; again(); };
+  const cc = q("#sp-cancel"); if (cc) cc.onclick = () => { splitUi.adding = false; splitUi.heard = ""; again(); };
   root.querySelectorAll("[data-gadd]").forEach(b => b.onclick = () => liveAddMember(m.id, b.dataset.gadd).then(again, fail));
   const ap = q("#sp-addp");
   if (ap){
@@ -343,7 +444,7 @@ function bindSplit(root, m, again){
     const msg = await m.add({what:splitUi.what, amount:splitUi.amt, cur:splitUi.cur, by:splitUi.by, to:[...splitUi.to], sh}).catch(e => (e && e.message === "permission" ? "Firebase said no: are you still in this group?" : "No signal? Try again."));
     btn.disabled = false;
     if (msg){ toast(msg); return; }
-    splitUi.what = ""; splitUi.amt = ""; splitUi.cust = {}; splitUi.to = new Set(m.people); splitUi.adding = false; toast("Added"); again();
+    splitUi.what = ""; splitUi.amt = ""; splitUi.cust = {}; splitUi.heard = ""; splitUi.mode = "equal"; splitUi.to = new Set(m.people); splitUi.adding = false; toast("Added"); again();
   };
   }
   root.querySelectorAll("[data-pair]").forEach(b => b.onclick = async () => {
