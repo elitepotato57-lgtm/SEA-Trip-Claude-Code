@@ -268,7 +268,7 @@ td .in{min-height:44px;width:7em}
       <div class="col">
         <div class="panel stack" id="notesP">
           <div><h2>Cash from your notes</h2>
-          <p class="note" style="margin:0">One spend per line, the way you'd jot it: <b>500 baht taxi</b>, <b>80 pad thai</b>, <b>1200 dinner split 3</b>, <b>card 350 massage</b>. A line that's just a date (<b>1 Dec</b>, <b>Mon</b>, <b>yesterday</b>) dates the lines under it.</p></div>
+          <p class="note" style="margin:0">One spend per line, the way you'd jot it: <b>500 baht taxi</b>, <b>80 pad thai</b>, <b>1200 dinner split 3</b>, <b>card 350 massage</b>. A whole day on one line works too: a new spend starts at each new number. A line that's just a date (<b>1 Dec</b>, <b>Mon</b>, <b>yesterday</b>) dates the lines under it.</p></div>
           <textarea class="in" id="notesIn" placeholder="1 Dec&#10;500 baht taxi&#10;80 pad thai&#10;1200 dinner split 3" autocomplete="off"></textarea>
           <div class="two"><label class="f">Currency if a line has none<select class="in" id="notesCur"></select></label><label class="f">Date if a line has none<input class="in" type="date" id="notesDate"></label></div>
           <div id="notesPrev" aria-live="polite"></div>
@@ -648,18 +648,38 @@ function parseNoteLine(s){
  const o=parseQuick(pick[0].trim()+' '+rest);if(o.amount==null||!(o.amount>0))return null;
  const name=(o.name||'').replace(/sevenelevenx/ig,'7-Eleven').replace(/\b(refund(ed)?|got back|money back)\b/ig,'').replace(/\s+/g,' ').trim();
  return {amount:o.amount,cur:o.cur,name:name?name[0].toUpperCase()+name.slice(1):'',split:split||o.split||1,meth:o.meth,hh,mm,refund}}
+// a whole day typed on one line ("0 baht taxi 65 baht washing 75 baht food 300 grab"): a new spend starts at each new number.
+// Amount-first lines split before each amount, amount-last lines ("taxi 500 washing 65") after it. Numbers that are a split
+// ("split 3", "3 ways"), part of a word (7-11) or a time stay put, and a bare number left over joins the spend before it ("2 beers 150").
+function splitNoteRun(s){
+ let t=s.replace(/\b7\s*-?\s*(?:11|eleven)\b/ig,m=>'§'.repeat(m.length)),lead='';
+ const tm=t.match(/^\s*\d{1,2}(?::\d{2}|(?:\.\d{2})?\s*(?:am|pm))\s+/i);if(tm){lead=s.slice(0,tm[0].length);t=t.slice(tm[0].length);s=s.slice(tm[0].length)}
+ const toks=[...t.matchAll(/(?:[£฿₫€$]\s*)?\d+(?:[.,]\d+)*k?\b(?:\s*(?:baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|pounds?|kip|lak|ringgit|myr|euros?|eur|b|d)\b)?/gi)]
+  .filter(m=>!/[a-z§\d]/i.test(t[m.index-1]||'')&&!/(?:split|between|shared?|÷|among|by|x)\s*$/i.test(t.slice(0,m.index))&&!/^\s*(?:ways?|people|of us|x\b|nights?|days?|pcs|pieces?|bottles?|beers?|people)/i.test(t.slice(m.index+m[0].length)));
+ if(toks.length<2)return [lead+s];
+ const first=toks[0].index<=0||/^\s*(?:on |by |in |with )?(?:card|cash)\s*$/i.test(t.slice(0,toks[0].index)),last=toks[toks.length-1].index+toks[toks.length-1][0].length>=t.trimEnd().length;
+ let cuts=[];
+ if(first)cuts=toks.slice(1).map(m=>m.index);
+ else if(last)cuts=toks.slice(0,-1).map(m=>m.index+m[0].length);
+ else return [lead+s];
+ const segs=[];let at=0;for(const c of cuts){segs.push(s.slice(at,c));at=c}segs.push(s.slice(at));
+ const out=[];for(const g of segs.map(x=>x.replace(/^[\s,;+&]+|[\s,;+&]+$/g,'')).filter(Boolean)){if(out.length&&!/[a-z]/i.test(g.replace(/\b(baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|pounds?|kip|lak|ringgit|myr|euros?|eur|b|d)\b/gi,'')))out[out.length-1]+=' '+g;else out.push(g)}
+ if(lead&&out.length)out[0]=lead+out[0];
+ return out}
 function parseNotes(text,o){o=o||{};const base=today();let day=o.date||base;const list=[],skipped=[],seen={};
  String(text||'').split(/\r?\n/).forEach((raw,li)=>{
   const s=raw.replace(/^\s*(?:[-*•·–—]|\[[ xX]?\]|[☐☑✓✔]|\d{1,2}[.)](?=\s))\s*/,'').trim();if(!s)return;
   const hd=noteDate(s,base);if(hd){day=hd;return}
   let d=day,body=s,m=s.match(/^((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}|\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?)|today|yesterday)\s*[:\-–—,]?\s+(?=\S)/i);
   if(m){const nd=noteDate(m[1],base);if(nd&&/\d/.test(s.slice(m[0].length))){d=nd;body=s.slice(m[0].length)}}
-  const p=parseNoteLine(body);if(!p){skipped.push(s);return}
+  const segs=splitNoteRun(body);
+  segs.forEach((seg,j)=>{
+  const p=parseNoteLine(seg);if(!p){skipped.push(seg);return}
   const c=p.cur&&rate(p.cur)?p.cur:(o.cur||localCur()),name=p.name||'Cash spend';
-  const base0='n_'+hashStr(d+'|'+norm(s));seen[base0]=(seen[base0]||0)+1;
-  const ts=dayDate(d).getTime()+(p.hh!=null?p.hh*36e5+p.mm*6e4:12*36e5+li*1e3);
+  const base0='n_'+hashStr(d+'|'+norm(segs.length>1?seg:s));seen[base0]=(seen[base0]||0)+1;
+  const ts=dayDate(d).getTime()+(p.hh!=null?p.hh*36e5+p.mm*6e4:12*36e5+li*1e3+j*10);
   const g=+toGBP(p.amount,c).toFixed(2),sg=p.refund?1:-1;
-  list.push({id:base0+'_'+seen[base0],ts,name,sub:'',cat:p.refund?'other':guess(name,'',false,norm(name)),kind:p.refund?'refund':'spend',method:p.meth||'cash',gbp:sg*g,local:sg*p.amount,cur:c,split:p.refund?1:Math.max(1,Math.min(20,p.split)),oneoff:false,settled:false,note:'From your notes',person:'',src:'manual',key:norm(name),edited:true})});
+  list.push({id:base0+'_'+seen[base0],ts,name,sub:'',cat:p.refund?'other':guess(name,'',false,norm(name)),kind:p.refund?'refund':'spend',method:p.meth||'cash',gbp:sg*g,local:sg*p.amount,cur:c,split:p.refund?1:Math.max(1,Math.min(20,p.split)),oneoff:false,settled:false,note:'From your notes',person:'',src:'manual',key:norm(name),edited:true})})});
  return {list,skipped}}
 
 /* ---------- store ---------- */
@@ -1002,7 +1022,7 @@ $('#pasteGo').addEventListener('click',()=>{const v=$('#paste').value;if(v.trim(
 function notesOpts(){return {cur:$('#notesCur').value||localCur(),date:$('#notesDate').value||today()}}
 function notesPreview(){
  const r=parseNotes($('#notesIn').value,notesOpts());const n=r.list.length;
- $('#notesPrev').innerHTML=n||r.skipped.length?'<div class="nprev">'+r.list.slice(0,40).map(t=>'<div><span>'+esc(fmtDay(dayKey(t.ts)))+' · '+esc(t.name)+' · '+esc(CAT[catOf(t)].n)+(t.split>1?' ÷'+t.split:'')+(t.method==='card'?' · card':'')+'</span><b>'+(t.kind==='refund'?'+':'')+esc(money(Math.abs(t.local),t.cur))+'</b></div>').join('')+(n>40?'<div><span>and '+(n-40)+' more</span></div>':'')+'</div>'+(r.skipped.length?'<p class="small" style="margin:8px 0 0">No amount found, so left out: '+r.skipped.slice(0,5).map(x=>'“'+esc(x.slice(0,40))+'”').join(', ')+(r.skipped.length>5?' and '+(r.skipped.length-5)+' more':'')+'</p>':''):'';
+ $('#notesPrev').innerHTML=n||r.skipped.length?'<div class="nprev">'+r.list.slice(0,40).map(t=>'<div><span>'+esc(fmtDay(dayKey(t.ts)))+' · '+esc(t.name)+' · '+esc(CAT[catOf(t)].n)+(t.split>1?' ÷'+t.split:'')+(t.method==='card'?' · card':'')+'</span><b>'+(t.kind==='refund'?'+':'')+esc(money(Math.abs(t.local),t.cur))+'</b></div>').join('')+(n>40?'<div><span>and '+(n-40)+' more</span></div>':'')+'</div>'+(r.skipped.length?'<p class="small" style="margin:8px 0 0">No amount (or 0), so left out: '+r.skipped.slice(0,5).map(x=>'“'+esc(x.slice(0,40))+'”').join(', ')+(r.skipped.length>5?' and '+(r.skipped.length-5)+' more':'')+'</p>':''):'';
  const b=$('#notesGo');b.disabled=!n;b.textContent=n?'Add '+n+(n===1?' spend':' spends'):'Add spends';return r}
 $('#notesIn').addEventListener('input',notesPreview);$('#notesCur').addEventListener('change',notesPreview);$('#notesDate').addEventListener('change',notesPreview);
 $('#notesClip').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(t){const el=$('#notesIn');el.value=(el.value.trim()?el.value.trimEnd()+'\n':'')+t;notesPreview()}else toast('Nothing to paste')}catch(e){toast('Paste was blocked: press and hold in the box, then Paste')}});
@@ -1045,7 +1065,7 @@ use('sample').then(x=>{S.cap.sample=x||null;if(S.view==='today')renderToday();if
 use('downloads').then(x=>{S.cap.downloads=x||null});
 use('dictation').then(x=>{if(x)wireDict(x);else{const d=webDict();if(d)wireDict(d)}});
 setInterval(()=>{if(S.view==='today'&&!$$('.scrim.open').length)render()},60000);
-window.__tm={S,parseImport,parseQuick,parseNotes,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
+window.__tm={S,parseImport,parseQuick,parseNotes,splitNoteRun,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
 }
 </script>
 </body>
