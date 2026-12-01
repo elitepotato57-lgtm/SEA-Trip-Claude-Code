@@ -29,7 +29,7 @@ try { ({ chromium } = require("playwright")); }
 catch (e) { ({ chromium } = require("playwright-core")); launchOpts = {channel: process.env.BROWSER || (process.platform === "win32" ? "msedge" : "chrome")}; }
 const PORT = +process.env.PORT || 8765;
 const BASE = process.env.BASE || `http://localhost:${PORT}/`;
-const IGNORE = /config\.js|ERR_TUNNEL|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_PROXY|Failed to load resource|^Access to fetch at 'https://(?!localhost)[^']*' from origin [^ ]+ has been blocked by CORS policy/;
+const IGNORE = /config\.js|ERR_TUNNEL|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_PROXY|Failed to load resource|^Access to fetch at 'https:\/\/(?!localhost)[^']*' from origin [^ ]+ has been blocked by CORS policy/;
 let failed = 0;
 // SEA_EXP=all: every experiment switched on (npm test runs the whole check both ways); a few checks of the old layout skip then
 const EXPON = process.env.SEA_EXP === "all";
