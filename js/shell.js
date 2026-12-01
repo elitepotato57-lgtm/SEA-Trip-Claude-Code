@@ -210,11 +210,15 @@ function fitStandalone(){
 let navAuto = 0;
 function navFit(){
   const root = document.documentElement;
+  if (+S.navLift) navAuto = 0;                                  // a position set by hand in Settings is kept exactly
   root.style.setProperty("--nav-lift", ((+S.navLift || 0) + navAuto) + "px");
+  if (+S.navLift) return;
   requestAnimationFrame(() => {
     const t = document.getElementById("tabs"); if (!t) return;
     const vh = (window.visualViewport && visualViewport.height) || window.innerHeight;
-    const over = Math.round(t.getBoundingClientRect().bottom - vh);
+    // the buttons must be on screen; the bar's own padding may sit under the edge (iPhones put it under the home line on purpose)
+    const btns = [...t.querySelectorAll("a")]; if (!btns.length) return;
+    const over = Math.round(Math.max(...btns.map(a => a.getBoundingClientRect().bottom)) - vh);
     if (over <= 1) return;
     if (root.classList.contains("fill-bottom")){ root.classList.remove("fill-bottom"); return navFit(); }
     navAuto += over; root.style.setProperty("--nav-lift", ((+S.navLift || 0) + navAuto) + "px");

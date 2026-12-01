@@ -427,8 +427,8 @@ function setupPage(){
     <p class="note">The iPhone decides how often to ask about your location and microphone, not the app. To make it remember: open the iPhone’s <b>Settings › Apps › Safari</b>, scroll to <b>Settings for Websites</b>, and set <b>Location</b>, <b>Microphone</b> and <b>Camera</b> to <b>Allow</b>. Then in <b>Settings › Privacy & Security › Location Services › Safari Websites</b>, choose <b>While Using the App</b>.</p>
   </section>
   <section class="block"><h2>Bottom bar</h2>
-    <p class="note">If the bar with Map, Gaffs, Munch… is hidden or cut off at the bottom of your screen, slide this to move it up.</p>
-    <label class="field">Move the bar up: <b id="navLiftV">${+S.navLift || 0} px</b><input type="range" id="navLift" min="0" max="120" step="2" value="${+S.navLift || 0}"></label>
+    <p class="note">If the bar with Map, Gaffs, Munch… is hidden or cut off at the bottom of your screen, slide this to move it up. Too high? Slide it left, below 0.</p>
+    <label class="field">Move the bar: <b id="navLiftV">${+S.navLift || 0} px</b><input type="range" id="navLift" min="-40" max="120" step="2" value="${+S.navLift || 0}"></label>
     <button class="btn small" type="button" id="navLift0" style="margin-top:6px">Put it back</button></section>
   <section class="block"><h2>Funny mode</h2>
     <p class="note">For the lads: Tommy says hello when the app opens, China talks back when you tap it on the map, and Ben waves when you open Friends.</p>
