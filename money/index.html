@@ -9,7 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>if(window.self!==window.top)document.documentElement.classList.add("embedded")</script>
 <style>
-.embedded #backApp,.embedded .top h1{display:none}
+/* inside the trip app the app's own header says Trip money and has the back button: no second title here, just the money switch */
+.embedded .top>div:first-child{display:none!important}.embedded .top{justify-content:flex-end;padding-top:10px;padding-bottom:0}
 /* VOICE everyday travel money tool: calm, exact, quick with one thumb
    IDEA a backpacker's daily allowance: one big "left today" figure on an Andaman-sea field
    PICTURE the trip burn chart: spending climbing as a stepped marigold mass against the budget line

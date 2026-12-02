@@ -384,11 +384,11 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   // it opens inside the app like the other tools: Tools header with a back arrow, the tab bar, the page in a frame
   await page.click('#pageview a[href="#tools/money"]'); await page.waitForTimeout(2000);
   const tmIn = await page.evaluate(() => { const f = document.querySelector("#pageview iframe.money-frame"), d = f && f.contentDocument;
-    return {back:!!document.querySelector('#pageview a[href="#tools"]'), tabs:document.getElementById("tabs").getBoundingClientRect().bottom <= innerHeight, h:f ? f.getBoundingClientRect().height : 0,
+    return {back:!!document.querySelector('#pageview a[href="#tools"]'), tabs:getComputedStyle(document.getElementById("tabs")).display === "none", title:d && d.querySelector(".top h1") ? getComputedStyle(d.querySelector(".top h1")).display : "", fb:f ? Math.round(f.getBoundingClientRect().bottom) : 0, ih:innerHeight, h:f ? f.getBoundingClientRect().height : 0,
       left:!!(d && d.querySelector("#left")), appBtn:d && d.querySelector("#backApp") ? getComputedStyle(d.querySelector("#backApp")).display : "", w:document.documentElement.scrollWidth}; });
-  ok(tmIn.back && tmIn.tabs && tmIn.h > 300 && tmIn.left && tmIn.appBtn === "none" && tmIn.w <= 393, "Trip money opens inside the app like the other tools " + JSON.stringify(tmIn));
+  ok(tmIn.back && tmIn.tabs && tmIn.title === "none" && tmIn.fb >= tmIn.ih - 40 && tmIn.h > 300 && tmIn.left && tmIn.appBtn === "none" && tmIn.w <= 393, "Trip money opens full screen inside the app: no tab bar, no second title, ‹ Tools at the top " + JSON.stringify(tmIn));
   await page.click('#pageview a[href="#tools"]'); await page.waitForTimeout(700);
-  ok(await page.evaluate(() => location.hash === "#tools" && !!document.querySelector('#pageview a[href="#tools/money"]')), "back from Trip money goes to the Tools menu");
+  ok(await page.evaluate(() => location.hash === "#tools" && !!document.querySelector('#pageview a[href="#tools/money"]') && getComputedStyle(document.getElementById("tabs")).display !== "none"), "back from Trip money goes to the Tools menu, with the tab bar back");
   {
     const p2 = await page.context().newPage(); const errs = []; p2.on("pageerror", e => errs.push(e.message));
     await p2.setViewportSize({width:393, height:852}); await p2.goto(BASE + "money/"); await p2.waitForTimeout(1500);

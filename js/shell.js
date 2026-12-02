@@ -52,6 +52,8 @@ function emptyBlock(title, body, actions = ""){ return `<div class="empty"><b>${
 /* ---------- page dispatcher ---------- */
 function renderPage(){
   const v = ui.view; document.documentElement.dataset.view = v;
+  // Trip money fills the screen: no tab bar while it's open, ‹ Tools at the top goes back (Dylan, 2 Dec 2026)
+  document.documentElement.classList.toggle("money-full", v === "tools" && /^money(\?|$)/.test(ui.sub || ""));
   if (typeof detachTransportMap === "function") detachTransportMap();
   if (v === "gaffs") renderList("gaff");
   else if (v === "munch") renderList("munch");
