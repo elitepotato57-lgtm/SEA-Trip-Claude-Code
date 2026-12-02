@@ -1118,4 +1118,3 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .money-wrap .hero{flex:none}
 .money-frame{flex:1;width:100%;min-height:0;border:0;display:block;background:var(--bg)}
 .money-full nav.tabs{display:none}
-.money-full .money-wrap{padding-bottom:env(safe-area-inset-bottom,0px)}

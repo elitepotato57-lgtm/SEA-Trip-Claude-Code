@@ -7,8 +7,13 @@
 <meta name="theme-color" content="#0b4247">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script>if(window.self!==window.top)document.documentElement.classList.add("embedded")</script>
+<script>if(window.self!==window.top){document.documentElement.classList.add("embedded");
+ // inside the trip app the frame can't see the iPhone's home-line space, so measure it in the app and pad the bar like the app's own
+ try{const pd=parent.document,p=pd.createElement("div");p.style.cssText="position:fixed;bottom:0;left:0;width:1px;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom,0px)";pd.body.appendChild(p);
+  const sab=parseFloat(parent.getComputedStyle(p).paddingBottom)||0;p.remove();document.documentElement.style.setProperty("--sab",sab+"px")}catch(e){}}</script>
 <style>
+.embedded .tabs{padding-bottom:max(6px,calc(var(--sab,0px) - 18px))}
+.embedded body{padding-bottom:calc(96px + max(6px,calc(var(--sab,0px) - 18px)))}
 /* inside the trip app the app's own header says Trip money and has the back button: no second title here, just the money switch */
 .embedded .top>div:first-child{display:none!important}.embedded .top{justify-content:flex-end;padding-top:10px;padding-bottom:0}
 /* VOICE everyday travel money tool: calm, exact, quick with one thumb
