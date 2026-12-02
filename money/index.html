@@ -62,6 +62,8 @@ button.pill{min-height:44px}
 .row:last-child{border-bottom:0}
 .row:hover{background:color-mix(in srgb,var(--panel) 60%,var(--line))}
 .ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px}
+.ico svg{width:22px;height:22px}
+.chip svg.ci{width:18px;height:18px;flex:none}
 .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta{font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .amt{text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -142,6 +144,8 @@ textarea.in{padding:10px 12px;min-height:110px;font-size:14px}
 .x{width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);display:grid;place-items:center}
 .quick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .quick .in{font-size:18px;min-height:56px}
+textarea#qa{resize:none;padding:14px 12px;line-height:1.35;max-height:40svh;overflow-y:auto}
+.many{display:grid;gap:4px;margin-top:6px;max-height:34svh;overflow:auto}.many div{display:flex;justify-content:space-between;gap:10px;font-size:14px}.many b{white-space:nowrap;color:var(--ink)}
 .mic{width:56px;height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--field);display:none;place-items:center}
 .mic.show{display:grid}.mic.on{background:var(--red);border-color:var(--red);color:#fff}
 .mic svg{width:24px;height:24px}
@@ -160,6 +164,9 @@ textarea.in{padding:10px 12px;min-height:110px;font-size:14px}
 .toast button{background:transparent;border:0;color:var(--gold);font-weight:800;min-height:40px;padding:0 12px}
 .ask{display:grid;gap:10px}
 .answer{white-space:pre-wrap;font-size:16px;background:var(--field);border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
+.potrow{display:flex;align-items:center;gap:12px}.potic{width:40px;height:40px;color:var(--sea2);flex:none}
+.potbig{font-size:32px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.potbig.over{color:var(--red)}
+.potbar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:10px}.potbar i{display:block;height:100%;border-radius:6px}
 .wallet{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
 .wallet:last-of-type{border-bottom:0}
 .wallet b{font-size:22px;font-weight:800;white-space:nowrap}
@@ -207,6 +214,10 @@ td .in{min-height:44px;width:7em}
       <div class="panel">
         <div class="phead"><h2>Latest</h2><button class="link" data-go="activity" type="button">See all</button></div>
         <div id="recent"></div>
+      </div>
+      <div class="panel" id="potP">
+        <h2 id="potH">Money pot</h2>
+        <div id="pot"></div>
       </div>
       <div class="panel" id="cashP">
         <h2 id="cashH">Cash in your pocket</h2>
@@ -330,11 +341,11 @@ td .in{min-height:44px;width:7em}
     <div class="shead"><h2 id="addT">Add a spend</h2><button class="x" data-close type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="stack">
       <div>
-        <div class="quick"><input class="in" id="qa" placeholder="80 pad thai · 1200 dinner split 3" autocomplete="off" enterkeyhint="done"><button class="mic" id="mic" type="button" aria-label="Speak it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+        <div class="quick"><textarea class="in" id="qa" rows="1" placeholder="80 pad thai · or a whole day: 1 Dec 30 baht taxi 65 washing 200 massage" autocomplete="off" enterkeyhint="done"></textarea><button class="mic" id="mic" type="button" aria-label="Speak it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
         <p class="preview" id="qaPrev">Type or say it the way you'd text it.</p>
         <button class="link" type="button" data-go="bank" style="min-height:36px;padding:4px 0">Got a list in your notes? Paste them all at once</button>
       </div>
-      <div class="chips" id="presets"></div>
+      <div class="chips hidden" id="presets"></div>
       <div class="two">
         <label class="f">Amount<div class="amtrow"><input class="in" id="aAmt" inputmode="decimal" placeholder="0"><select class="in" id="aCur" aria-label="Currency"></select></div></label>
         <label class="f">What<input class="in" id="aName" placeholder="Pad thai" autocomplete="off"></label>
@@ -381,6 +392,19 @@ const CATS=[
  {k:'fees',n:'Fees',c:'#8a7a5c'},
  {k:'other',n:'Uncategorised',c:'#9aa4ad'}];
 const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+// a drawing for each category (Dylan, 2 Dec 2026); money itself (cash out, money back, income, the pot) is a banknote
+const CICON={accom:'<path d="M3 19V6M3 15h18M21 19v-5a3 3 0 0 0-3-3h-7v4"/><circle cx="7" cy="11.5" r="2"/>',
+ food:'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
+ alcohol:'<path d="M5 8h10v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM15 11h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2M5 8a3 3 0 0 1 3-4 3 3 0 0 1 4 0 3 3 0 0 1 3 4"/>',
+ weed:'<path d="M12 21v-6M12 15C8 15 5 11 5 5c4 1 7 4 7 10zM12 15c4 0 7-4 7-10-4 1-7 4-7 10zM12 15c-2-3-2-7 0-11 2 4 2 8 0 11z"/>',
+ activities:'<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>',
+ data:'<path d="M5 20v-3M10 20v-7M15 20V9M20 20V4"/>',
+ transport:'<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3"/><circle cx="8" cy="14.5" r=".6"/><circle cx="16" cy="14.5" r=".6"/>',
+ shopping:'<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
+ fees:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+ other:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5V14M12 17v.01"/>',
+ money:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 10v.01M18 14v.01"/>'};
+const cicon=(k,cls)=>'<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(CICON[k]||CICON.other)+'</svg>';
 const LEG={stay:'accom',nightlife:'alcohol',groceries:'food',health:'activities',phone:'data',mates:'other'};
 const ck=k=>{k=LEG[k]||k;return CAT[k]?k:'other'};
 const KINDS=[['spend','Spend'],['refund','Money back'],['income','Income'],['cash','Cash out'],['skip','Ignore']];
@@ -388,13 +412,14 @@ const CUR={GBP:['£',2],THB:['฿',0],VND:['₫',0,1],KHR:['៛',0,1],USD:['$',2
 const DEF_RATES={THB:44,VND:35000,KHR:5400,USD:1.34,LAK:29000,MYR:5.7,EUR:1.15};
 const RULES=[
  ['weed',/weed|cannabis|ganja|dispensar|pre-?rolls?\b|\bjoints?\b|\bkush\b|\bthc\b|\bcbd\b|\b420\b|smoke ?shop|\bspliff|\bblunt/],
+ ['food',/food (?:and|&|n) drinks?|\b7-?eleven\b|\bseven ?eleven\b/],
  ['alcohol',/\bbar\b|\bpub\b|club|booze|beers?\b|bucket|\bchang\b|\bleo\b|singha|cocktail|shots?\b|rooftop|\bdrinks?\b|brewery|\bwine|liquor|\brum\b|vodka|whisk(e)?y|sang ?som|hong thong|bia hoi|\bgin\b|tequila|happy hour/],
  ['accom',/hostel|hotel|guest ?house|resort|airbnb|agoda|booking\.?com|hostelworld|bungalow|homestay|lodge|poshtel|\bdorm|\binn\b|\broom\b|keycard|villa|accom/],
  ['data',/airalo|esim|\bsim\b|\bais\b|dtac|true ?move|holafly|\bdata\b|viettel|mobifone|smart axiata|cellcard|top ?up credit|ubigi/],
  ['transport',/\bbolt\b|grab(?! ?food)|taxi|\btuk|\bbus\b|train|ferry|\bboat|12go|air ?asia|nok ?air|lion ?air|vietjet|bamboo|flight|airline|\bbts\b|\bmrt\b|songthaew|scooter|motorbike|\bbike|fuel|petrol|\bptt\b|\bshell\b|uber|minivan|\bvan\b|qatar airways|xanh sm/],
  ['food',/grab ?food|food ?panda|line ?man|restaurant|\bcafe|café|coffee|kfc|mcdonald|burger|pizza|pad thai|noodle|\brice\b|street food|\bfood|dinner|lunch|breakfast|brunch|starbucks|amazon|\bpho\b|banh mi|curry|som tam|mango|smoothie|\bshake|\beat|bakery|subway|wetherspoon|\bspoons\b|kitchen|bbq|sushi|ramen|dim sum|roti|juice|7-?11|7 eleven|seven eleven|family ?mart|lotus|big ?c\b|\btops\b|donki|mini ?mart|supermarket|whsmith|w h smith|snack|\bwater\b|circle k|lawson|winmart|\bmart\b|ice cream/],
  ['activities',/\btour|temple|\bwat\b|museum|\bpark\b|entrance|ticket|\bdive|diving|snorkel|elephant|muay thai|cooking class|kayak|trek|zip ?line|island|sanctuary|national park|cinema|\bshow\b|klook|getyourguide|massage|\bspa\b|gym|tattoo|party/],
- ['shopping',/market|clothes|shirt|shorts|\bshop\b|\bmall\b|uniqlo|h&m|souvenir|tailor|central world|terminal 21|mbk|decathlon|boots|watsons|pharmacy|laundry|sun ?cream|toiletr/],
+ ['shopping',/market|clothes|shirt|shorts|\bshop\b|\bmall\b|uniqlo|h&m|souvenir|tailor|central world|terminal 21|mbk|decathlon|boots|watsons|pharmacy|laundry|washing|launderette|sun ?cream|toiletr/],
  ['fees',/\bfee\b|fees|atm charge|commission|interest|visa on arrival|\bvisa\b|e-?visa|deposit|\bfine\b/]];
 const MONZO={'eating out':'food','groceries':'food','transport':'transport','shopping':'shopping','entertainment':'activities','holidays':'accom','personal care':'shopping','bills':'other','general':'other','gifts':'shopping','charity':'other','family':'other','finances':'fees','expenses':'other'};
 
@@ -414,7 +439,7 @@ const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const title=s=>/\s/.test(s)&&/[A-Z]{3}/.test(s)&&s===s.toUpperCase()?s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):s;
 const uid=()=>'m_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
-const DEFAULTS={trip:'South-East Asia',daily:35,start:today(),end:'',rollover:false,disp:'GBP',localCur:'',rates:{},rules:{},lastImport:null};
+const DEFAULTS={pot:null,trip:'South-East Asia',daily:35,start:today(),end:'',rollover:false,disp:'GBP',localCur:'',rates:{},rules:{},lastImport:null};
 const S={tx:new Map(),set:{...DEFAULTS},view:'today',f:{q:'',cat:'',m:''},db:null,mode:'loading',pending:0,pPut:new Map(),pDel:new Set(),setDirty:false,synced:false,cap:{}};
 let LEARN={};
 
@@ -635,7 +660,7 @@ const NOTE_CUR=/(baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|po
 function hashStr(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)}
 // one spend from a line; null when there's no amount in it
 function parseNoteLine(s){
- let t=s.replace(/\b7\s*-?\s*(?:11|eleven)\b/ig,'sevenelevenx');let split=null,hh=null,mm=0,refund=false,m;
+ let t=s.replace(/\b7\s*[\/\-]?\s*(?:11|eleven)(?!\d)|\bseven\s*-?\s*eleven\b/ig,'sevenelevenx');let split=null,hh=null,mm=0,refund=false,m;
  if(m=t.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?\s+(?=\S)/i)||t.match(/^(\d{1,2})(?:\.(\d{2}))?\s*(am|pm)\s+(?=\S)/i)){let h=+m[1];const mi=+(m[2]||0),ap=(m[3]||'').toLowerCase();if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;if(h<24&&mi<60){hh=h;mm=mi;t=t.slice(m[0].length)}}
  t=t.replace(/\b(?:split|between|shared?)\s*(?:by|between|with|among)?\s*(\d{1,2})\b(?:\s*(?:ways?|people|of us))?|\b(\d{1,2})\s*ways?\b|÷\s*(\d{1,2})/i,(x,a,b,c)=>{split=+(a||b||c);return ' '});
  if(/^\s*\+/.test(t)||/\b(refund(ed)?|got back|paid (me )?back|money back)\b/i.test(t))refund=true;
@@ -666,10 +691,47 @@ function splitNoteRun(s){
  const out=[];for(const g of segs.map(x=>x.replace(/^[\s,;+&]+|[\s,;+&]+$/g,'')).filter(Boolean)){if(out.length&&!/[a-z]/i.test(g.replace(/\b(baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|pounds?|kip|lak|ringgit|myr|euros?|eur|b|d)\b/gi,'')))out[out.length-1]+=' '+g;else out.push(g)}
  if(lead&&out.length)out[0]=lead+out[0];
  return out}
-function parseNotes(text,o){o=o||{};const base=today();let day=o.date||base;const list=[],skipped=[],seen={};
+// A run of notes where every spend starts with what was paid (Dylan, 2 Dec 2026): "Chang Mai 1 December 30 baht taxi 65 baht washing
+// 300 grab 200 massage 2 December 100 baht food and drink 7/11283 baht taxi". Dates anywhere ("1 December", "Dec 2", "today") change
+// the day for what follows, words before the first amount (or right after a date) are the place, 7/11 and 7-Eleven stay a name
+// (even run into the next amount), and numbers that are a split ("split 3", "3 ways") aren't amounts. [{text, date, place}]
+const MON_RE='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const CUR_WORDS='baht|bht|thb|dong|vnd|riels?|khr|usd|dollars?|bucks|gbp|quid|pounds?|kip|lak|ringgit|myr|euros?|eur|b|d';
+function noteRun(s,base){
+ let t=s.replace(/\b7\s*[\/\-]\s*(?:11|eleven)|\b7\s*eleven\b|\bseven\s*-?\s*eleven\b/ig,m=>'§'.repeat(m.length));
+ const ev=[];
+ const dre=new RegExp('\\b(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?\\s+'+MON_RE+'\\b(?:\\s+20\\d\\d\\b)?|'+MON_RE+'\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\s*(?:'+CUR_WORDS+')\\b)|today|yesterday)','gi');
+ let m;while((m=dre.exec(t))){const k=noteDate(m[0],base);if(k){ev.push({i:m.index,e:m.index+m[0].length,date:k});t=t.slice(0,m.index)+'¤'.repeat(m[0].length)+t.slice(m.index+m[0].length)}}
+ const are=new RegExp('(?:[£฿₫€$]\\s*)?\\d+(?:[.,]\\d+)*k?\\b(?:\\s*(?:'+CUR_WORDS+')\\b)?','gi');
+ while((m=are.exec(t))){const before=t.slice(0,m.index),after=t.slice(m.index+m[0].length);
+  if(/[a-z\d]/i.test(t[m.index-1]||''))continue;
+  if(/(?:split|between|shared?|÷|among|\/|x)\s*$/i.test(before)||/^\s*(?:ways?|people|of us)\b/i.test(after))continue;
+  ev.push({i:m.index,e:m.index+m[0].length,amt:true})}
+ ev.sort((a,b)=>a.i-b.i);
+ const out=[],clean=x=>x.replace(/^[\s,;:+&\-–—]+|[\s,;:+&\-–—]+$/g,'').trim();
+ let day=null,place=clean(s.slice(0,ev.length?ev[0].i:s.length)),cur=null;
+ if(!/[a-z]/i.test(place))place='';
+ ev.forEach((x,k)=>{const nx=ev[k+1],end=nx?nx.i:s.length;
+  if(x.date){if(cur){out.push(cur);cur=null}day=x.date;const gap=clean(s.slice(x.e,end));if(gap&&/[a-z]/i.test(gap)&&nx&&nx.amt)place=gap;return}
+  if(cur)out.push(cur);cur={text:clean(s.slice(x.i,end)),date:day,place}});
+ if(cur)out.push(cur);
+ return out.filter(x=>x.text)}
+function parseNotes(text,o){o=o||{};const base=today();let day=o.date||base,lastCur=null;const list=[],skipped=[],seen={};
  String(text||'').split(/\r?\n/).forEach((raw,li)=>{
   const s=raw.replace(/^\s*(?:[-*•·–—]|\[[ xX]?\]|[☐☑✓✔]|\d{1,2}[.)](?=\s))\s*/,'').trim();if(!s)return;
   const hd=noteDate(s,base);if(hd){day=hd;return}
+  // every spend starting with its amount, possibly with dates and a place in the same line
+  const run=noteRun(s,base);
+  // used when the line has a date in it, or several amounts that each start a spend ("taxi 500 washing 65" still reads name-first)
+  const hasDate=run.some(x=>x.date),nameLast=!hasDate&&new RegExp('\\d(?:k)?\\s*(?:'+CUR_WORDS+'|[£฿₫€$])?\\s*$','i').test(s)&&!/^\s*[£฿₫€$]?\d/.test(s);
+  if(hasDate||(run.length>1&&!nameLast)){
+   run.forEach((x,j)=>{if(x.date)day=x.date;const p=parseNoteLine(x.text);if(!p){skipped.push(x.text);return}
+    if(p.cur&&rate(p.cur))lastCur=p.cur;const c=p.cur&&rate(p.cur)?p.cur:(lastCur||o.cur||localCur()),name=p.name||'Cash spend';
+    const base0='n_'+hashStr(day+'|'+norm(x.text));seen[base0]=(seen[base0]||0)+1;
+    const ts=dayDate(day).getTime()+(p.hh!=null?p.hh*36e5+p.mm*6e4:12*36e5+li*1e3+j*10);
+    const g=+toGBP(p.amount,c).toFixed(2),sg=p.refund?1:-1;
+    list.push({id:base0+'_'+seen[base0],ts,name,sub:x.place||'',cat:p.refund?'other':guess(name,'',false,norm(name)),kind:p.refund?'refund':'spend',method:p.meth||'cash',gbp:sg*g,local:sg*p.amount,cur:c,split:p.refund?1:Math.max(1,Math.min(20,p.split)),oneoff:false,settled:false,note:'From your notes'+(x.place?' · '+x.place:''),person:'',src:'manual',key:norm(name),edited:true})});
+   return}
   let d=day,body=s,m=s.match(/^((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}|\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?)|today|yesterday)\s*[:\-–—,]?\s+(?=\S)/i);
   if(m){const nd=noteDate(m[1],base);if(nd&&/\d/.test(s.slice(m[0].length))){d=nd;body=s.slice(m[0].length)}}
   const segs=splitNoteRun(body);
@@ -739,7 +801,7 @@ function rowHTML(t){
  const loc=t.cur&&t.cur!=='GBP'&&dispCur()!==t.cur?money(Math.abs(t.local),t.cur):(dispCur()!=='GBP'&&t.cur==='GBP'?money(Math.abs(t.gbp),'GBP'):'');
  const tags=[];if(t.method==='cash')tags.push('<span class="tag">Cash</span>');if(t.kind==='cash')tags.push('<span class="tag">ATM</span>');if((t.split||1)>1)tags.push('<span class="tag sp">÷'+t.split+'</span>');if(t.oneoff)tags.push('<span class="tag sp">One-off</span>');
  const what=t.kind==='income'?'Income':t.kind==='refund'?'Money back':t.kind==='skip'?'Ignored':t.kind==='cash'?'Cash withdrawal'+(t.fee?' · fee '+money(t.fee,t.cur):''):c.n;
- return '<button class="row" type="button" data-id="'+esc(t.id)+'"><span class="ico" style="background:'+c.c+'">'+ini(t)+'</span><span><span class="nm" style="display:block">'+esc(t.name)+'</span><span class="meta" style="display:block">'+tags.join('')+esc(what)+' · '+hm(t.ts)+(t.sub?' · '+esc(t.sub):'')+'</span></span><span class="amt'+(inc?' in':'')+(t.kind==='skip'?' skip':'')+'">'+esc(main)+(loc?'<small>'+esc(loc)+'</small>':'')+'</span></button>'}
+ return '<button class="row" type="button" data-id="'+esc(t.id)+'"><span class="ico" style="background:'+c.c+'">'+cicon(['cash','refund','income'].includes(t.kind)||/^(untracked cash|cash on hand)$/i.test(t.name||'')?'money':catOf(t))+'</span><span><span class="nm" style="display:block">'+esc(t.name)+'</span><span class="meta" style="display:block">'+tags.join('')+esc(what)+' · '+hm(t.ts)+(t.sub?' · '+esc(t.sub):'')+'</span></span><span class="amt'+(inc?' in':'')+(t.kind==='skip'?' skip':'')+'">'+esc(main)+(loc?'<small>'+esc(loc)+'</small>':'')+'</span></button>'}
 const sorted=()=>[...S.tx.values()].sort((a,b)=>b.ts-a.ts);
 
 function renderToday(){
@@ -759,9 +821,26 @@ function renderToday(){
  const dm=Math.max(s.daily*1.15,...ks.map(d=>s.byDay[d]||0),1);const under=ks.filter(d=>(s.byDay[d]||0)<=s.daily).length;
  $('#dayH').textContent=ks.length?under+' of '+ks.length+(ks.length===1?' day':' days')+' on budget':'Day by day';
  $('#days').innerHTML=ks.map((d,i)=>{const v=s.byDay[d]||0;const lab=ks.length>8&&i%2&&d!==s.td?'':(d===s.td?'Today':String(dayDate(d).getDate()));return '<div class="c" title="'+esc(fmtDay(d)+': '+D(v))+'"><i class="'+(v>s.daily?'o ':'')+(d===s.td?'t':'')+'" style="height:'+(v/dm*100).toFixed(1)+'%"></i><em>'+esc(lab)+'</em></div>'}).join('')+(s.daily?'<div class="bline" style="bottom:calc(22px + '+(s.daily/dm*100).toFixed(1)+'% * (1 - 22/150))"><span>'+esc(D(s.daily))+'</span></div>':'');
- renderCash();renderMates();$('#askP').classList.toggle('hidden',!S.cap.sample)}
+ renderPot();renderCash();renderMates();$('#askP').classList.toggle('hidden',!S.cap.sample)}
 
 function wallets(){const w={};for(const t of S.tx.values()){const c=t.cur||'GBP';if(t.kind==='cash'){(w[c]||(w[c]={out:0,spent:0}));w[c].out+=-t.local-(t.fee||0)}else if(t.method==='cash'&&t.kind==='spend'){(w[c]||(w[c]={out:0,spent:0}));w[c].spent+=-t.local}}return w}
+/* money pot (Dylan, 2 Dec 2026): put in how much you've got, and it goes down with every spend dated from that day on (your share, one-offs too) */
+function potLeft(){const p=S.set.pot;if(!p||!(p.a>0))return null;let out=0;const d0=dayKey(p.since);for(const t of S.tx.values())if(dayKey(t.ts)>=d0&&t.kind!=='income')out+=share(t);
+ const r=p.cur==='GBP'?1:rate(p.cur);return {a:p.a,cur:p.cur,spent:out*r,left:p.a-out*r,since:p.since}}
+function renderPot(){
+ const p=potLeft(),box=$('#pot');if(!box)return;
+ if(!p){$('#potH').textContent='Money pot';box.innerHTML='<p class="note">Put in how much money you’ve got for the trip (or this week). It goes down by itself as you log spends.</p><div class="amtrow"><input class="in" id="potIn" inputmode="decimal" placeholder="e.g. 20000"><select class="in" id="potCur" aria-label="Currency"></select></div><div class="btns" style="margin-top:10px"><button class="btn" id="potGo" type="button">Start the pot</button></div>';fillCurSel($('#potCur'),localCur());
+  $('#potGo').addEventListener('click',()=>{const v=num($('#potIn').value);if(!(v>0)){toast('Type how much you’ve got');return}S.set.pot={a:+v.toFixed(2),cur:$('#potCur').value,since:Date.now()};putSet();renderPot()});return}
+ const pct=Math.max(0,Math.min(100,p.left/p.a*100)),over=p.left<0;
+ $('#potH').textContent=over?'Pot overspent':'Money pot';
+ box.innerHTML='<div class="potrow">'+cicon('money','potic')+'<div><b class="potbig'+(over?' over':'')+'">'+esc(money(Math.abs(p.left),p.cur))+'</b><span class="small"> '+(over?'over':'left')+' of '+esc(money(p.a,p.cur))+'</span></div></div>'+
+  '<div class="potbar"><i style="width:'+pct.toFixed(1)+'%;background:'+(over?'var(--red)':pct<20?'var(--gold)':'var(--sea2)')+'"></i></div>'+
+  '<p class="small" style="margin:6px 0 0">'+esc(money(p.spent,p.cur))+' spent since '+esc(fmtDay(dayKey(p.since)))+'.</p>'+
+  '<div class="btns" style="margin-top:10px"><button class="btn ghost" id="potAdd" type="button">Top up</button><button class="btn ghost" id="potNew" type="button">Start again</button></div><div id="potBox"></div>';
+ const ask=(lab,fn)=>{$('#potBox').innerHTML='<div class="stack" style="margin-top:10px"><label class="f">'+esc(lab)+'<div class="amtrow"><input class="in" id="potV" inputmode="decimal"><span class="in" style="display:flex;align-items:center">'+esc(p.cur)+'</span></div></label><button class="btn" id="potOk" type="button">Save</button></div>';$('#potV').focus();
+  $('#potOk').addEventListener('click',()=>{const v=num($('#potV').value);if(!(v>0))return;fn(v);putSet();renderPot()})};
+ $('#potAdd').addEventListener('click',()=>ask('How much are you adding?',v=>{S.set.pot={...S.set.pot,a:+(S.set.pot.a+v).toFixed(2)}}));
+ $('#potNew').addEventListener('click',()=>ask('How much have you got now?',v=>{S.set.pot={a:+v.toFixed(2),cur:p.cur,since:Date.now()}}))}
 function renderCash(){
  const w=wallets();const ks=Object.keys(w);
  $('#cashH').textContent=ks.length?'Cash in your pocket':'Cash';
@@ -870,7 +949,7 @@ $('#toastU').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('#toast'
 let lastFocus=null;
 function openSheet(id){lastFocus=document.activeElement;$('#'+id).classList.add('open');document.body.style.overflow='hidden'}
 function closeSheets(){const was=$$('.scrim.open').length;$$('.scrim').forEach(s=>s.classList.remove('open'));document.body.style.overflow='';if(DICT&&listening)DICT.stop().catch(()=>{});if(was&&lastFocus&&lastFocus.focus)lastFocus.focus()}
-const catChips=(sel,id)=>CATS.map(c=>'<button class="chip" type="button" data-k="'+c.k+'" aria-pressed="'+(c.k===sel)+'"><i style="background:'+c.c+'"></i>'+esc(c.n)+'</button>').join('');
+const catChips=(sel,id)=>CATS.map(c=>'<button class="chip" type="button" data-k="'+c.k+'" aria-pressed="'+(c.k===sel)+'"><span style="color:'+c.c+';display:flex">'+cicon(c.k,'ci')+'</span>'+esc(c.n)+'</button>').join('');
 
 /* quick add */
 const A={cat:'food',meth:'cash',split:1,touchedCat:false};
@@ -891,10 +970,8 @@ function fillCurSel(sel,v){sel.innerHTML=curs().map(c=>'<option'+(c===v?' select
 function nowLocal(ts){const d=new Date(ts||Date.now());return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
 function openAdd(){
  A.cat='food';A.meth='cash';A.split=1;A.touchedCat=false;
- $('#qa').value='';$('#aAmt').value='';$('#aName').value='';$('#aOne').checked=false;$('#aWhen').value=nowLocal();$('#qaPrev').textContent="Type or say it the way you'd text it.";
+ A.many=[];$('#qa').value='';$('#qa').style.height='';$('#aAmt').value='';$('#aName').value='';$('#aOne').checked=false;$('#aWhen').value=nowLocal();$('#qaPrev').textContent="Type or say it the way you'd text it.";
  fillCurSel($('#aCur'),localCur());
- const seen=new Set(),pre=[];for(const t of sorted()){if(t.src!=='manual'||t.kind!=='spend')continue;const k=norm(t.name);if(seen.has(k))continue;seen.add(k);pre.push(t);if(pre.length>=6)break}
- $('#presets').innerHTML=pre.map(t=>'<button class="chip" type="button" data-pre="'+esc(t.id)+'">'+esc(t.name)+' · '+esc(money(-t.local,t.cur))+'</button>').join('');
  syncAdd();openSheet('addS');setTimeout(()=>$('#qa').focus(),60)}
 function syncAdd(){
  $('#aCats').innerHTML=catChips(A.cat);
@@ -902,10 +979,17 @@ function syncAdd(){
  $('#aSplit').textContent=A.split;
  const v=num($('#aAmt').value),c=$('#aCur').value;const g=v>0?toGBP(v,c):0;
  $('#aShare').textContent=v>0?(c!=='GBP'?money(v,c)+' ≈ '+money(g,'GBP'):money(v,'GBP'))+(A.split>1?' · your share '+money(v/A.split,c)+', mates owe you '+money(v-v/A.split,c):''):'';
+ if(A.many&&A.many.length)return;
  $('#aGo').disabled=!(v>0);$('#aGo').textContent=v>0?'Add '+money(v,c):'Add'}
 $('#qa').addEventListener('input',()=>liveParse());
 function liveParse(){
- const o=parseQuick($('#qa').value);
+ const qa=$('#qa');qa.style.height='auto';qa.style.height=Math.min(qa.scrollHeight+2,window.innerHeight*.4)+'px';
+ // several spends in one go (a day typed on one line, or a list): each starts with what was paid
+ const r=parseNotes(qa.value,{cur:localCur(),date:today()});A.many=r.list.length>1?r.list.map(t=>({...t,id:uid(),note:'',src:'manual'})):[];
+ if(A.many.length){const tot=A.many.reduce((a,t)=>a+share(t),0);
+  $('#qaPrev').innerHTML='<b>'+A.many.length+' spends</b> · '+esc(D(tot))+(r.skipped.length?' · left out: '+r.skipped.slice(0,3).map(x=>'“'+esc(x.slice(0,24))+'”').join(', '):'')+'<div class="many">'+A.many.map(t=>'<div><span>'+esc(fmtDay(dayKey(t.ts)))+' · '+esc(t.name)+' · '+esc(CAT[catOf(t)].n)+(t.split>1?' ÷'+t.split:'')+'</span><b>'+esc(money(Math.abs(t.local),t.cur))+'</b></div>').join('')+'</div>';
+  $('#aGo').disabled=false;$('#aGo').textContent='Add '+A.many.length+' spends';return}
+ const o=parseQuick(qa.value);
  if(o.amount!=null)$('#aAmt').value=String(+o.amount.toFixed(2));
  if(o.cur&&rate(o.cur)){if(![...$('#aCur').options].some(x=>x.value===o.cur))fillCurSel($('#aCur'),o.cur);$('#aCur').value=o.cur}
  if(o.name)$('#aName').value=o.name;
@@ -915,7 +999,7 @@ function liveParse(){
  const c=$('#aCur').value;
  $('#qaPrev').innerHTML=o.amount!=null?'<b>'+esc(money(o.amount,c))+'</b> · '+esc(o.name||'…')+' · '+esc(CAT[A.cat].n)+(A.split>1?' · ÷'+A.split:'')+' · '+(A.meth==='card'?'card':'cash'):"Type or say it the way you'd text it.";
  syncAdd()}
-$('#qa').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#aGo').disabled){e.preventDefault();addNow()}});
+$('#qa').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!$('#aGo').disabled){e.preventDefault();addNow()}});
 $('#aAmt').addEventListener('input',syncAdd);$('#aCur').addEventListener('change',syncAdd);
 $('#aName').addEventListener('input',()=>{if(!A.touchedCat){const g=guess($('#aName').value,'',false,norm($('#aName').value));if(g!=='other'){A.cat=g;syncAdd()}}});
 $('#aCats').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){A.cat=b.dataset.k;A.touchedCat=true;syncAdd()}});
@@ -925,6 +1009,7 @@ $('#aSp').addEventListener('click',()=>{A.split=Math.min(20,A.split+1);syncAdd()
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b)return;const t=S.tx.get(b.dataset.pre);if(!t)return;$('#aAmt').value=String(Math.abs(t.local));fillCurSel($('#aCur'),t.cur);$('#aName').value=t.name;A.cat=catOf(t);A.touchedCat=true;A.meth=t.method==='card'?'card':'cash';A.split=t.split||1;syncAdd()});
 $('#aGo').addEventListener('click',addNow);
 function addNow(){
+ if(A.many&&A.many.length>1){const add=A.many.map(t=>({...t,oneoff:$('#aOne').checked}));add.forEach(putTx);A.many=[];closeSheets();changed();setUndo('Added '+add.length+' spends',()=>add.forEach(t=>delTx(t.id)));return}
  const v=num($('#aAmt').value),c=$('#aCur').value;if(!(v>0))return;
  const ts=new Date($('#aWhen').value).getTime()||Date.now();
  const name=($('#aName').value.trim()||CAT[A.cat].n);
@@ -1065,7 +1150,7 @@ use('sample').then(x=>{S.cap.sample=x||null;if(S.view==='today')renderToday();if
 use('downloads').then(x=>{S.cap.downloads=x||null});
 use('dictation').then(x=>{if(x)wireDict(x);else{const d=webDict();if(d)wireDict(d)}});
 setInterval(()=>{if(S.view==='today'&&!$$('.scrim.open').length)render()},60000);
-window.__tm={S,parseImport,parseQuick,parseNotes,splitNoteRun,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
+window.__tm={S,potLeft,parseImport,parseQuick,parseNotes,noteRun,splitNoteRun,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
 }
 </script>
 </body>

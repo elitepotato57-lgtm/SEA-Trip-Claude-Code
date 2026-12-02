@@ -386,7 +386,13 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await p2.setViewportSize({width:393, height:852}); await p2.goto(BASE + "money/"); await p2.waitForTimeout(1500);
     const tm = await p2.evaluate(() => ({left:!!document.querySelector("#left"), back:!!document.querySelector('a[href="../#tools"]'), sync:document.querySelector("#sync").textContent, w:document.documentElement.scrollWidth}));
     await p2.click("#addTab"); await p2.fill("#qa", "80 pad thai"); await p2.waitForTimeout(200); await p2.click("#aGo"); await p2.waitForTimeout(400);
-    const n = await p2.evaluate(() => window.__tm.S.tx.size);
+    // a whole day typed on one line becomes one spend per amount; a money pot goes down as you spend
+    await p2.click("#addTab"); await p2.fill("#qa", "Chang Mai 1 December 30 baht taxi 65 baht washing 200 massage 219 chicken stir fry + Chang 2 December 100 baht food and drink 7/11283 baht taxi to waterfalls");
+    await p2.waitForTimeout(200); const many = await p2.textContent("#aGo"); await p2.click("#aGo"); await p2.waitForTimeout(300);
+    await p2.evaluate(() => { window.__tm.S.set.pot = {a:1000, cur:"THB", since:Date.now()}; });
+    const pot = await p2.evaluate(() => window.__tm.potLeft());
+    ok(/Add 6 spends/.test(many) && pot && pot.a === 1000 && pot.left < 1000, "Trip money: a day typed on one line splits into a spend per amount, and the money pot goes down " + JSON.stringify({many, pot}));
+    const n = await p2.evaluate(() => window.__tm.S.tx.size - 6);
     const day = await p2.evaluate(() => window.__tm.parseNotes("0 baht taxi 65 baht washing 75 baht food 300 grab 200 massage 219 chicken stir fry + Chang", {cur:"THB"}));
     ok(day.list.map(t => -t.local).join() === "65,75,300,200,219" && day.skipped.join() === "0 baht taxi", "Trip money: a whole day pasted on one line splits at each new number " + JSON.stringify(day.list.map(t => [t.local, t.name])));
     ok(tm.left && tm.back && /This device only/.test(tm.sync) && tm.w <= 393 && n === 1 && !errs.length, "Trip money works inside the app, saved on the phone " + JSON.stringify({tm, n, errs}));
