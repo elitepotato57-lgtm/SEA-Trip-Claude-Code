@@ -11,7 +11,7 @@ const TOOLS = [
   // Budget is hidden for now: its page and everyone's saved spending are kept (js/tools-more.js), it just has no tile
   {id:"budget", l:"Budget", d:"Set a budget, log what you spend", ic:"wallet", alt:1, hidden:true},
   // Trip money (Dylan, 1 Dec 2026): the budgeting page made as a Claude artifact, now its own page in the app (money/index.html)
-  {id:"money", l:"Trip money", d:"Daily budget, what you've spent, Monzo import", ic:"wallet", href:"money/"},
+  {id:"money", l:"Trip money", d:"Daily budget, what you've spent, Monzo import", ic:"wallet"},
   {id:"split", l:"Split costs", d:"Who paid, who owes, settle up", ic:"cash", alt:1, hidden:true},   // now inside Friends
   {id:"friends", l:"Friends", d:"See mates on the map, choose who sees you", ic:"users"},
   {id:"weather", l:"Weather", d:"Now and the next 7 days", ic:"cloudsun"},
@@ -62,6 +62,11 @@ function renderTools(){
   $("#t-essmap").onclick = e => { e.preventDefault(); ui.essOpen = true; go("#map"); };
 }
 const toolHero = (title, sub) => hero({title, sub, back:["#tools", "Tools"]});
+/* Trip money (money/index.html) inside the app like any other tool (Dylan, 2 Dec 2026): the Tools header and back arrow, the
+   app's tab bar, and the page itself in a frame below (same phone storage, so nothing it saved is lost) */
+TOOL_PAGES.money = root => {
+  root.innerHTML = `<div class="money-wrap">${toolHero("Trip money", "Daily budget, what you've spent, your money pot")}<iframe class="money-frame" src="money/index.html" title="Trip money"></iframe></div>`;
+};
 
 /* ---------- currency ---------- */
 const HOME_CURS = ["GBP", "USD", "EUR", "AUD"];

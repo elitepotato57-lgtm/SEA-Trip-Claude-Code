@@ -380,7 +380,15 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
 
   // Tools › Trip money: the budgeting page opens inside the app, works without Claude, and links back
   await page.goto(BASE + "#tools"); await page.waitForTimeout(800);
-  ok(await page.evaluate(() => !!document.querySelector('#pageview a[href="money/"]')), "Tools has the Trip money tile");
+  ok(await page.evaluate(() => !!document.querySelector('#pageview a[href="#tools/money"]')), "Tools has the Trip money tile");
+  // it opens inside the app like the other tools: Tools header with a back arrow, the tab bar, the page in a frame
+  await page.click('#pageview a[href="#tools/money"]'); await page.waitForTimeout(2000);
+  const tmIn = await page.evaluate(() => { const f = document.querySelector("#pageview iframe.money-frame"), d = f && f.contentDocument;
+    return {back:!!document.querySelector('#pageview a[href="#tools"]'), tabs:document.getElementById("tabs").getBoundingClientRect().bottom <= innerHeight, h:f ? f.getBoundingClientRect().height : 0,
+      left:!!(d && d.querySelector("#left")), appBtn:d && d.querySelector("#backApp") ? getComputedStyle(d.querySelector("#backApp")).display : "", w:document.documentElement.scrollWidth}; });
+  ok(tmIn.back && tmIn.tabs && tmIn.h > 300 && tmIn.left && tmIn.appBtn === "none" && tmIn.w <= 393, "Trip money opens inside the app like the other tools " + JSON.stringify(tmIn));
+  await page.click('#pageview a[href="#tools"]'); await page.waitForTimeout(700);
+  ok(await page.evaluate(() => location.hash === "#tools" && !!document.querySelector('#pageview a[href="#tools/money"]')), "back from Trip money goes to the Tools menu");
   {
     const p2 = await page.context().newPage(); const errs = []; p2.on("pageerror", e => errs.push(e.message));
     await p2.setViewportSize({width:393, height:852}); await p2.goto(BASE + "money/"); await p2.waitForTimeout(1500);

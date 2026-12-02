@@ -7,7 +7,9 @@
 <meta name="theme-color" content="#0b4247">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>if(window.self!==window.top)document.documentElement.classList.add("embedded")</script>
 <style>
+.embedded #backApp,.embedded .top h1{display:none}
 /* VOICE everyday travel money tool: calm, exact, quick with one thumb
    IDEA a backpacker's daily allowance: one big "left today" figure on an Andaman-sea field
    PICTURE the trip burn chart: spending climbing as a stepped marigold mass against the budget line
@@ -188,7 +190,7 @@ td .in{min-height:44px;width:7em}
 
 <header class="seaband">
   <div class="wrap band top">
-    <div style="display:flex;align-items:center;gap:10px"><a class="pill" href="../#tools" aria-label="Back to the trip app" style="text-decoration:none">‹ App</a><div><h1>Trip money</h1><p id="tripline">South-East Asia</p></div></div>
+    <div style="display:flex;align-items:center;gap:10px"><a class="pill" id="backApp" href="../#tools" aria-label="Back to the trip app" style="text-decoration:none">‹ App</a><div><h1>Trip money</h1><p id="tripline">South-East Asia</p></div></div>
     <div class="topr">
       <button class="pill" id="curBtn" type="button" aria-label="Switch display currency">£</button>
       <span class="pill" id="sync"><span class="dot warn"></span><span>Connecting…</span></span>
