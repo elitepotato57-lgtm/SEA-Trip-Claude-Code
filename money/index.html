@@ -360,6 +360,11 @@ td .in{min-height:44px;width:7em}
       </div>
       <div class="seg" id="aMeth" role="group" aria-label="Paid with"><button type="button" data-v="cash" aria-pressed="true">Cash</button><button type="button" data-v="card">Card</button></div>
       <div class="chips" id="aCats"></div>
+      <div class="stack hidden" id="aStay">
+        <div class="two"><div class="f"><span>Nights</span><div class="stepper"><button type="button" id="aNm" aria-label="Fewer nights">−</button><output id="aNights">1</output><button type="button" id="aNp" aria-label="More nights">+</button></div></div>
+          <label class="f">Check-in<input class="in" id="aIn" type="date"></label></div>
+        <div class="seg" id="aPer" role="group" aria-label="The amount is"><button type="button" data-v="total" aria-pressed="true">Total for the stay</button><button type="button" data-v="night" aria-pressed="false">Per night</button></div>
+      </div>
       <div class="two">
         <div class="f"><span>Split with</span><div class="stepper"><button type="button" id="aSm" aria-label="Fewer people">−</button><output id="aSplit">1</output><button type="button" id="aSp" aria-label="More people">+</button></div></div>
         <label class="f">When<input class="in" id="aWhen" type="datetime-local"></label>
@@ -713,7 +718,7 @@ function noteRun(s,base){
  const are=new RegExp('(?:[£฿₫€$]\\s*)?\\d+(?:[.,]\\d+)*k?\\b(?:\\s*(?:'+CUR_WORDS+')\\b)?','gi');
  while((m=are.exec(t))){const before=t.slice(0,m.index),after=t.slice(m.index+m[0].length);
   if(/[a-z\d]/i.test(t[m.index-1]||''))continue;
-  if(/(?:split|between|shared?|÷|among|\/|x)\s*$/i.test(before)||/^\s*(?:ways?|people|of us)\b/i.test(after))continue;
+  if(/(?:split|between|shared?|÷|among|\/|x)\s*$/i.test(before)||/^\s*(?:ways?|people|of us|nights?|days?)\b/i.test(after))continue;
   ev.push({i:m.index,e:m.index+m[0].length,amt:true})}
  ev.sort((a,b)=>a.i-b.i);
  const out=[],clean=x=>x.replace(/^[\s,;:+&\-–—]+|[\s,;:+&\-–—]+$/g,'').trim();
@@ -960,7 +965,7 @@ function closeSheets(){const was=$$('.scrim.open').length;$$('.scrim').forEach(s
 const catChips=(sel,id)=>CATS.map(c=>'<button class="chip" type="button" data-k="'+c.k+'" aria-pressed="'+(c.k===sel)+'"><span style="color:'+c.c+';display:flex">'+cicon(c.k,'ci')+'</span>'+esc(c.n)+'</button>').join('');
 
 /* quick add */
-const A={cat:'food',meth:'cash',split:1,touchedCat:false};
+const A={cat:'food',meth:'cash',split:1,touchedCat:false,nights:1,per:'total'};
 const CURW=[[/^(£|gbp|quid|pounds?)$/,'GBP'],[/^(฿|b|baht|bart|bhat|thb)$/,'THB'],[/^(₫|d|dong|vnd)$/,'VND'],[/^(៛|riels?|khr)$/,'KHR'],[/^(\$|usd|dollars?|bucks)$/,'USD'],[/^(₭|kip|lak)$/,'LAK'],[/^(rm|ringgit|myr)$/,'MYR'],[/^(€|eur|euros?)$/,'EUR']];
 const curWord=w=>{for(const [re,c] of CURW)if(re.test(w))return c;return null};
 function parseQuick(s){
@@ -978,7 +983,7 @@ function fillCurSel(sel,v){sel.innerHTML=curs().map(c=>'<option'+(c===v?' select
 function nowLocal(ts){const d=new Date(ts||Date.now());return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
 function openAdd(){
  A.cat='food';A.meth='cash';A.split=1;A.touchedCat=false;
- A.many=[];$('#qa').value='';$('#qa').style.height='';$('#aAmt').value='';$('#aName').value='';$('#aOne').checked=false;$('#aWhen').value=nowLocal();$('#qaPrev').textContent="Type or say it the way you'd text it.";
+ A.many=[];A.nights=1;A.per='total';$('#aIn').value=today();$('#qa').value='';$('#qa').style.height='';$('#aAmt').value='';$('#aName').value='';$('#aOne').checked=false;$('#aWhen').value=nowLocal();$('#qaPrev').textContent="Type or say it the way you'd text it.";
  fillCurSel($('#aCur'),localCur());
  syncAdd();openSheet('addS');setTimeout(()=>$('#qa').focus(),60)}
 function syncAdd(){
@@ -988,6 +993,12 @@ function syncAdd(){
  const v=num($('#aAmt').value),c=$('#aCur').value;const g=v>0?toGBP(v,c):0;
  $('#aShare').textContent=v>0?(c!=='GBP'?money(v,c)+' ≈ '+money(g,'GBP'):money(v,'GBP'))+(A.split>1?' · your share '+money(v/A.split,c)+', mates owe you '+money(v-v/A.split,c):''):'';
  if(A.many&&A.many.length)return;
+ // a stay (Dylan, 3 Dec 2026): nights, check-in, and whether the amount is the total or per night; saved as one spend per night
+ const stay=A.cat==='accom';$('#aStay').classList.toggle('hidden',!stay);
+ if(stay){$('#aNights').textContent=A.nights;$$('#aPer button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===A.per)));
+  if(v>0&&A.nights>1){const tot=A.per==='night'?v*A.nights:v,pn=tot/A.nights;
+   $('#aShare').textContent=A.nights+' nights · '+money(pn,c)+' a night · '+money(tot,c)+' in all'+(c!=='GBP'?' ≈ '+money(toGBP(tot,c),'GBP'):'')+(A.split>1?' · your share '+money(tot/A.split,c):'');
+   $('#aGo').disabled=false;$('#aGo').textContent='Add '+A.nights+' nights, '+money(tot,c);return}}
  $('#aGo').disabled=!(v>0);$('#aGo').textContent=v>0?'Add '+money(v,c):'Add'}
 $('#qa').addEventListener('input',()=>liveParse());
 function liveParse(){
@@ -1002,6 +1013,7 @@ function liveParse(){
  if(o.cur&&rate(o.cur)){if(![...$('#aCur').options].some(x=>x.value===o.cur))fillCurSel($('#aCur'),o.cur);$('#aCur').value=o.cur}
  if(o.name)$('#aName').value=o.name;
  if(o.split)A.split=Math.max(1,Math.min(20,o.split));
+ {const nm=qa.value.match(/(\d{1,2})\s*nights?\b/i);if(nm){A.nights=Math.max(1,Math.min(60,+nm[1]));A.cat='accom';A.touchedCat=true;A.per=/per night|a night|each night|\/\s*night|\bpn\b/i.test(qa.value)?'night':'total';const nn=$('#aName').value.replace(/\b\d{1,2}\s*nights?\b|\b(?:per|a|each)\s+night\b|\/\s*night\b|\bpn\b/ig,' ').replace(/\s+/g,' ').trim();$('#aName').value=nn?nn[0].toUpperCase()+nn.slice(1):''}}
  if(o.meth)A.meth=o.meth;
  if(o.name&&!A.touchedCat){const key=norm(o.name);A.cat=guess(o.name,'',false,key);if(A.cat==='other')A.cat='food'}
  const c=$('#aCur').value;
@@ -1015,10 +1027,17 @@ $('#aMeth').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 $('#aSm').addEventListener('click',()=>{A.split=Math.max(1,A.split-1);syncAdd()});
 $('#aSp').addEventListener('click',()=>{A.split=Math.min(20,A.split+1);syncAdd()});
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b)return;const t=S.tx.get(b.dataset.pre);if(!t)return;$('#aAmt').value=String(Math.abs(t.local));fillCurSel($('#aCur'),t.cur);$('#aName').value=t.name;A.cat=catOf(t);A.touchedCat=true;A.meth=t.method==='card'?'card':'cash';A.split=t.split||1;syncAdd()});
+$('#aNm').addEventListener('click',()=>{A.nights=Math.max(1,A.nights-1);syncAdd()});
+$('#aNp').addEventListener('click',()=>{A.nights=Math.min(60,A.nights+1);syncAdd()});
+$('#aPer').addEventListener('click',e=>{const b=e.target.closest('button');if(b){A.per=b.dataset.v;syncAdd()}});
 $('#aGo').addEventListener('click',addNow);
 function addNow(){
  if(A.many&&A.many.length>1){const add=A.many.map(t=>({...t,oneoff:$('#aOne').checked}));add.forEach(putTx);A.many=[];closeSheets();changed();setUndo('Added '+add.length+' spends',()=>add.forEach(t=>delTx(t.id)));return}
  const v=num($('#aAmt').value),c=$('#aCur').value;if(!(v>0))return;
+ if(A.cat==='accom'&&A.nights>1){const n=A.nights,tot=A.per==='night'?v*n:v,pn=Math.round(tot/n*100)/100,start=$('#aIn').value||today(),name0=$('#aName').value.trim()||'Accom',grp=uid(),add=[];
+  for(let i=0;i<n;i++){const loc=i<n-1?pn:Math.round((tot-pn*(n-1))*100)/100;
+   add.push({id:uid(),ts:dayDate(addDays(start,i)).getTime()+14*36e5,name:name0+' · night '+(i+1)+' of '+n,sub:'',cat:'accom',kind:'spend',method:A.meth,gbp:-+toGBP(loc,c).toFixed(2),local:-loc,cur:c,split:A.split,oneoff:false,settled:false,note:money(tot,c)+' for '+n+' nights',person:'',src:'manual',key:norm(name0),edited:true,grp})}
+  add.forEach(putTx);closeSheets();changed();setUndo('Added '+n+' nights at '+name0,()=>add.forEach(t=>delTx(t.id)));return}
  const ts=new Date($('#aWhen').value).getTime()||Date.now();
  const name=($('#aName').value.trim()||CAT[A.cat].n);
  const t={id:uid(),ts,name,sub:'',cat:A.cat,kind:'spend',method:A.meth,gbp:-+toGBP(v,c).toFixed(2),local:-v,cur:c,split:A.split,oneoff:$('#aOne').checked,settled:false,note:'',person:'',src:'manual',key:norm(name),edited:true};

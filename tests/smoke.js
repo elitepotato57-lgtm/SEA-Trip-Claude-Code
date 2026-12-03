@@ -400,7 +400,12 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await p2.evaluate(() => { window.__tm.S.set.pot = {a:1000, cur:"THB", since:Date.now()}; });
     const pot = await p2.evaluate(() => window.__tm.potLeft());
     ok(/Add 6 spends/.test(many) && pot && pot.a === 1000 && pot.left < 1000, "Trip money: a day typed on one line splits into a spend per amount, and the money pot goes down " + JSON.stringify({many, pot}));
-    const n = await p2.evaluate(() => window.__tm.S.tx.size - 6);
+    // a stay: "400 baht per night 3 nights guesthouse" becomes 3 nights, one spend each, on the days after check-in
+    await p2.click("#addTab"); await p2.fill("#qa", "400 baht per night 3 nights guesthouse"); await p2.waitForTimeout(200);
+    const stayBtn = await p2.textContent("#aGo"); await p2.click("#aGo"); await p2.waitForTimeout(300);
+    const nights = await p2.evaluate(() => [...window.__tm.S.tx.values()].filter(t => /^Guesthouse · night/.test(t.name)).map(t => -t.local));
+    ok(/Add 3 nights, ฿1,200/.test(stayBtn) && nights.join() === "400,400,400", "Trip money: a stay is added night by night, from a total or a price per night " + JSON.stringify({stayBtn, nights}));
+    const n = await p2.evaluate(() => window.__tm.S.tx.size - 9);
     const day = await p2.evaluate(() => window.__tm.parseNotes("0 baht taxi 65 baht washing 75 baht food 300 grab 200 massage 219 chicken stir fry + Chang", {cur:"THB"}));
     ok(day.list.map(t => -t.local).join() === "65,75,300,200,219" && day.skipped.join() === "0 baht taxi", "Trip money: a whole day pasted on one line splits at each new number " + JSON.stringify(day.list.map(t => [t.local, t.name])));
     ok(tm.left && tm.back && /This device only/.test(tm.sync) && tm.w <= 393 && n === 1 && !errs.length, "Trip money works inside the app, saved on the phone " + JSON.stringify({tm, n, errs}));
