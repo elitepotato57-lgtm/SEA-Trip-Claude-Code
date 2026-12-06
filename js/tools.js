@@ -64,6 +64,29 @@ function renderTools(){
 const toolHero = (title, sub) => hero({title, sub, back:["#tools", "Tools"]});
 /* Trip money (money/index.html) inside the app like any other tool (Dylan, 2 Dec 2026): the Tools header and back arrow, the
    app's tab bar, and the page itself in a frame below (same phone storage, so nothing it saved is lost) */
+// Trip money experiments (Dylan, 6 Dec 2026): each a switch in Tools › Developer › Experiments, off for everyone by default.
+// The Trip money page reads the same switches (localStorage sea-exp-v1) inside its frame.
+[["tm-forecast", "Trip money: how long the pot lasts", "Under the money pot: how many days it lasts at your usual spending, and how much a day keeps it going to the trip's end date."],
+ ["tm-countries", "Trip money: a budget for each country", "A different daily budget for Thailand, Vietnam, Cambodia and the rest (set in Trip money › Settings). Each day is judged against the country you spent in, by its money."],
+ ["tm-calendar", "Trip money: calendar", "A month calendar on Today: each day green when on budget, amber a little over, red well over. Tap a day to see what you spent."],
+ ["tm-caps", "Trip money: weekly limits", "A weekly limit for any category, say £30 on alcohol (Trip money › Settings). Bars on Today, and a warning when adding a spend."],
+ ["tm-memory", "Trip money: what you paid last time", "When adding something you've bought before, shows what you paid last time and the usual range. Handy for haggling."],
+ ["tm-places", "Trip money: spending by place", "New spends are tagged with the town you're in (from the app's location), and Today shows what each place cost a day."],
+ ["tm-tags", "Trip money: #tags", "Put #fullmoon or #pai in a spend's name or note; Activity gets a chip for each tag with its total."],
+ ["tm-stats", "Trip money: trip stats", "Beers counted and their average price, the biggest spend, the priciest and cheapest days, and days in a row on budget."],
+ ["tm-nights", "Trip money: nights out", "Spends between 7pm and 5am with a drink among them are grouped into nights out, with what each night cost."],
+ ["tm-receipts", "Trip money: receipt photos", "Add a photo of the receipt to any spend (kept on the phone only). Useful for insurance claims or disputes."],
+ ["tm-nudge", "Trip money: reminders", "A reminder on Today in the evening when nothing's been logged, and what a day gets you back on budget this week."],
+ ["tm-split", "Trip money: send to Split costs", "A button on a spend that opens Split costs with what it was and the amount filled in."]
+].forEach(([id, n, d]) => EXPERIMENTS.push({id, n, d}));
+// the trip destination you're in (within 40 km of the phone's last position), for Trip money's spending by place
+function hereTown(){
+  const p = (typeof geoFresh === "function" && geoFresh()) || (userLoc && (locStatus === "ok" || locStatus === "test") ? userLoc : null);
+  if (!p) return "";
+  let best = "", bd = 40;
+  for (const c of D.cities){ const k = dist({lat:p.lat, lng:p.lng}, {lat:c[1], lng:c[2]}); if (k < bd){ bd = k; best = c[0]; } }
+  return best;
+}
 TOOL_PAGES.money = root => {
   root.innerHTML = `<div class="money-wrap">${toolHero("Trip money", "Daily budget, what you've spent, your money pot")}<iframe class="money-frame" src="money/index.html" title="Trip money"></iframe></div>`;
 };

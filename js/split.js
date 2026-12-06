@@ -216,6 +216,12 @@ function splitAvatar(m, p, size = 28){
   const n = m.name(p), i = Math.max(0, m.people.indexOf(p));
   return `<span class="fr-av" style="--c:${SP_COLORS[i % SP_COLORS.length]};--s:${size}px" aria-hidden="true">${esc(String(n).trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase())}</span>`;
 }
+// Trip money's "Add to Split costs" (experiment tm-split): the payment form opens with what it was and how much
+function splitPrefill(o){
+  splitUi.adding = true; splitUi.what = String(o.what || "").slice(0, 60); splitUi.amt = String(o.amt || "");
+  if (o.cur && (o.cur === "GBP" || D.rates[o.cur])) splitUi.cur = o.cur;
+  splitUi.mode = "equal"; splitUi.cust = {}; splitUi.heard = "";
+}
 TOOL_PAGES.split = async (root, arg) => {
   if (arg && arg.startsWith("g=")){
     try {

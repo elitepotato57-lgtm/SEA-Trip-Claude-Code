@@ -408,6 +408,23 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const n = await p2.evaluate(() => window.__tm.S.tx.size - 9);
     const day = await p2.evaluate(() => window.__tm.parseNotes("0 baht taxi 65 baht washing 75 baht food 300 grab 200 massage 219 chicken stir fry + Chang", {cur:"THB"}));
     ok(day.list.map(t => -t.local).join() === "65,75,300,200,219" && day.skipped.join() === "0 baht taxi", "Trip money: a whole day pasted on one line splits at each new number " + JSON.stringify(day.list.map(t => [t.local, t.name])));
+    // Trip money experiments (tm-*): all on in the experiments run, and with them off nothing of theirs shows
+    await p2.evaluate(() => { const T = window.__tm, S = T.S, d = new Date(); d.setDate(d.getDate() - 2);
+      S.set = {...S.set, start:d.toISOString().slice(0, 10), daily:30, cb:{THB:25}, caps:{alcohol:10}, pot:{a:20000, cur:"THB", since:Date.now()}};
+      const ev = new Date(d); ev.setHours(21, 0, 0, 0);
+      [["Chang #beach", 100, "alcohol", ev.getTime()], ["Pad thai", 80, "food", ev.getTime() - 36e5]].forEach(([name, v, cat, ts], i) => T.putTx({id:"x" + i, ts, name, sub:"", cat, kind:"spend", method:"cash", gbp:-v / 44, local:-v, cur:"THB", split:1, oneoff:false, settled:false, note:"", person:"", src:"manual", key:name.toLowerCase(), edited:true}));
+      T.changed(); });
+    await p2.waitForTimeout(400);
+    const xm = await p2.evaluate(() => ({panels:["capP", "nightP", "calP", "placeP", "statP"].filter(id => document.getElementById(id)), fcast:!!document.querySelector(".fcast"),
+      beer:/Beers\s*1\b/.test((document.getElementById("statP") || {}).innerText || ""), sub:document.querySelector("#leftSub").textContent, w:document.documentElement.scrollWidth}));
+    await p2.click("#addTab"); await p2.fill("#qa", "90 pad thai"); await p2.waitForTimeout(200);
+    const mem = await p2.evaluate(() => (document.querySelector("#aX") || {}).innerText || ""); await p2.click("#addS [data-close]");
+    await p2.click('.tab[data-go="activity"]'); await p2.waitForTimeout(200);
+    const tags = await p2.evaluate(() => [...document.querySelectorAll("#xRow [data-tagf]")].map(x => x.textContent));
+    await p2.click('.tab[data-go="today"]'); await p2.waitForTimeout(200);
+    if (EXPON) ok(xm.panels.length === 5 && xm.fcast && xm.beer && /in Thailand/.test(xm.sub) && /Last time ฿80/.test(mem) && tags.length === 1 && /#beach/.test(tags[0]) && xm.w <= 393,
+      "Trip money experiments: limits, nights out, calendar, places, stats, pot forecast, country budgets, last price paid and #tags " + JSON.stringify({xm, mem, tags}));
+    else ok(!xm.panels.length && !xm.fcast && !/in Thailand/.test(xm.sub) && !mem && !tags.length, "Trip money experiments off: nothing of theirs shows " + JSON.stringify({xm, mem, tags}));
     ok(tm.left && tm.back && /This device only/.test(tm.sync) && tm.w <= 393 && n === 1 && !errs.length, "Trip money works inside the app, saved on the phone " + JSON.stringify({tm, n, errs}));
     await p2.close();
   }

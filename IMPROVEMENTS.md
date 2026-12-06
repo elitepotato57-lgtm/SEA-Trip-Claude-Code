@@ -220,3 +220,24 @@ Wikivoyage page (read 23 Nov 2026), Seat 61, AirAsia's Full Moon Party guide and
   preloaded; Where in SEA; full-screen games with a two-step exit and held popups; Trip tally shared with the split-costs group.
 - Photos: Google's daily allowance per phone (30) is why only a few cards show photos; raising it costs money, so it's Dylan's call.
   Free photos: tools/photo-near.js (Commons, by place and name) is running across about 12,500 places.
+
+
+## Trip money experiments (6 Dec 2026)
+
+Dylan asked for new Trip money features, each with its own switch (Tools › Developer › Experiments, all off by default). Research
+(travel budget apps such as TravelSpend and Trail Wallet, and backpacker budget guides for South-East Asia) pointed to: per-country
+daily budgets (costs differ a lot between countries), alcohol as the usual budget-breaker, ATM fees, tags, receipt photos, and
+splitting with mates. Built and tested at 393 px:
+
+- **tm-forecast**: under the money pot, how many days it lasts at your usual spending, and what a day makes it last to the trip's end date.
+- **tm-countries**: a daily budget in pounds for each country (Trip money › Settings); each day is judged against the country you spent most in.
+- **tm-calendar**: a month calendar on Today, green/amber/red against each day's budget; tap a day to see its spends.
+- **tm-caps**: weekly limits per category (Settings), bars on Today, a warning in Add a spend when a spend would go over.
+- **tm-memory**: in Add a spend, what you paid last time for the same thing and the usual range (for haggling).
+- **tm-places**: new spends tagged with the trip town you're in (the app's location, within 40 km); Today shows each place's cost a day.
+- **tm-tags**: #tags in a spend's name or note get a chip in Activity with their total, tap to filter.
+- **tm-stats**: beers counted (quantities like "2 Chang", "Bia Hoi x3") and their average price, biggest spend, priciest/cheapest day, days on budget in a row, what you buy most.
+- **tm-nights**: spends 7pm-5am with a drink among them grouped into nights out (after midnight counts as the night before).
+- **tm-receipts**: a receipt photo on any spend, shrunk and kept on the phone (IndexedDB), with a Receipt tag on the row.
+- **tm-nudge**: on Today, an evening reminder when nothing's been logged, and what a day finishes the week on budget when you're over.
+- **tm-split**: "Add to Split costs" on a spend opens Split costs with what it was and the amount filled in.
