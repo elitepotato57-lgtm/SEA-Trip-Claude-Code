@@ -143,7 +143,7 @@ function onMapLoad(){
   // which way the phone points (a beam) or which way you are moving (an arrow): drawn under the dot, turned with the map's north
   map.addLayer({id:"me-head", type:"symbol", source:"me", filter:[">=", ["get", "hd"], 0], layout:{"icon-image":["case", ["==", ["get", "mode"], "travel"], "me-arrow", "me-beam"],
     "icon-rotate":["get", "hd"], "icon-rotation-alignment":"map", "icon-allow-overlap":true, "icon-ignore-placement":true},
-    paint:{"icon-opacity":["case", ["get", "rough"], .45, .95]}});
+    paint:{"icon-opacity":["case", ["get", "rough"], .8, 1]}});
   map.addLayer({id:"me-dot", type:"circle", source:"me", paint:{"circle-radius":6.5, "circle-color":cssv("--move"), "circle-stroke-color":"#fff", "circle-stroke-width":2.5}});
 
   MAP_GROUPS.forEach(g => {
@@ -247,9 +247,11 @@ const Heading = {
   async askCompass(){
     const DOE = window.DeviceOrientationEvent;
     if (DOE && typeof DOE.requestPermission === "function"){
-      if (this.asked === "denied") return;
-      try { const r = await DOE.requestPermission(); this.asked = r; if (r !== "granted"){ toast("Compass is off, so the dot can't show which way you face. Location and directions still work."); return; } }
+      if (this.asked === "denied" || this.asking) return;
+      this.asking = true;
+      try { const r = await DOE.requestPermission(); this.asked = r; if (r !== "granted"){ if (r === "denied") toast("Compass is off, so the dot can't show which way you face. Location and directions still work."); return; } }
       catch(e){ return; }
+      finally { this.asking = false; }
     }
     this.startCompass();
   },
@@ -278,11 +280,14 @@ document.addEventListener("visibilitychange", () => Heading.sync());
 window.addEventListener("hashchange", () => setTimeout(() => Heading.sync(), 0));
 function addHeadingImages(){
   const col = cssv("--move") || "#7FB2D2";
-  // the beam: a soft wedge pointing up (north), centred on the dot; the arrow: a navigation arrow for the direction of travel
-  const beam = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><radialGradient id="g" cx="60" cy="60" r="56" gradientUnits="userSpaceOnUse"><stop offset=".15" stop-color="${col}" stop-opacity=".75"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><path d="M60 60 L37 8 A56 56 0 0 1 83 8 Z" fill="url(#g)"/><path d="M60 28 L70 45 L50 45 Z" fill="${col}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;   // + an arrowhead on the dot (Dylan, 25 Nov 2026)
-  const arrow = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><path d="M60 22 L76 56 L60 49 L44 56 Z" fill="${col}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  // drawn pointing up (north) on a 160 px square shown at half size, centred on the dot (radius about 9 px on screen):
+  // the beam: a wide soft wedge; the arrowhead sits just outside the dot so it's never hidden under it.
+  // The travel arrow (moving faster than a walk) is the same arrowhead, bigger, without the beam.
+  const head = (tip, base, w) => `<path d="M80 ${tip} L${80 + w} ${base} L80 ${base - (base - tip) * .35} L${80 - w} ${base} Z" fill="${col}" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>`;
+  const beam = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><defs><radialGradient id="g" cx="80" cy="80" r="78" gradientUnits="userSpaceOnUse"><stop offset=".12" stop-color="${col}" stop-opacity=".7"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient></defs><path d="M80 80 L46 8 A78 78 0 0 1 114 8 Z" fill="url(#g)"/>${head(24, 58, 15)}</svg>`;
+  const arrow = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">${head(16, 58, 19)}</svg>`;
   [["me-beam", beam], ["me-arrow", arrow]].forEach(([name, svg]) => {
-    const img = new Image(120, 120);
+    const img = new Image(160, 160);
     img.onload = () => { try { if (map.hasImage(name)) map.updateImage(name, img); else map.addImage(name, img, {pixelRatio:2}); } catch(e){} };
     img.src = "data:image/svg+xml;charset=utf-8," + enc(svg);
   });
@@ -561,6 +566,8 @@ function renderMapUI(){
     <button class="icon-btn" id="fitBtn" type="button" aria-label="Show the whole country">${icon("fit")}</button>`;
   $("#satBtn").onclick = () => setBasemap(ui.basemap === "sat" ? "map" : "sat");
   // a tap on locate is the one place the compass is asked for (iPhone needs a tap), and it turns on precise GPS while the map is open
+  // the first tap on the map (once the blue dot is showing) starts the compass, so the dot shows which way you face (Dylan, 14 Dec 2026)
+  const mapEl = $("#map"); if (mapEl && !mapEl.dataset.compassTap){ mapEl.dataset.compassTap = "1"; mapEl.addEventListener("click", () => { if (!Heading.listening && Heading.asked !== "denied" && userLoc && (locStatus === "ok" || locStatus === "outside")) Heading.askCompass(); }); }
   $("#locBtn").onclick = () => { if (userLoc && map) flyTo(userLoc, Math.max(13, map.getZoom())); Heading.askCompass(); locate(true, st => { if (st === "ok" || st === "outside") Heading.startWatch(true); }); };
   $("#fitBtn").onclick = () => { const c = D.countries[S.country]; flyTo({lat:c.c[0], lng:c.c[1]}, c.z); };
 
