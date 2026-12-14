@@ -425,6 +425,19 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     if (EXPON) ok(xm.panels.length === 5 && xm.fcast && xm.beer && /in Thailand/.test(xm.sub) && /Last time ฿80/.test(mem) && tags.length === 1 && /#beach/.test(tags[0]) && xm.w <= 393,
       "Trip money experiments: limits, nights out, calendar, places, stats, pot forecast, country budgets, last price paid and #tags " + JSON.stringify({xm, mem, tags}));
     else ok(!xm.panels.length && !xm.fcast && !/in Thailand/.test(xm.sub) && !mem && !tags.length, "Trip money experiments off: nothing of theirs shows " + JSON.stringify({xm, mem, tags}));
+    // importing your own spreadsheet (Dylan, 14 Dec 2026): Excel with a title row, a day's date only on its first row, Cost (THB), Type,
+    // Paid with, Split and a TOTAL row; Excel with the spends on its second sheet; a CSV with Item/Category/Currency/Notes; the same file twice; a bank file unchanged
+    const imp = async f => { await p2.setInputFiles("#file", path.join(__dirname, "fixtures", f)); await p2.waitForTimeout(1200); return (await p2.textContent("#impRes")).replace(/\s+/g, " "); };
+    await p2.click('.tab[data-go="bank"]'); await p2.waitForTimeout(200);
+    const sh1 = await imp("sheet-days.xlsx"), sh1b = await imp("sheet-days.xlsx"), sh2 = await imp("sheet-twosheets.xlsx"), sh3 = await imp("sheet-spends.csv"), bk = await imp("bank-paidout.csv");
+    const sx = await p2.evaluate(() => { const all = [...window.__tm.S.tx.values()], g = n => all.find(t => t.name === n) || {};
+      return {beers:[g("Beers").local, g("Beers").cur, g("Beers").split, g("Beers").cat, g("Beers").kind], songthaew:new Date(g("Songthaew").ts).getDate(), guest:[g("Guesthouse").method, g("Guesthouse").split],
+        total:all.some(t => /^total$/i.test(t.name)), pho:[g("Pho").local, g("Pho").cur, new Date(g("Pho").ts).getHours()], padthai:all.some(t => t.name === "Pad thai" && t.note === "street stall" && t.cat === "food"), hostel:g("Hostel").cat,
+        nero:[g("Cafe Nero").local, g("Cafe Nero").kind]}; });
+    ok(/Spreadsheet: 6 new/.test(sh1) && /0 new\s*6 already here/.test(sh1b) && /Spreadsheet: 3 new/.test(sh2) && /Spreadsheet: 7 new/.test(sh3) && /Bank file: 2 new/.test(bk)
+      && sx.beers.join() === "-300,THB,3,alcohol,spend" && sx.songthaew === 4 && sx.guest.join() === "card,2" && !sx.total && sx.pho.join() === "-50000,VND,19"
+      && sx.padthai && sx.hostel === "accom" && sx.nero.join() === "-3.4,spend",
+      "Trip money imports your own spreadsheet (Excel or CSV, any sheet, dates carried down, totals skipped) and bank files as before " + JSON.stringify({sh1, sh1b, sh2, sh3, bk, sx}));
     ok(tm.left && tm.back && /This device only/.test(tm.sync) && tm.w <= 393 && n === 1 && !errs.length, "Trip money works inside the app, saved on the phone " + JSON.stringify({tm, n, errs}));
     await p2.close();
   }

@@ -291,7 +291,7 @@ td .in{min-height:44px;width:7em}
 
 <section class="view" id="v-bank">
   <div class="wrap band">
-    <div class="pageh"><h1>Bring in your spending</h1><p>Paste cash spends from your notes, or import a file from any bank. Doing the same one twice is safe: anything already here is skipped, and card spends you logged by hand get merged with the bank's copy.</p></div>
+    <div class="pageh"><h1>Bring in your spending</h1><p>Paste cash spends from your notes, or import a file from any bank or your own spreadsheet. Doing the same one twice is safe: anything already here is skipped, and card spends you logged by hand get merged with the bank's copy.</p></div>
     <div class="grid">
       <div class="col">
         <div class="panel stack" id="notesP">
@@ -305,19 +305,19 @@ td .in{min-height:44px;width:7em}
         </div>
         <label class="drop" id="drop">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <b>Choose a bank file</b>
-          <span class="small">From any bank: CSV, Excel (.xlsx), OFX or QIF. A Trip money backup works too.</span>
+          <b>Choose a bank file or spreadsheet</b>
+          <span class="small">From any bank, or a spreadsheet you keep yourself: CSV, Excel (.xlsx), OFX or QIF. A Trip money backup works too.</span>
           <input type="file" id="file" class="hidden">
         </label>
         <div id="impRes"></div>
-        <details class="panel"><summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Paste the file's text instead</summary>
+        <details class="panel"><summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Paste the file's text instead, or rows copied from a spreadsheet</summary>
           <div class="stack" style="margin-top:8px"><textarea class="in" id="paste" placeholder="Date,Description,Amount,…"></textarea><div class="btns"><button class="btn" id="pasteGo" type="button">Import pasted text</button></div></div>
         </details>
       </div>
       <div class="col">
         <div class="panel">
           <h2>Getting the file from your bank</h2>
-          <p class="note">Download it on your phone, save it to Files, then tap <b>Choose a bank file</b>. Pick dates that cover everything since your last import. Overlapping is fine.</p>
+          <p class="note">Download it on your phone, save it to Files, then tap <b>Choose a bank file or spreadsheet</b>. Pick dates that cover everything since your last import. Overlapping is fine.</p>
           <details class="bk"><summary>Monzo</summary><ol class="steps"><li>In the Monzo app, open your account's statements and choose to export transactions.</li><li>Pick <b>CSV</b> and the dates.</li><li>Save it to Files.</li></ol><p class="small">Best of all: Monzo's file has the baht amount, so the app learns Monzo's exchange rate from it.</p></details>
           <details class="bk"><summary>Starling</summary><ol class="steps"><li>In the Starling app, open the account, then <b>Statements</b>.</li><li>Choose <b>Export</b>, pick <b>CSV</b> and the dates.</li><li>Save it to Files.</li></ol></details>
           <details class="bk"><summary>Revolut</summary><ol class="steps"><li>On Home, tap the account's balance, then <b>Statement</b> (or ••• More › Statement).</li><li>Choose <b>Excel</b> and the dates.</li><li>Save it to Files.</li></ol><p class="small">If it only offers PDF, that can't be read here: paste those spends from your notes instead.</p></details>
@@ -326,6 +326,14 @@ td .in{min-height:44px;width:7em}
           <details class="bk"><summary>Barclays, Lloyds, Halifax, HSBC, NatWest, Nationwide, Santander and others</summary><ol class="steps"><li>The banking apps usually only make PDFs, so log in to your bank's website instead (Safari is fine; tap <b>aA › Request Desktop Website</b> if the page is cut down).</li><li>Open the account and look for <b>Export</b> or <b>Download transactions</b>.</li><li>Choose <b>CSV</b> (sometimes called Excel or spreadsheet). If there's no CSV, <b>OFX</b>, <b>QIF</b>, <b>Quicken</b> or <b>Microsoft Money</b> files work too.</li></ol></details>
           <details class="bk"><summary>What files work</summary><p class="small" style="margin:6px 0 0"><b>Works:</b> CSV (.csv, .txt), Excel (.xlsx), OFX and QFX (Quicken, Microsoft Money), QIF, and Trip money backups. The app finds the date, amount and description columns itself, including separate Paid in and Paid out columns.<br><b>Doesn't:</b> PDF statements, screenshots, and old Excel files (.xls): export CSV instead.<br>Some card statements show spending as a plus amount: the app spots that and says so, with a button to flip it if it guessed wrong.</p></details>
           <p class="small" id="lastImp" style="margin-top:10px"></p>
+        </div>
+        <div class="panel">
+          <h2>Your own spreadsheet</h2>
+          <p class="small" style="margin:4px 0 8px">One spend a row, with a <b>Date</b> and an amount (<b>Amount</b>, <b>Cost</b> or <b>Price</b>). Positive amounts are spending; minus is money back. It also reads, if you have them: <b>Item</b> or <b>What</b>, <b>Category</b> (Food, Drinks, Accommodation, Transport…), <b>Currency</b> (or ฿ and £ in the amounts, or “Cost (THB)” at the top), <b>Paid with</b> (cash or card), <b>Split</b> (how many people), <b>Place</b> and <b>Notes</b>.</p>
+          <p class="small" style="margin:0 0 8px">A date on a day’s first row covers the rows under it, title and Total rows are skipped, and the sheet with your spends is found even if it isn’t the first. Importing the same sheet again only adds new rows. With no currency given, amounts count as <b>local money</b> (set in Settings).</p>
+          <details class="bk"><summary>Google Sheets</summary><ol class="steps"><li>In the Sheets app, open the sheet, tap <b>⋮</b> › <b>Share and export</b> › <b>Save as</b> › <b>Excel (.xlsx)</b> or <b>CSV</b>.</li><li>Save it to Files, then choose it above.</li></ol><p class="small">Or select the rows, copy, and paste them into “Paste the file’s text instead” below the button.</p></details>
+          <details class="bk"><summary>Numbers (iPhone)</summary><ol class="steps"><li>Open the spreadsheet, tap <b>•••</b> › <b>Export</b> › <b>Excel</b> (or CSV).</li><li>Save it to Files, then choose it above. A .numbers file itself can’t be read.</li></ol></details>
+          <details class="bk"><summary>Excel</summary><ol class="steps"><li>An .xlsx file works as it is: save it to Files and choose it above.</li><li>An old .xls file: open it in Excel and save a copy as .xlsx or CSV.</li></ol></details>
         </div>
         <div class="panel">
           <h2>Using it with mates</h2>
@@ -540,7 +548,7 @@ function detectMDY(vals){let d=0,m=0;for(const v of vals){const x=String(v??'').
 function amtOf(v){if(typeof v==='number')return v;let s=String(v??'').trim();if(!s)return NaN;let neg=false;
  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1)}
  if(/\s*\b(dr|debit)\.?$/i.test(s)){neg=true;s=s.replace(/\s*\b(dr|debit)\.?$/i,'')}else s=s.replace(/\s*\b(cr|credit)\.?$/i,'');
- s=s.replace(/[£$€฿₫]|\b[A-Z]{3}\b/g,'').replace(/\s/g,'');
+ s=s.replace(/[£$€฿₫៛₭]|\b[A-Z]{3}\b/g,'').replace(/\b(baht|bht|dong|riels?|dollars?|bucks|quid|pounds?|kip|ringgit|rupiah|euros?)\b\.?/gi,'').replace(/\s/g,'');
  if(/-$/.test(s)){neg=true;s=s.slice(0,-1)}
  if(/^[-+]?\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s)||/^[-+]?\d+,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');
  if(!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s))return NaN;const n=parseFloat(s);return neg?-Math.abs(n):n}
@@ -549,7 +557,7 @@ function pickCol(h,list,skip){for(const re of list){const i=h.findIndex((x,j)=>!
 // columns out from what's in them when there's no header (HSBC and first direct), then reads date, amount and who
 function fromRows(rows,opts){opts=opts||{};
  const hx=r=>r.map(x=>String(x??'').trim().toLowerCase());
- const isHead=r=>{const h=hx(r);return h.some(x=>/date|datum|fecha|posted|^when$/.test(x))&&h.some(x=>/amount|value|paid out|paid in|money out|money in|debit|credit|withdraw|deposit|spent|received|^out$|^in$|betrag|bedrag|importe|montant/.test(x))};
+ const isHead=r=>{const h=hx(r);return h.some(x=>/date|datum|fecha|posted|^when$/.test(x))&&h.some(x=>/amount|value|paid out|paid in|money out|money in|debit|credit|withdraw|deposit|spent|received|^out$|^in$|betrag|bedrag|importe|montant|^(cost|price|total|amt|spend|baht|thb|gbp|vnd|usd|£|฿)\b|^paid$|^(cost|price)/.test(x))};
  const hi=rows.slice(0,25).findIndex(isHead);let h,body;
  if(hi>-1){h=hx(rows[hi]);body=rows.slice(hi+1)}
  else{body=rows.filter(r=>r.filter(x=>String(x??'').trim()).length>=2);const sample=body.slice(0,40);if(!sample.length)throw new Error('That file has no rows.');const w=Math.max(...sample.map(r=>r.length));h=new Array(w).fill('');
@@ -562,19 +570,26 @@ function fromRows(rows,opts){opts=opts||{};
  const di=pickCol(h,[/^completed date$|^date completed$/,/^(transaction|trans\.?|posting|posted|booking|value) date$/,/^date$/,/date/,/datum|fecha|posted|^when$/]);
  const ti=pickCol(h,[/^(time|completed time|transaction time)$/]);
  const sgi=pickCol(h,[/^(debit\/credit|credit\/debit|dr\/cr|cr\/dr|credit debit indicator|direction|in\/out)$/]);
- const ai=pickCol(h,[/^amount$/,/^amount \((gbp|£|eur|usd)\)$/,/^(transaction |billing )?amount/,/^value$/,/^(betrag|bedrag|importe|montant)/],[sgi]);
+ const ai=pickCol(h,[/^amount$/,/^amount \((gbp|£|eur|usd)\)$/,/^(transaction |billing )?amount/,/^value$/,/^(betrag|bedrag|importe|montant)/,/^(cost|price|total|amt|spent|spend|baht|thb|gbp|vnd|usd|£|฿)\b/,/^paid$/,/^(cost|price)|amount/],[sgi]);
  const oi=pickCol(h,[/^(paid out|money out|debit amount|debit|debits|withdrawals?|out|spent|amount out|outgoing)$/,/paid out|money out|debit|withdraw/],[sgi,ai]);
  const ii=pickCol(h,[/^(paid in|money in|credit amount|credit|credits|deposits?|in|received|amount in|incoming)$/,/paid in|money in|credit|deposit/],[sgi,ai,oi]);
- const ni=pickCol(h,[/^(merchant|merchant name|counter ?party|payee|name|description|transaction description|narrative|details|memo|particulars|beschreibung|omschrijving|verwendungszweck|concepto|libellé)$/,/merchant|counter ?party|payee|description|narrative|details|memo|name/,/reference/]);
+ const ni=pickCol(h,[/^(merchant|merchant name|counter ?party|payee|name|description|transaction description|narrative|details|memo|particulars|beschreibung|omschrijving|verwendungszweck|concepto|libellé|item|items|what|what for|thing|things|expense|expenses|purchase|bought|spent on|title)$/,/merchant|counter ?party|payee|description|narrative|details|memo|name/,/reference/]);
  const ri=pickCol(h,[/reference|memo|notes?/],[ni]);
  const ci=pickCol(h,[/^(currency|ccy|curr|currency code)$/]);
  const fi=pickCol(h,[/^fees?$|^fee amount$/]);
  const sti=pickCol(h,[/^(state|status)$/]);
  const tyi=pickCol(h,[/^(transaction )?type$|^category$/]);
+ // your own spreadsheet (Dylan, 14 Dec 2026): no bank columns, and an Item/Cost/Category/Currency-style layout
+ const cati=pickCol(h,[/^(category|categories|cat|type|kind|group)$/]),methi=pickCol(h,[/^(paid with|payment|payment method|method|cash or card|card or cash|cash\/card|card\/cash|how paid|paid by card or cash)$/]);
+ const spli=pickCol(h,[/^(split|split with|split between|people|shared|share|shared with|ways|between|÷|no\.? of people|# ?people|persons?)$/]),placei=pickCol(h,[/^(place|location|city|town|where|country|area)$/],[ni]);
+ const curHint=ai>-1?curOfText(h[ai].replace(/^amount\b/,'')):'';
+ const sheet=hi>-1&&!h.some(x=>/balance|counter ?party|payee|merchant|transaction id|reference|paid out|paid in|money out|money in|debit|credit/.test(x))&&
+  (h.some(x=>/^(item|items|what|what for|thing|things|expense|expenses|purchase|bought|spent on|cost|price|category|categories|type|paid with|split|place|location|where|notes?)\b/.test(x))||ci>-1||!!curHint);
  if(di<0||(ai<0&&oi<0&&ii<0))throw new Error("Couldn't find date and amount columns in that file.");
- const mdy=detectMDY(body.map(r=>r[di]));const raws=[];
- for(const r of body){
+ const mdy=detectMDY(body.map(r=>r[di]));const raws=[];let lastTs=NaN,row=0;
+ for(const r of body){row++;
   if(!r||r.every(x=>!String(x??'').trim()))continue;
+  if(sheet){const x=sheetRow(r,{di,ti,ai,ni,ri,ci,cati,methi,spli,placei,curHint,mdy,lastTs,row,cur:opts.sheetCur||opts.cur});if(x){lastTs=x.day;raws.push(x)}continue}
   if(sti>-1&&/declined|reverted|failed|pending|cancel/i.test(r[sti]||''))continue;
   const ts=anyTs(String(r[di]??'')+(ti>-1&&r[ti]?' '+r[ti]:''),mdy);if(!isFinite(ts))continue;
   let a=ai>-1?amtOf(r[ai]):NaN;
@@ -585,10 +600,33 @@ function fromRows(rows,opts){opts=opts||{};
   const nm=String((ni>-1?r[ni]:'')||(ri>-1?r[ri]:'')||'').trim();
   raws.push({ts,a,cur:ci>-1&&/^[A-Za-z]{3}$/.test(String(r[ci]||'').trim())?String(r[ci]).trim().toUpperCase():(opts.cur||'GBP'),name:nm||'Payment',type:(tyi>-1?r[tyi]:'')+' '+(ri>-1?r[ri]:''),fee})}
  // which way round: most banks show spending as minus, but some card statements (Amex and others) show it as plus
+ if(sheet)return {raws,flip:false,canFlip:false,sheet:true};
  const canFlip=ai>-1&&sgi<0&&oi<0&&ii<0;let flip=opts.flip;
  if(flip==null){flip=false;if(canFlip&&raws.length>=3&&raws.filter(x=>x.a>0).length/raws.length>=.75)flip=true}
  if(flip&&canFlip)raws.forEach(x=>x.a=-x.a);
  return {raws,flip:!!(flip&&canFlip),canFlip}}
+// the money a cell or header is in: ฿/baht/THB, £/GBP, ₫/dong, $…; '' when it doesn't say
+function curOfText(v){const s=String(v??'');if(/฿|\b(baht|bht|thb)\b/i.test(s))return 'THB';if(/£|\b(gbp|quid|pounds?)\b/i.test(s))return 'GBP';if(/₫|\b(vnd|dong)\b/i.test(s))return 'VND';
+ if(/€|\b(eur|euros?)\b/i.test(s))return 'EUR';if(/\bsgd\b|s\$/i.test(s))return 'SGD';if(/៛|\b(khr|riels?)\b/i.test(s))return 'KHR';if(/₭|\b(lak|kip)\b/i.test(s))return 'LAK';
+ if(/\b(myr|ringgit)\b|\brm\s*\d/i.test(s))return 'MYR';if(/\b(idr|rupiah)\b|\brp\s*\d/i.test(s))return 'IDR';if(/\$|\b(usd|dollars?|bucks)\b/i.test(s))return 'USD';return ''}
+// the category a spreadsheet's own word means (Food, Drinks, Accommodation…), else ''
+const SHEET_CATS=[['food',/food|eat|meal|restaurant|grocer|snack|breakfast|lunch|dinner|coffee|cafe/],['alcohol',/drink|beer|alcohol|booze|bar\b|pub|club|nightlife|party|cocktail/],
+ ['accom',/accom|hostel|hotel|stay|lodg|room|bed|guest ?house|airbnb|rent/],['transport',/transport|travel|taxi|grab|bus|train|flight|plane|ferry|boat|bike|scooter|fuel|petrol|tuk/],
+ ['activities',/activit|tour|trip|excursion|entertain|fun|ticket|sight|massage|dive|class/],['data',/data|sim|phone|e-?sim|internet|wifi|mobile/],
+ ['shopping',/shop|cloth|souvenir|gift|laundry|toiletr|pharmac|medic/],['fees',/fee|visa|atm|bank|insurance|charge/],['weed',/weed|cannabis/],['other',/other|misc|general|sundr/]];
+const sheetCat=v=>{const s=String(v??'').toLowerCase().trim();if(!s)return '';for(const [k,re] of SHEET_CATS)if(re.test(s))return k;return ''};
+function sheetRow(r,c){const cell=j=>j>-1?String(r[j]??'').trim():'';
+ const name=cell(c.ni)||cell(c.ri),text=r.map(x=>String(x??'').trim()).filter(Boolean);
+ if(text.some(x=>/^(grand\s+)?(sub\s*)?totals?\b|^sum\b|^balance\b|^budget\b|^remaining\b|^left\b|^average\b/i.test(x)))return null;
+ const a0=amtOf(r[c.ai]);if(!isFinite(a0)||!a0)return null;
+ let day=anyTs(cell(c.di),c.mdy);if(!isFinite(day)){if(!isFinite(c.lastTs)||!name)return null;day=c.lastTs}
+ let ts=day;if(c.ti>-1&&cell(c.ti)){const m=cell(c.ti).match(/^(\d{1,2})[:.](\d{2})/);if(m){const d=new Date(day);d.setHours(+m[1],+m[2],0,0);ts=d.getTime()}}
+ else if(new Date(day).getHours()===12&&new Date(day).getMinutes()===0)ts=day+c.row*1000;
+ const cur=curOfText(r[c.ai])||(c.ci>-1&&/^[A-Za-z]{3}$/.test(cell(c.ci))?cell(c.ci).toUpperCase():curOfText(cell(c.ci)))||c.curHint||c.cur||'GBP';
+ const pm=cell(c.methi).toLowerCase(),sp=parseInt(cell(c.spli),10);
+ return {ts,day,a:-a0,cur,name:name||'Spend',type:cell(c.cati),fee:0,sheet:true,cat:sheetCat(cell(c.cati)),
+  meth:/card|visa|master|amex|contactless|apple ?pay|google ?pay|online|bank/.test(pm)?'card':/cash/.test(pm)?'cash':'',split:sp>=1&&sp<=20?sp:1,
+  note:c.ni>-1&&c.ri>-1&&c.ri!==c.ni?cell(c.ri):'',place:cell(c.placei)}}
 function fromOFX(t){
  const cur=((t.match(/<CURDEF>\s*([A-Z]{3})/i)||[])[1]||'GBP').toUpperCase();const out=[];
  const tag=(b,k)=>{const x=b.match(new RegExp('<'+k+'>\\s*([^<\\r\\n]*)','i'));return x?x[1].trim().replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>'):''};
@@ -600,11 +638,13 @@ function fromQIF(t){const recs=[];let o={};
  if(o.d&&o.a)recs.push(o);const mdy=detectMDY(recs.map(x=>x.d));
  return recs.map(x=>({ts:anyTs(x.d,mdy),a:amtOf(x.a),cur:'GBP',name:x.p||x.m||'Payment',type:x.m||''})).filter(x=>isFinite(x.ts)&&isFinite(x.a)&&x.a)}
 function rawToTx(raws){const seen={};return raws.map(x=>{const name=String(x.name||'Payment').trim().replace(/\s+/g,' ')||'Payment';const amt=+(+x.a).toFixed(2);
- const base=x.fid||('g_'+norm(dayKey(x.ts)+' '+amt+' '+name).replace(/ /g,'_').slice(0,120));seen[base]=(seen[base]||0)+1;const id=x.fid&&seen[base]===1?base:base+'_'+seen[base];
+ const base=x.fid||((x.sheet?'s_':'g_')+norm(dayKey(x.ts)+' '+amt+' '+name).replace(/ /g,'_').slice(0,120));seen[base]=(seen[base]||0)+1;const id=x.fid&&seen[base]===1?base:base+'_'+seen[base];
  const cur=(x.cur||'GBP').toUpperCase(),gbp=cur==='GBP'?amt:toGBP(amt,cur),hay=name+' '+(x.type||'');
  const isX=/transfer|faster payment|standing order|\bbacs\b|^to |^from /i.test(hay),atm=/\batm\b|cash withdrawal|cash machine|cashpoint|^cash\b/i.test(hay);
  const kind=amt<0?(atm?'cash':'spend'):/salary|payroll|\bwages?\b/i.test(hay)?'income':/payment received|thank you|direct debit payment|autopay/i.test(hay)?'skip':'refund';
  const fee=kind==='cash'&&x.fee?+x.fee.toFixed(2):0,feeGbp=fee?+(cur==='GBP'?fee:toGBP(fee,cur)).toFixed(2):0;
+ if(x.sheet){const cat=x.cat||guess(name+' '+(x.type||''),'',false,norm(name)),k=amt<0?(atm&&!x.cat?'cash':'spend'):'refund';
+  return {id,ts:x.ts,name,sub:'',cat:k==='refund'?'other':cat,kind:k,method:x.meth||(cur==='GBP'?'card':'cash'),gbp:+gbp.toFixed(2),local:amt,cur,split:k==='spend'?x.split||1:1,oneoff:/flight|visa|insurance/i.test(name+' '+(x.type||'')),settled:false,note:x.note||'',person:'',src:'manual',key:norm(name),edited:true,...(x.place?{place:x.place}:{})}}
  return {id,ts:x.ts,name:title(name),sub:'',cat:guess(hay,'',isX,norm(name)),kind,method:isX?'transfer':'card',gbp:+gbp.toFixed(2),local:amt,cur,split:1,oneoff:false,settled:false,note:'',person:'',src:'csv',key:norm(name),...(fee?{fee,feeGbp}:{})}})}
 
 function fromMonzo(o){
@@ -639,7 +679,7 @@ function parseImport(input,opts){opts=opts||{};let rows=input;
  const h=rows[0].map(x=>String(x??'').trim());const obj=r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]));
  if(h.includes('Transaction ID')&&h.includes('Amount'))return {src:'Monzo export',list:rows.slice(1).map(r=>fromMonzo(obj(r))).filter(Boolean)};
  if(h.includes('id')&&h.includes('gbp')&&h.includes('kind'))return {src:'Trip money backup',list:rows.slice(1).map(r=>fromBackup(obj(r))).filter(Boolean)};
- const g=fromRows(rows,opts);return {src:'Bank file',list:rawToTx(g.raws),flipped:g.flip,canFlip:g.canFlip}}
+ const g=fromRows(rows,{sheetCur:localCur(),...opts});return {src:g.sheet?'Spreadsheet':'Bank file',list:rawToTx(g.raws),flipped:g.flip,canFlip:g.canFlip}}
 
 /* Excel (.xlsx): a zip of XML files, opened here with the browser's own unzip (no library) */
 async function inflateRaw(u8){const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(s).arrayBuffer())}
@@ -654,16 +694,27 @@ async function xlsxRows(buf){
  if(typeof DecompressionStream==='undefined')throw new Error('This phone can’t open Excel files. Choose CSV when you export instead.');
  const get=unzip(buf),P=s=>new DOMParser().parseFromString(s||'<x/>','application/xml'),ss=[];
  const sx=await get('xl/sharedStrings.xml');if(sx)[...P(sx).getElementsByTagName('si')].forEach(si=>ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join('')));
- let path='xl/worksheets/sheet1.xml';
- try{const wb=P(await get('xl/workbook.xml')),rel=P(await get('xl/_rels/workbook.xml.rels')),sh=wb.getElementsByTagName('sheet')[0];
-  const rid=sh&&(sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));
-  const r=[...rel.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid);if(r){const t=r.getAttribute('Target');path=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}}catch(e){}
- const sheet=await get(path);if(!sheet)throw new Error('That Excel file has no sheet I can read.');
+ if(await get('Index/Document.iwa'))throw new Error('That’s an Apple Numbers file, which can’t be read here. In Numbers, tap ••• (or Share) › Export › Excel or CSV, then choose that file.');
+ if(!(await get('xl/workbook.xml'))&&(await get('content.xml')))throw new Error('That’s an OpenDocument spreadsheet. Save or export it as Excel (.xlsx) or CSV, then choose that file.');
+ const paths=[];
+ try{const wb=P(await get('xl/workbook.xml')),rel=P(await get('xl/_rels/workbook.xml.rels'));
+  for(const sh of wb.getElementsByTagName('sheet')){const rid=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+   const r=[...rel.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid);if(r){const t=r.getAttribute('Target');paths.push(t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,''))}}}catch(e){}
+ if(!paths.length)paths.push('xl/worksheets/sheet1.xml');
+ // every sheet is read; the one with the most rows holding a date and an amount wins (spends are often not on the first sheet)
+ let best=null,bestScore=-1;
+ for(const path of paths){const xml=await get(path);if(!xml)continue;const rows=sheetRows(xml);
+  const head=rows.slice(0,25).some(r=>{const h=r.map(x=>String(x??'').trim().toLowerCase());return h.some(x=>/date|^when$|^day$/.test(x))&&h.some(x=>/amount|cost|price|total|spent|paid|value|debit|credit|baht|thb|gbp|£|฿/.test(x))});
+  const score=(head?1000:0)+rows.filter(r=>r.some(v=>/\d/.test(String(v))&&isFinite(anyTs(v)))&&r.filter(v=>isFinite(amtOf(v))).length>=2).length;
+  if(score>bestScore){best=rows;bestScore=score}}
+ if(!best)throw new Error('That Excel file has no sheet I can read.');
+ return best;
+ function sheetRows(sheet){
  const col=ref=>{let n=0;for(const ch of ref.replace(/[^A-Z]/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};const rows=[];
  for(const row of P(sheet).getElementsByTagName('row')){const r=[];for(const c of row.getElementsByTagName('c')){const t=c.getAttribute('t'),ref=c.getAttribute('r'),v=c.getElementsByTagName('v')[0];
    const val=t==='s'?(v?ss[+v.textContent]??'':''):t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):(v?v.textContent:'');r[ref?col(ref):r.length]=val}
   const a=Array.from(r,x=>x??'');if(a.some(x=>String(x).trim()))rows.push(a)}
- return rows}
+ return rows}}
 // a chosen file: Excel by its first bytes (a zip), PDFs and old .xls refused with what to do instead, anything else read as text
 async function readImport(f){const buf=await f.arrayBuffer(),u=new Uint8Array(buf.slice(0,8));
  if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46)throw new Error('That’s a PDF statement, which can’t be read. Export a CSV, Excel, OFX or QIF file instead (see “Getting the file” on this page), or paste the spends from your notes.');
@@ -1134,7 +1185,7 @@ async function doImport(input,fname,opts){
   const {src,list,flipped,canFlip}=parseImport(input,opts);if(!list.length)throw new Error('No payments found in that file.');
   const added=[],dup=[],merged=[];
   for(const t of list){if(S.tx.has(t.id)){dup.push(t);continue}
-   if(t.method==='card'&&t.kind==='spend'){const m=[...S.tx.values()].find(x=>x.src==='manual'&&x.method==='card'&&x.kind==='spend'&&x.cur===t.cur&&Math.abs(Math.abs(x.local)-Math.abs(t.local))<=Math.max(1,.02*Math.abs(t.local))&&Math.abs(diffDays(dayKey(x.ts),dayKey(t.ts)))<=1&&!merged.some(y=>y.id===x.id));
+   if(t.method==='card'&&t.kind==='spend'&&t.src!=='manual'){const m=[...S.tx.values()].find(x=>x.src==='manual'&&x.method==='card'&&x.kind==='spend'&&x.cur===t.cur&&Math.abs(Math.abs(x.local)-Math.abs(t.local))<=Math.max(1,.02*Math.abs(t.local))&&Math.abs(diffDays(dayKey(x.ts),dayKey(t.ts)))<=1&&!merged.some(y=>y.id===x.id));
     if(m){t.cat=catOf(m);t.split=m.split;t.oneoff=m.oneoff;t.note=m.name+(m.note?' · '+m.note:'');t.edited=true;merged.push(m)}}
    added.push(t)}
   merged.forEach(m=>delTx(m.id));added.forEach(putTx);
