@@ -334,6 +334,15 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8)}
 .phrase .ro{font-size:calc(12px * var(--ts,1));color:var(--faint)}
 .phrase .icon-btn{grid-row:1/5;grid-column:2;width:38px;height:38px}
 .tr-say{font-size:calc(15px * var(--ts,1));font-weight:600;color:var(--accent-2);margin-top:6px}
+/* checked phrases for what's typed (js/tools.js findPhrases, paintBook) */
+.tr-book{margin-top:10px}
+.tr-book:empty{display:none}
+.pf-best .tr-res{border:1px solid var(--ok)}
+.pf-tag{display:flex;align-items:center;gap:6px;font-size:calc(12px * var(--ts,1));font-weight:700;color:var(--ok);margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em}
+.pf-orig{font-size:calc(15px * var(--ts,1));color:var(--muted);margin-top:6px}
+.pf-close{margin-top:10px}
+.pf-h{font-size:calc(12px * var(--ts,1));font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.tr-out .btn{width:100%}
 .totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
 .totals div{background:var(--raised);border-radius:var(--r);padding:9px 10px;min-width:0}
 .totals b{display:block;font-size:calc(18px * var(--ts,1));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

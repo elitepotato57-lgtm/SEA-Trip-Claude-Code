@@ -1,5 +1,5 @@
 // Keeps the app working offline, but always shows the newest version when there's signal.
-const APP = "sea-trip-app-v2-59";        // the app itself: bump this name when the files below change
+const APP = "sea-trip-app-v2-60";        // the app itself: bump this name when the files below change
 const TILES = "sea-trip-tiles-v2";      // street-map and satellite tiles you have already looked at
 const PLACES = "sea-trip-places-v1";    // the parts of the places database you have already opened
 const MEDIA = "sea-trip-media-v1";      // funny mode's video and sounds: kept across updates, so the intro never has to download again
@@ -14,7 +14,9 @@ const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", 
 const PLACES_CORE = ["./places/th/meta.json", "./places/th/coverage.json", "./places/th/sum-stay.json", "./places/th/sum-food.json", "./places/th/sum-do.json",
   "./places/id/meta.json", "./places/id/coverage.json", "./places/id/sum-stay.json", "./places/id/sum-food.json", "./places/id/sum-do.json",
   "./places/photos.json", "./places/kh/meta.json", "./places/kh/coverage.json", "./places/kh/sum-stay.json", "./places/kh/sum-food.json", "./places/kh/sum-do.json",
-  ...["vn", "la", "sg", "my"].flatMap(d => ["meta.json", "coverage.json", "sum-stay.json", "sum-food.json", "sum-do.json"].map(f => `./places/${d}/${f}`))];
+  ...["vn", "la", "sg", "my"].flatMap(d => ["meta.json", "coverage.json", "sum-stay.json", "sum-food.json", "sum-do.json"].map(f => `./places/${d}/${f}`)),
+  // the Translator's phrase lists (Wikivoyage's phrasebooks, tools/phrasebooks.js), so checked phrases work with no signal
+  ...["th", "vi", "id", "ms", "lo"].map(l => `./places/phrases/${l}.json`)];
 const MAX_TILES = 900;
 
 const saveAll = (name, urls) => caches.open(name).then(cache => Promise.all(urls.map(u =>

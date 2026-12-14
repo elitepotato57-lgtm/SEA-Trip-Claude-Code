@@ -131,6 +131,11 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   BusOnlineTicket and Kiwi.com, and added Lomprayah's Bangkok/Hua Hin to Gulf-island bus-and-boat tickets. Kiwi flight fares
   (`tools/transport-fares-kiwi.json`) are the lowest one-way seen, so those edges have `from:true` and a journey with one shows
   "from £x" (`t.low` in `tripPrice`), never a range. `js/tools.js`: Tools hub, currency, translator, Settings.
+- **Translator** (Dylan, 14 Dec 2026, js/tools.js): what's typed is matched to checked phrases first (`findPhrases`, `paintBook`): the
+  hand-checked `PHRASES*` lists, then Wikivoyage's phrasebooks (`places/phrases/{th,vi,id,ms,lo}.json` from `node tools/phrasebooks.js`,
+  precached by sw.js; loaded by `loadWvBook` into `wvBooks`). Blanks are filled from the lists' own words or a typed name (`pfWord`);
+  with a checked answer no machine translation is asked for until **Machine translation too**. Phrasebook › Every phrase browses the
+  whole list. No Wikivoyage list for Khmer (its page has misspellings). Offline machine translation (Mozilla's Bergamot models) isn't in yet.
 - `js/camera.js`: camera translator. `js/tools-more.js`: budget, weather, Wi-Fi, guide, emergency, assistant, deals.
 - `js/offline.js`: Tools › Offline & backup (city packs, backup/restore). Packs can include up to 150 free Wikimedia Commons
   landmark photos per city (500 px, credits kept); cards and the details sheet use them first (`PACK_PHOTOS`). Never store Google photos.

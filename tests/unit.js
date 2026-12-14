@@ -538,6 +538,60 @@ test("Cambodian estimates are in dollars, only for kinds a source covers, never 
   eq(A.foodType(P({g:"food", k:"restaurant", n:"Lok Lak Corner"})), "Khmer");
   ok(A.foodType({g:"food", k:"restaurant", cc:"TH", n:"Amok Thai"}) !== "Khmer", "Khmer food is only Khmer in Cambodia");
 });
+/* ---------- Translator: checked phrases first (Dylan, 14 Dec 2026) ---------- */
+{
+  const PB = require("../tools/phrasebooks.js");
+  const best = (q, lang, rev) => { const r = A.findPhrases(q, lang, rev).best; return r ? (r.built ? r.built.say : r.e.say) : null; };
+  test("phrase finder: the app's own phrasebook answers everyday phrases, however they're typed", () => {
+    eq(best("where's the bathroom", "th"), "ห้องน้ำอยู่ที่ไหน");
+    eq(best("Where is the toilet?", "vi"), "Nhà vệ sinh ở đâu?");
+    eq(best("can I have the bill", "id"), "Minta bon");
+    eq(best("Not spicy, please", "km"), "សូមកុំហឹរ");
+    eq(best("is there wifi", "th"), "มีไวไฟไหม");
+    eq(best("my friend has lost his phone", "th"), null);
+  });
+  test("phrase finder: Wikivoyage's phrasebooks add more, and fill in blanks with words or names", () => {
+    for (const l of ["th", "vi", "id", "ms", "lo"]) A.wvBooks[l] = require(`../places/phrases/${l}.json`);
+    for (const l of ["th", "vi", "id", "ms", "lo"]) A.pfCache[l] = null;
+    eq(best("thank you very much", "th"), "ขอบคุณ[มาก]");
+    const t = A.findPhrases("how much is a ticket to Chiang Mai", "th").best;
+    ok(t && t.built && /^ค่าตั๋วไป Chiang Mai ราคาเท่าไร/.test(t.built.say), JSON.stringify(t && t.built));
+    ok(/สาม คืน/.test(best("I'll stay for 3 nights", "th")), "3 nights in Thai words");
+    eq(best("how do I get to the train station", "id"), "Bagaimana saya pergi ke stasiun kereta api?");
+    eq(best("take me to the airport please", "vi"), "Vui lòng đưa tôi đến Sân bay.");
+    eq(best("I want a beer", "th"), "ผม/ดิฉัน อยากได้ เบียร์.");
+    // a word that isn't in the phrasebook isn't put into a phrase in English
+    eq(A.findPhrases("how much is a ticket to the zxqv", "th").best, null);
+  });
+  test("phrase finder: typed in the other language, it finds the English", () => {
+    eq(A.findPhrases("ห้องน้ำอยู่ที่ไหนครับ", "th", true).best.e.en, "Where is the toilet?");
+    eq(A.findPhrases("Cảm ơn", "vi", true).best.e.en, "Thank you");
+    eq(A.findPhrases("cam on", "vi", true).best.e.en, "Thank you");
+    ok(!A.findPhrases("Cảm ơn", "vi", true).close.some(c => c.e.en === "Please."), "accents keep cảm ơn and làm ơn apart");
+  });
+  test("phrasebook builder: reads Wikivoyage's phrase lines, joins split phrases, leaves out notes and half-phrases", () => {
+    const wiki = ["==Phrase list==", "===Basics===", "{{infobox|Common signs|", "; เปิด (''pèrt'') : Open", "}}",
+      "; Hello. (''informal'') : สวัสดี (''sa-wat-dii'')", "; How do I get to _____ ? : จะไป _____ อย่างไร? (''jà pai _____ yàng rai'')",
+      "; ...the airport? : สนามบิน (''sanăam bin'')", "==Learning more==", "; Ignored : ไม่"].join("\n");
+    const out = PB.parse(wiki, "th").sections;
+    eq(out.map(g => g.t), ["Basics"]);
+    eq(out[0].p, [["Open", "เปิด", "pèrt"], ["Hello.", "สวัสดี", "sa-wat-dii", "informal"], ["How do I get to ___?", "จะไป ___ อย่างไร?", "jà pai ___ yàng rai"],
+      ["How do I get to the airport?", "จะไป สนามบิน อย่างไร?", "jà pai sanăam bin yàng rai"]]);
+    const vi = PB.parse(["==Phrase list==", "===Problems===", "; I need your help. : Tôi cần (second person pronoun) giúp. (''thoy kun yip'')",
+      "; How are you? : Bạn khỏe không? (''ban kweah kohng'')"].join("\n"), "vi").sections;
+    eq(vi[0].p.map(p => p[0]), ["How are you?"]);
+  });
+  test("phrase lists: every phrase is in the right writing, with no wiki markup left in", () => {
+    const script = {th:/[\u0E00-\u0E7F]/, lo:/[\u0E80-\u0EFF]/, vi:/[a-z\u00C0-\u024F\u1E00-\u1EFF]/i, id:/[a-z]/i, ms:/[a-z]/i};
+    for (const l of Object.keys(script)){
+      const d = require(`../places/phrases/${l}.json`), all = d.s.flatMap(g => g.p);
+      ok(all.length > (l === "lo" ? 80 : 250), l + " has " + all.length);
+      ok(/^https:\/\/en\.wikivoyage\.org\/wiki\/.+_phrasebook$/.test(d.src) && d.rev > 0, l + " source");
+      const bad = all.filter(p => !script[l].test(p[1]) || /[<>{}"]|''|\[\[/.test(p[0] + p[1]) || /[<>{}]|''|\[\[/.test(p[2]) || /[\u0E00-\u0EFF\u1780-\u17FF]/.test(p[0]));
+      eq(bad.slice(0, 3), [], l);
+    }
+  });
+}
 test("Cambodia's phrasebook, guide name and emergency numbers", () => {
   const was = A.S.country; A.S.country = "KH";
   const pb = A.phrasebook(); eq(pb.name, "Khmer"); ok(pb.list.flatMap(g => g.p).some(p => p[1] === "អរគុណ"), "thank you");

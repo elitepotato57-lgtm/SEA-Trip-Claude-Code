@@ -241,3 +241,26 @@ splitting with mates. Built and tested at 393 px:
 - **tm-receipts**: a receipt photo on any spend, shrunk and kept on the phone (IndexedDB), with a Receipt tag on the row.
 - **tm-nudge**: on Today, an evening reminder when nothing's been logged, and what a day finishes the week on budget when you're over.
 - **tm-split**: "Add to Split costs" on a spend opens Split costs with what it was and the amount filled in.
+
+## Translator: checked phrases first (14 Dec 2026)
+
+Dylan: the translator "doesn't translate correctly every time"; translate phrases much better for Thai, Cambodian, Vietnamese
+and Indonesian. Machine translation without a Google key was the free MyMemory service, which is weak on these languages.
+
+- **Phrase finder** (for everyone, not an experiment: it only adds a checked answer above the old one). As you type, what you
+  wrote is matched against checked phrases first: the app's own hand-checked phrasebook, then every phrase on Wikivoyage's
+  phrasebook for the language (Thai 413, Vietnamese 315, Indonesian 600, Malay 507, Lao 109; `places/phrases/`, built by
+  `node tools/phrasebooks.js`, saved on the phone when the app is first opened). Contractions, "bathroom/loo/restroom", "can I
+  have…", plurals and optional words are understood. A phrase with a blank ("How much is a ticket to ___?") is filled in from the
+  phrasebooks' own words, a number, or a place name as typed. Typing in Thai, Vietnamese or Indonesian finds the English the same way.
+  When a checked phrase fits, no machine translation is asked for (it saves MyMemory's daily allowance); **Machine translation too**
+  shows one for comparison.
+- **Every phrase**: the phrasebook part of the page can show the whole Wikivoyage list, by its own sections, with its pronunciation guide.
+- **Khmer**: Wikivoyage's Khmer page has misspellings (its numbers are in Thai digits), so Khmer keeps only the hand-checked
+  list; the camera tip says to use Google Translate with Khmer downloaded, since Apple's Translate app has no Khmer.
+- Parser rules (`tools/phrasebooks.js`): sign lists the right way round, notes in brackets kept as notes, a phrase with a note in
+  its middle ("Tôi cần (second person pronoun) giúp") left out, split phrases ("How do I get to ___?" then "...the airport?")
+  joined. Two slips put right from the same page (Thai beer is เบียร์, Vietnamese beer is bia).
+- **Not done yet: offline machine translation.** Mozilla's Firefox translation models exist for Thai, Vietnamese, Indonesian and
+  Malay (about 30-50 MB a language, both directions; none for Khmer or Lao). Running them needs Mozilla's Bergamot engine in the
+  page; this session wasn't allowed to run the downloaded engine to test it, so it isn't in the app.

@@ -460,6 +460,22 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   ok(await page.evaluate(() => !document.querySelector('#pageview input[type="file"]') && /Google Translate/.test(document.querySelector("#pageview").textContent)), "the old camera link shows the free phone apps and no camera input");
   await page.goto(BASE + "#tools/translate"); await page.waitForTimeout(600);
   ok(await page.evaluate(() => /Live Text|text icon/.test(document.querySelector("#pageview").textContent) && !document.querySelector('#pageview a[href="#tools/camera"]')), "the translator explains camera translation on the phone instead");
+  // Translator: a checked phrase comes first (with no machine translation asked for), blanks are filled in, and every
+  // phrase on Wikivoyage's Thai phrasebook can be browsed
+  await page.route(/mymemory/, r => r.fulfill({status:200, contentType:"application/json", body:JSON.stringify({responseData:{translatedText:"MACHINE"}})}));
+  const trType = async t => { await page.fill("#tr-text", ""); await page.type("#tr-text", t, {delay:5}); await page.waitForTimeout(1200); };
+  await page.waitForFunction(() => document.querySelector('[data-pall="1"]'), null, {timeout:8000}).catch(() => {});
+  await trType("where's the bathroom");
+  ok(await page.evaluate(() => /ห้องน้ำอยู่ที่ไหน/.test(document.querySelector("#tr-book .pf-best").textContent) && !!document.querySelector("#tr-mt") && !/MACHINE/.test(document.querySelector("#tr-out").textContent)), "the translator answers from the phrasebook first");
+  await page.click("#tr-mt"); await page.waitForTimeout(800);
+  ok(await page.evaluate(() => /MACHINE/.test(document.querySelector("#tr-out").textContent) && /for comparison/.test(document.querySelector("#tr-out").textContent)), "machine translation too, when asked");
+  await trType("how much is a ticket to Chiang Mai");
+  ok(await page.evaluate(() => /ค่าตั๋วไป Chiang Mai ราคาเท่าไร/.test(document.querySelector("#tr-book").textContent) && /Put together/.test(document.querySelector("#tr-book").textContent)), "a phrase with a blank is filled in with the place");
+  await trType("my friend has lost his phone");
+  ok(await page.evaluate(() => !document.querySelector("#tr-book .pf-best") && /MACHINE/.test(document.querySelector("#tr-out").textContent)), "anything else goes to machine translation");
+  await page.click('[data-pall="1"]'); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.querySelectorAll("#pb-sec [data-pt]").length > 10 && document.querySelectorAll("#pb-sec .phrase").length > 5 && /Wikivoyage/.test(document.querySelector("#pb-sec").textContent) && document.documentElement.scrollWidth <= 393), "every phrase on Wikivoyage's Thai phrasebook can be browsed");
+  await page.click('[data-pall="0"]'); await page.fill("#tr-text", ""); await page.unroute(/mymemory/);
 
   // Design Lab: a colour preset recolours the chips and the map circles; text size and reset work
   await page.goto(BASE + "#map"); await page.waitForTimeout(2500);
@@ -1103,6 +1119,12 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   await page.evaluate(() => { Places.cache.clear(); Places.byId.clear(); });     // forget what's in memory, so the lists must come from the saved city
   await page.goto(BASE + "#munch", {timeout:15000}).catch(() => {}); await page.waitForTimeout(4000);
   ok(await page.evaluate(() => document.querySelectorAll("#pageview .card[data-open]").length > 5), "Bangkok food places list offline from the saved city");
+  // the Translator's phrase lists were saved when the app was first opened: checked phrases work with no signal
+  await page.evaluate(() => { for (const k in wvBooks) delete wvBooks[k]; for (const k in pfCache) pfCache[k] = null; trState.text = ""; });
+  await page.goto(BASE + "#tools/translate", {timeout:15000}).catch(() => {}); await page.waitForTimeout(2500);
+  await page.fill("#tr-text", ""); await page.type("#tr-text", "how do I get to the train station", {delay:5}); await page.waitForTimeout(1200);
+  ok(await page.evaluate(() => /จะไป สถานีรถไฟ อย่างไร/.test((document.querySelector("#tr-book .pf-best") || {}).textContent || "")), "Wikivoyage's phrases work offline in the translator");
+  await page.fill("#tr-text", ""); await page.evaluate(() => { trState.text = ""; });
   if (pack.photos){
     await page.evaluate(() => { try { localStorage.removeItem("card-photos-v1"); } catch(e){} });
     await page.goto(BASE + "#activities", {timeout:15000}).catch(() => {}); await page.waitForTimeout(4000);

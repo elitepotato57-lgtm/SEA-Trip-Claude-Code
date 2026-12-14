@@ -149,7 +149,8 @@ TOOL_PAGES.currency = root => {
 // anything that runs inside a web page (see progress.md: Tesseract's Thai model on real signs was mostly guesswork)
 const CAMERA_TIP = `<details class="more" style="margin:2px 0 10px"><summary>${icon("camera", "i s")} Translate a menu or sign with the camera</summary>
   <ul class="known note" style="margin-top:6px"><li><b>iPhone:</b> open the Camera, point at the writing, tap the text icon in the corner, then <b>Translate</b>. Or use Apple’s Translate app › Camera.</li>
-  <li><b>Android:</b> open Google Translate › Camera (or Google Lens). Download Thai or Indonesian in Translate first and it works with no signal.</li></ul>
+  <li><b>Android:</b> open Google Translate › Camera (or Google Lens). Download Thai or Indonesian in Translate first and it works with no signal.</li>
+  <li><b>Khmer:</b> Apple’s Translate app doesn’t have it, so use Google Translate (free on iPhone too) and download Khmer in it before you go.</li></ul>
   <p class="note">Both are free. This app’s own camera translator is switched off: it needed a paid Google service.</p></details>`;
 /* ---------- translator and phrasebook ---------- */
 const TR_LANGS = [["th", "Thai"], ["km", "Khmer (Cambodia)"], ["vi", "Vietnamese"], ["lo", "Lao"], ["ms", "Malay"], ["id", "Indonesian"], ["zh-CN", "Chinese (Mandarin)"]];
@@ -161,13 +162,47 @@ function paintTranslation(){
   const el = $("#tr-out"); if (!el) return;
   if (trState.status === "error"){ el.innerHTML = `<p class="note">Couldn’t translate. Check your signal and try again. The phrasebook below works offline.</p>`; return; }
   if (trState.status === "limit"){ el.innerHTML = `<p class="note">The free translation service has reached today’s limit. The phrasebook below still works, or add a Google key in <a href="#tools/settings">Settings</a>.</p>`; return; }
+  if (trState.status === "book"){ el.innerHTML = `<button class="btn" type="button" id="tr-mt">Machine translation too</button>`; $("#tr-mt").onclick = () => doTranslate(true); return; }
   if (!trState.out){ el.innerHTML = trState.status === "busy" ? `<p class="note">Translating…</p>` : ""; return; }
   const outLang = trState.rev ? "en" : trLang();
   const sayIt = outLang === "th" && thaiRom.has(trState.out) ? `<div class="tr-say">Say (approximate): ${esc(thaiRom.text(trState.out, "easy"))}</div><p class="note">Worked out on your phone from the Thai letters, so it’s only a rough guide. Tap the speaker to hear it.</p>`
     : !trState.rev && ["km", "lo", "zh-CN"].includes(outLang) ? `<p class="note">No pronunciation guide for this language yet. Tap the speaker to hear it.</p>` : "";
   el.innerHTML = `<div class="tr-res"><div class="tr-text" lang="${esc(outLang)}">${esc(trState.out)}${sayIt}</div><button class="icon-btn" id="tr-say" type="button" aria-label="Read it out loud">${icon("speaker")}</button></div>
-    <p class="note" style="margin-top:6px">${trState.via === "google" ? "Translated by Google." : "Translated by MyMemory (free service). Machine translation can be wrong, so keep it simple."}</p>`;
+    <p class="note" style="margin-top:6px">${trState.book && trState.book.best ? "Machine translation, for comparison: the phrasebook’s is the one to trust. " : ""}${trState.via === "google" ? "Translated by Google." : "Translated by MyMemory (free service). Machine translation can be wrong, so keep it simple."}</p>`;
   $("#tr-say").onclick = () => speak(trState.out, outLang);
+}
+// how to say a phrase: the phrasebook's own guide, else (Thai) worked out from the letters
+function pfGuide(e, built, lang){
+  const r = built ? built.rom : (e.easy || e.rom || "");
+  if (r) return r;
+  const say = (built ? built.say : e.say).replace(PF_GAP_ALL, " … ");
+  return lang === "th" && thaiRom.has(say) ? thaiRom.text(say, "easy") : "";
+}
+const pfSource = (e, lang) => e.src === "wv" ? `Wikivoyage’s ${WV_LANGS[lang] || ""} phrasebook` : "this app’s checked phrasebook";
+// the checked phrases for what's typed (findPhrases), above the machine translation
+function paintBook(){
+  const el = $("#tr-book"); if (!el) return;
+  const f = trState.book || {best:null, close:[]}, lang = trLang(), rev = trState.rev;
+  if (!f.best && !f.close.length){ el.innerHTML = ""; return; }
+  let h = "";
+  if (f.best){
+    const b = f.best, e = b.e, say = b.built ? b.built.say : e.say, en = b.built ? b.built.en : e.en, guide = pfGuide(e, b.built, lang);
+    const meMe = lang === "th" && /ผม\/(ดิ)?ฉัน/.test(say) ? " ผม/ดิฉัน: a man says ผม (pŏm), a woman ดิฉัน (dì-chăn) or ฉัน (chăn); say just one." : "";
+    h += `<div class="pf-best"><div class="pf-tag">${icon("check", "i s")} ${b.built ? "Put together from the phrasebook" : "From the phrasebook"}</div>
+      <div class="tr-res"><div class="tr-text" lang="${rev ? "en" : esc(lang)}">${esc(rev ? en : say)}${!rev && guide ? `<div class="tr-say">Say: ${esc(guide)}</div>` : ""}${rev ? `<div class="pf-orig" lang="${esc(lang)}">${esc(say)}</div>` : ""}</div>
+      <button class="icon-btn" type="button" data-pfsay="best" aria-label="Read it out loud">${icon("speaker")}</button></div>
+      <p class="note" style="margin-top:6px">${rev ? "" : `“${esc(en)}”${e.note ? ` (${esc(e.note)})` : ""}. `}From ${pfSource(e, lang)}${b.built && b.built.word && b.built.word.name ? ", with the name as you typed it" : ""}. Works with no signal.${meMe}</p></div>`;
+  }
+  if (f.close.length) h += `<div class="pf-close"><div class="pf-h">${f.best ? "Also close" : "Close phrases from the phrasebook"}</div>${f.close.map((c, i) => {
+    const g = pfGuide(c.e, null, lang);
+    return `<div class="phrase"><span class="en">${esc(c.e.en)}${c.e.note ? ` (${esc(c.e.note)})` : ""}</span><button class="icon-btn" type="button" data-pfsay="${i}" aria-label="Hear it">${icon("speaker")}</button><span class="th" lang="${esc(lang)}">${esc(c.e.say)}</span>${g ? `<span class="say">Say: ${esc(g)}</span>` : ""}</div>`;
+  }).join("")}</div>`;
+  el.innerHTML = h;
+  el.querySelectorAll("[data-pfsay]").forEach(btn => btn.onclick = () => {
+    const best = btn.dataset.pfsay === "best", r = best ? f.best : f.close[+btn.dataset.pfsay];
+    if (rev && best) speak(r.built ? r.built.en : r.e.en, "en");
+    else speak((r.built ? r.built.say : r.e.say).replace(PF_GAP_ALL, " "), lang);
+  });
 }
 async function translateVia(text, from, to){
   if (googleKey()){
@@ -183,10 +218,14 @@ async function translateVia(text, from, to){
   if (!j.responseData || !j.responseData.translatedText) throw new Error("failed");
   return {out:j.responseData.translatedText, via:"mymemory"};
 }
-async function doTranslate(){
+// force: machine-translate even when the phrasebook already has it
+async function doTranslate(force){
   const text = trState.text.trim(), lang = trLang(), rev = trState.rev;
+  trState.book = text ? findPhrases(text, lang, rev) : null; paintBook();
   if (!text){ trState.out = ""; trState.status = ""; paintTranslation(); return; }
   const k = (rev ? "<" : "") + lang + "|" + text;
+  // a checked phrase says it: no need to ask a machine (it saves the free service's daily allowance too)
+  if (trState.book && trState.book.best && force !== true && !trCache[k]){ trState.out = ""; trState.status = "book"; paintTranslation(); return; }
   if (trCache[k]){ trState.out = trCache[k].o || trCache[k]; trState.via = trCache[k].v || "google"; trState.status = ""; paintTranslation(); return; }
   trState.status = "busy"; if (trState.outFor !== k) trState.out = ""; paintTranslation();
   try {
@@ -383,38 +422,210 @@ const PHRASEBOOKS = {MY:{list:PHRASES_MY, name:"Malay", lang:"ms", voice:"ms"}, 
   SG:{list:PHRASES_SG, name:"Singapore", lang:"en", voice:"en"}, TH:{list:PHRASES, name:"Thai", lang:"th", voice:"th"}};
 const phrasebook = () => PHRASEBOOKS[S.country] || PHRASEBOOKS.TH;
 let phraseTab = 0;
+/* ---------- phrase finder (Dylan, 14 Dec 2026: "translate phrases much better") ----------
+   What you type is matched against checked phrases first: the hand-checked essentials above, then every phrase on Wikivoyage's
+   phrasebook for the language (places/phrases/<lang>.json, built by node tools/phrasebooks.js and saved for offline; Khmer has only
+   the hand-checked list, as Wikivoyage's Khmer page has misspellings). A phrase with a blank ("How much is a ticket to ___?") is filled
+   in from the same lists, or with a place name as typed. Machine translation is only needed when nothing checked fits. */
+const PB_BY_LANG = {th:PHRASES, km:PHRASES_KH, vi:PHRASES_VN, lo:PHRASES_LA, id:PHRASES_ID, ms:PHRASES_MY};
+const WV_LANGS = {th:"Thai", vi:"Vietnamese", id:"Indonesian", ms:"Malay", lo:"Lao"};
+const wvBooks = {}, wvLoading = {};
+function loadWvBook(lang){
+  if (!WV_LANGS[lang]) return Promise.resolve(null);
+  if (wvBooks[lang]) return Promise.resolve(wvBooks[lang]);
+  return wvLoading[lang] || (wvLoading[lang] = getJSON(`places/phrases/${lang}.json`, {timeout:15000})
+    .then(j => { wvBooks[lang] = j; pfCache[lang] = null; return j; })
+    .catch(() => null).finally(() => { delete wvLoading[lang]; }));
+}
+const EN_SAME = [[/\bwhat's\b/g, "what is"], [/\bwhere's\b/g, "where is"], [/\bhow's\b/g, "how is"], [/\bit's\b/g, "it is"], [/\bthat's\b/g, "that is"],
+  [/\bi'm\b/g, "i am"], [/\bi've\b/g, "i have"], [/\bi'll\b/g, "i will"], [/\bi'd like\b/g, "i want"], [/\bi would like\b/g, "i want"], [/\byou're\b/g, "you are"],
+  [/\bcan't\b|\bcannot\b/g, "can not"], [/\bwon't\b/g, "will not"], [/\bdon't\b/g, "do not"], [/\bdoesn't\b/g, "does not"], [/\bisn't\b/g, "is not"],
+  [/\b(bathroom|restroom|loo|wc|washroom|toilets)\b/g, "toilet"], [/\b(thanks|thx|ta)\b/g, "thank you"], [/\b(hi|hey|hiya)\b/g, "hello"], [/\b(may|could)\b/g, "can"],
+  [/\bcab\b/g, "taxi"], [/\bcheque\b/g, "bill"], [/\bwi[ -]?fi\b/g, "wifi"], [/\bhow much does it cost\b/g, "how much is it"], [/\bhow much is this\b/g, "how much is it"]];
+// English to the words that matter: lower case, the usual shortenings written out, optional bits ([well], (s)) left out
+function enNorm(s, keepOptional){
+  s = String(s || "").toLowerCase().replace(/[’‘`]/g, "'").replace(/…|\.\.\./g, " ___ ");
+  for (const [re, to] of EN_SAME) s = s.replace(re, to);
+  s = s.replace(/\(s\)/g, "");
+  s = keepOptional ? s.replace(/[[\]()]/g, " ") : s.replace(/\[[^\]]*\]|\([^)]*\)/g, " ");
+  return s.replace(/_{2,}/g, " ___ ").replace(/[^a-z0-9_ ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+const stemAll = n => n.split(" ").map(pfStem).join(" ");
+// "can I have the bill", "could I get a beer", "I'd like water" ask for the thing: "the bill, please"
+const REQUEST = /^(can|will) (i|we) (have|get|please have|order)\s+|^(i|we) want\s+|^give me\s+|^(i|we) will have\s+|^(i|we) will take\s+/;
+const PF_STOP = new Set("a an the is are am to of i you me my your it this that in at on for do does can will be please some any".split(" "));
+const pfStem = w => w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + "y" : w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w;
+const pfTokens = n => [...new Set(n.split(" ").filter(w => w && w !== "___").map(pfStem))];
+// the phrase written for matching: Thai, Lao and Khmer without spaces or polite endings; Latin letters without accents
+function nativeNorm(s, lang){
+  let t = String(s || "").normalize("NFC").toLowerCase();
+  if (["th", "lo", "km"].includes(lang)) return t.replace(/ครับ|ค่ะ|คะ|นะ|จ้ะ|ຂໍ|ເດີ|ແດ່/g, "").replace(/[\s\p{P}\p{S}]+/gu, "");
+  return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+// with its accents (Vietnamese "cảm ơn" and "làm ơn" differ only by them)
+const accentNorm = s => String(s || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+const bigrams = t => { const out = new Set(); for (let i = 0; i < t.length - 1; i++) out.add(t.slice(i, i + 2)); return out; };
+function dice(a, b){
+  if (!a || !b) return 0; if (a === b) return 1;
+  const A = bigrams(a), B = bigrams(b); let n = 0; A.forEach(x => { if (B.has(x)) n++; });
+  return A.size + B.size ? 2 * n / (A.size + B.size) : 0;
+}
+function wJaccard(q, e){
+  const w = t => PF_STOP.has(t) ? .25 : 1, E = new Set(e);
+  let both = 0, all = 0; const seen = new Set([...q, ...e]);
+  seen.forEach(t => { all += w(t); if (q.includes(t) && E.has(t)) both += w(t); });
+  return all ? both / all : 0;
+}
+// every phrase for a language, with its matching forms worked out once
+const pfCache = {};
+const PF_GAP = /___|…|\.\.\./, PF_GAP_ALL = /___|…|\.\.\./g;
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function phraseEntries(lang){
+  if (pfCache[lang]) return pfCache[lang];
+  const out = [];
+  (PB_BY_LANG[lang] || []).forEach(g => g.p.forEach(p => out.push({en:p[0], say:p[1], easy:p[3] || "", tones:p[2] || "", sect:g.t, src:"app"})));
+  const wv = wvBooks[lang];
+  if (wv) wv.s.forEach(g => g.p.forEach(p => out.push({en:p[0], say:p[1], rom:p[2] || "", note:p[3] || "", sect:g.t, src:"wv"})));
+  out.forEach(e => { e.n = enNorm(e.en); e.t = pfTokens(e.n); e.tf = pfTokens(enNorm(e.en, true)); e.nn = nativeNorm(e.say.replace(PF_GAP_ALL, ""), lang); e.na = accentNorm(e.say.replace(PF_GAP_ALL, ""));
+    e.slot = (e.en.match(PF_GAP_ALL) || []).length === 1 && (e.say.match(PF_GAP_ALL) || []).length === 1; });
+  return (pfCache[lang] = out);
+}
+const noPlease = n => n.replace(/\bplease\b/g, " ").replace(/\s+/g, " ").trim();
+// a word or name to put in a blank: a phrase that is just that word ("train station"), a number, or a name as you typed it
+function pfWord(lang, slot, typed){
+  const bare = slot.replace(/^(the|a|an|some|my)\s+/, "");
+  const list = phraseEntries(lang).filter(e => !e.slot && !PF_GAP.test(e.say) && !PF_GAP.test(e.en) && e.t.length <= 4);
+  const key = e => stemAll(noPlease(e.n)), sb = stemAll(bare);
+  const hit = list.find(e => key(e) === stemAll(slot)) || list.find(e => key(e) === sb) || list.find(e => key(e).replace(/^(the|a|an)\s+/, "") === sb);
+  // the words as you typed them (the lookups use plain forms: "peanuts" looks for "peanut")
+  const m = typed.match(new RegExp(slot.split(" ").map(w => w.replace(/[^a-z0-9]/g, "")).filter(Boolean).join("[a-z]*[^A-Za-z0-9]+") + "[a-z]*", "i"));
+  const asTyped = m ? m[0] : "";
+  if (hit) return {say:hit.say.split(" / ")[0].split("/")[0].replace(/[\s,.;:!?]+$/, "").trim(), rom:(hit.easy || hit.rom || "").split(" / ")[0].replace(/[\s,.;:!?]+$/, ""), from:hit, typed:asTyped};
+  if (/^[0-9]+([.,:][0-9]+)?$/.test(bare)) return {say:bare, rom:bare, typed:bare};
+  // a name: written with a capital where you typed it, or one of the trip's towns
+  const town = (typeof D !== "undefined" && D.cities || []).find(c => foldText(c[0]) === foldText(bare));
+  if (town) return {say:town[0], rom:town[0], name:true, typed:town[0]};
+  if (asTyped && /[A-Z]/.test(asTyped)) return {say:asTyped, rom:asTyped, name:true, typed:asTyped};
+  return null;
+}
+// two pieces side by side: a space between words (and around a name in Latin letters inside Thai), none inside Thai or Lao
+function pfJoin(a, b){
+  const x = a.slice(-1), y = b.slice(0, 1), letter = /[\p{L}\p{N}]/u, latin = /[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF]/;
+  return letter.test(x) && letter.test(y) && (latin.test(x) || latin.test(y)) ? a + " " + b : a + b;
+}
+function pfFill(text, word){
+  const m = String(text || "").match(PF_GAP); if (!m) return text;
+  return pfJoin(pfJoin(text.slice(0, m.index), word), text.slice(m.index + m[0].length)).replace(/\s{2,}/g, " ").trim();
+}
+// Best checked phrases for what was typed: {best (when it says the same thing), close (others worth a look)}.
+// rev = typed in the other language, looking for the English.
+function findPhrases(text, lang, rev){
+  const list = phraseEntries(lang);
+  const res = [];
+  if (!String(text || "").trim() || !list.length) return {best:null, close:[]};
+  if (rev){
+    const accents = lang === "vi" && /[\u00C0-\u024F\u1E00-\u1EFF]/.test(text);
+    const q = accents ? accentNorm(text) : nativeNorm(text, lang);
+    if (!q) return {best:null, close:[]};
+    // Thai, Lao and Khmer have no spaces between words: compare letter pairs; the others word by word
+    const words = !["th", "lo", "km"].includes(lang), qw = q.split(" ");
+    list.forEach(e => {
+      const t = accents ? e.na : e.nn; if (!t) return;
+      const s = t === q ? 1 : words ? wJaccard(qw, t.split(" ")) : dice(q, t) * (Math.min(q.length, t.length) / Math.max(q.length, t.length)) ** .35;
+      res.push({e, s});
+    });
+  } else {
+    const n = enNorm(text), qn = noPlease(n), qt = pfTokens(n), qs = stemAll(qn);
+    if (!qt.length) return {best:null, close:[]};
+    const ask = REQUEST.test(qn) ? qn.replace(REQUEST, "").replace(/^(some|a|an|the|one)\s+/, "") : "", askT = ask ? pfTokens(ask) : null;
+    const qw = qt.reduce((a, t) => a + (PF_STOP.has(t) ? .25 : 1), 0);
+    list.forEach(e => {
+      if (e.slot){
+        // "how much is a ticket to ___" against "how much is a ticket to chiang mai"
+        const [pre, post] = stemAll(noPlease(e.n)).split("___").map(x => x.trim());
+        const m = qs.match(new RegExp(`^${reEsc(pre)}\\s*(.+?)\\s*${reEsc(post)}$`));
+        if (m && pre.length >= 3 && m[1].split(" ").length <= 5){
+          const w = pfWord(lang, m[1], text), tmplRom = e.easy || e.rom || "";
+          if (w) res.push({e, s:.97, built:{say:pfFill(e.say, w.say).replace(/\s+([,.!?])/g, "$1").replace(/,([.!?])/g, "$1"), en:pfFill(e.en, w.typed || m[1]).replace(/\(s\)/g, /^(1|one|a)\b/i.test(w.typed || m[1]) ? "" : "s"), rom:w.rom && PF_GAP.test(tmplRom) ? pfFill(tmplRom, w.rom) : "", word:w}});
+        }
+        return;
+      }
+      const en = noPlease(e.n);
+      // asked for ("can I have water"): the phrase for it, a little behind a phrase with a blank filled in ("I want ___")
+      let s = en === qn ? 1 : ask && (en === ask || en.replace(/^(the|a|an|some)\s+/, "") === ask) ? .95 + (/please/i.test(e.en) ? .01 : 0) : Math.max(wJaccard(qt, e.t), wJaccard(qt, e.tf), askT ? wJaccard(askT, e.t) : 0);
+      // a short phrase inside a longer one ("thank you" in "thank you very much"): worth a look, never the answer
+      if (s < .9 && e.t.length && e.t.every(t => qt.includes(t))){ const ew = e.t.reduce((a, t) => a + (PF_STOP.has(t) ? .25 : 1), 0); if (ew >= 1 && ew / qw >= .3) s = Math.max(s, .5 + .35 * ew / qw); }
+      if (s > .3) res.push({e, s});
+    });
+  }
+  res.sort((a, b) => b.s - a.s || (a.e.src === "app" ? -1 : 1));
+  // the same phrase from both lists (or written with spaces in one) shows once
+  const seen = new Set(), uniq = res.filter(r => { const k = r.built ? nativeNorm(r.built.say, lang) : r.e.nn || r.e.say; if (seen.has(k)) return false; seen.add(k); return true; });
+  const best = uniq[0] && uniq[0].s >= .9 ? uniq[0] : null;
+  return {best, close:uniq.filter(r => r !== best && r.s >= (rev || best ? .6 : .5)).slice(0, best ? 3 : 4)};
+}
+let phraseAll = false, phraseTabAll = 0;
+// the phrasebook part of the page: the hand-checked essentials, or every phrase on Wikivoyage's phrasebook for the language
+function phrasebookHTML(){
+  const PB = phrasebook(), wv = wvBooks[PB.lang], all = phraseAll && !!wv;
+  const groups = all ? wv.s : PB.list;
+  let tab = all ? phraseTabAll : phraseTab; if (tab >= groups.length) tab = 0;
+  const g = groups[tab];
+  const rows = all ? g.p.map((p, i) => {
+    const guide = p[2] || (PB.lang === "th" && thaiRom.has(p[1]) ? thaiRom.text(p[1].replace(/___/g, " … "), "easy") : "");
+    return `<div class="phrase"><span class="en">${esc(p[0].replace(/___/g, "…"))}${p[3] ? ` (${esc(p[3])})` : ""}</span><button class="icon-btn" type="button" data-say="${i}" aria-label="Hear ${esc(p[0])}">${icon("speaker")}</button><span class="th" lang="${PB.lang}">${esc(p[1].replace(/___/g, "…"))}</span>${guide ? `<span class="say">Say: ${esc(guide.replace(/___/g, "…"))}</span>` : ""}</div>`;
+  }).join("") : g.p.map((p, i) => `<div class="phrase"><span class="en">${esc(p[0])}</span><button class="icon-btn" type="button" data-say="${i}" aria-label="Hear ${esc(p[0])} in ${PB.name}">${icon("speaker")}</button><span class="th" lang="${PB.lang}">${esc(p[1])}</span><span class="say">Say: ${esc(p[3])}</span>${p[2] ? `<span class="ro">With tone marks: ${esc(p[2])}</span>` : ""}</div>`).join("");
+  const count = wv ? wv.s.reduce((a, x) => a + x.p.length, 0) : 0;
+  return `<h2 id="h-pb">${PB.name} phrasebook</h2>
+    <p class="note">Works offline. ${PB.lang === "vi" ? "Vietnamese has six tones, shown by the accents: the “Say” line can’t show them, so tap the speaker. In the south some words differ (expensive is <b>mắc</b>). "
+      : PB.lang === "lo" ? "Lao is close to Thai, and Lao people understand Thai well. Add <b>dae</b> to the end of a request to make it polite. "
+      : PB.lang === "en" ? "Everyone speaks English in Singapore; these are the words you’ll hear at hawker stalls. "
+      : PB.lang === "km" ? "Men say <b>baht</b> for yes and women <b>jaah</b>. Words from Wikivoyage’s Khmer phrasebook; the “Say” line is only a rough guide. " : PB.lang === "th" ? "To be polite, end a sentence with <b>krap</b> if you’re a man or <b>ka</b> if you’re a woman. " : "Capitals show the part to stress. Adding <b>Pak</b> (to a man) or <b>Bu</b> (to a woman) after a phrase is polite. "}The “Say” line is a rough guide for English speakers; tap the speaker to hear it properly.</p>
+    ${wv ? `<div class="seg" role="group" aria-label="Which phrases" style="margin-top:8px"><button type="button" data-pall="0" aria-pressed="${!all}">Essentials</button><button type="button" data-pall="1" aria-pressed="${all}">Every phrase (${count})</button></div>` : ""}
+    <div class="scroller" style="margin-top:8px">${groups.map((x, i) => `<button class="chip" type="button" data-pt="${i}" aria-pressed="${i === tab}">${esc(x.t)}</button>`).join("")}</div>
+    <div style="margin-top:6px">${rows}</div>
+    ${all ? `<p class="note" style="margin-top:8px">From <a href="${esc(wv.src)}" target="_blank" rel="noopener">Wikivoyage’s ${esc(WV_LANGS[PB.lang])} phrasebook</a> (CC BY-SA), page as edited on ${esc(wv.edited)}: written and checked by Wikivoyage’s volunteers. “…” is where a word of your own goes. ${PB.lang === "th" ? "ผม/ดิฉัน: a man says ผม, a woman ดิฉัน; ครับ/ค่ะ: a man says ครับ, a woman ค่ะ." : ""}</p>` : ""}`;
+}
+function bindPhrasebook(root){
+  const sec = $("#pb-sec"); if (!sec) return;
+  const PB = phrasebook(), wv = wvBooks[PB.lang], all = phraseAll && !!wv;
+  const redraw = () => { const y = root.scrollTop; sec.innerHTML = phrasebookHTML(); bindPhrasebook(root); root.scrollTop = y; };
+  sec.querySelectorAll("[data-pall]").forEach(b => b.onclick = () => { phraseAll = b.dataset.pall === "1"; redraw(); });
+  sec.querySelectorAll("[data-pt]").forEach(b => b.onclick = () => { if (all) phraseTabAll = +b.dataset.pt; else phraseTab = +b.dataset.pt; redraw(); });
+  const groups = all ? wv.s : PB.list, g = groups[(all ? phraseTabAll : phraseTab)] || groups[0];
+  sec.querySelectorAll("[data-say]").forEach(b => b.onclick = () => speak(g.p[+b.dataset.say][1].replace(/…|___/g, " "), PB.voice));
+}
 TOOL_PAGES.translate = root => {
   const lang = trLang(), langName = (TR_LANGS.find(l => l[0] === lang) || TR_LANGS[0])[1];
   const PB = phrasebook();
   if (phraseTab >= PB.list.length) phraseTab = 0;
-  const g = PB.list[phraseTab];
-  root.innerHTML = toolHero("Translator", `Live translation and an offline ${PB.name} phrasebook`) + `<div class="page">
+  root.innerHTML = toolHero("Translator", `Checked phrases, live translation and an offline ${PB.name} phrasebook`) + `<div class="page">
     ${CAMERA_TIP}
   <section class="block" aria-labelledby="h-tr">
     <h2 id="h-tr">Translator</h2>
     <div class="row" style="margin-top:8px"><label class="field">Language<select id="tr-lang">${TR_LANGS.map(([code, name]) => `<option value="${code}" ${code === lang ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>
       <div class="seg" role="group" aria-label="Direction" style="align-self:end"><button type="button" data-rev="0" aria-pressed="${!trState.rev}">English → ${esc(langName.split(" ")[0])}</button><button type="button" data-rev="1" aria-pressed="${trState.rev}">→ English</button></div></div>
-    <label class="field" style="margin-top:8px">${trState.rev ? `Type or paste the ${esc(langName.split(" ")[0])} text` : "What do you want to say?"}<textarea id="tr-text" placeholder="${trState.rev ? "" : "How much is a bed for two nights?"}">${esc(trState.text)}</textarea></label>
+    <label class="field" style="margin-top:8px">${trState.rev ? `Type or paste the ${esc(langName.split(" ")[0])} text` : "What do you want to say?"}<textarea id="tr-text" placeholder="${trState.rev ? "" : "How much is a ticket to Chiang Mai?"}">${esc(trState.text)}</textarea></label>
+    <div class="tr-book" id="tr-book" aria-live="polite"></div>
     <div class="tr-out" id="tr-out" aria-live="polite"></div>
-    <p class="note" style="margin-top:8px">Needs signal. ${googleKey() ? "Uses your Google key, with a free service as the fallback." : "Uses the free MyMemory service (about 5,000 characters a day)."}</p>
+    <p class="note" style="margin-top:8px">${PB_BY_LANG[lang] ? `A phrase from the ${WV_LANGS[lang] || langName.split(" ")[0]} phrasebook${WV_LANGS[lang] ? "s (this app’s and Wikivoyage’s)" : ""} comes first and works with no signal. ` : ""}Anything else is machine translation, which needs signal: ${googleKey() ? "your Google key, with a free service as the fallback." : "the free MyMemory service (about 5,000 characters a day)."} Short, simple sentences come out best.</p>
   </section>
-  <section class="block" aria-labelledby="h-pb">
-    <h2 id="h-pb">${PB.name} phrasebook</h2>
-    <p class="note">Works offline. ${PB.lang === "vi" ? "Vietnamese has six tones, shown by the accents: the “Say” line can’t show them, so tap the speaker. In the south some words differ (expensive is <b>mắc</b>). "
-      : PB.lang === "lo" ? "Lao is close to Thai, and Lao people understand Thai well. Add <b>dae</b> to the end of a request to make it polite. "
-      : PB.lang === "en" ? "Everyone speaks English in Singapore; these are the words you’ll hear at hawker stalls. "
-      : PB.lang === "km" ? "Men say <b>baht</b> for yes and women <b>jaah</b>. Words from Wikivoyage’s Khmer phrasebook; the “Say” line is only a rough guide. " : PB.lang === "th" ? "To be polite, end a sentence with <b>krap</b> if you’re a man or <b>ka</b> if you’re a woman. " : "Capitals show the part to stress. Adding <b>Pak</b> (to a man) or <b>Bu</b> (to a woman) after a phrase is polite. "}The “Say” line is a rough guide for English speakers; tap the speaker to hear it properly.</p>
-    <div class="scroller" style="margin-top:8px">${PB.list.map((x, i) => `<button class="chip" type="button" data-pt="${i}" aria-pressed="${i === phraseTab}">${x.t}</button>`).join("")}</div>
-    <div style="margin-top:6px">${g.p.map((p, i) => `<div class="phrase"><span class="en">${esc(p[0])}</span><button class="icon-btn" type="button" data-say="${i}" aria-label="Hear ${esc(p[0])} in ${PB.name}">${icon("speaker")}</button><span class="th" lang="${PB.lang}">${esc(p[1])}</span><span class="say">Say: ${esc(p[3])}</span>${p[2] ? `<span class="ro">With tone marks: ${esc(p[2])}</span>` : ""}</div>`).join("")}</div>
-  </section></div>`;
+  <section class="block" aria-labelledby="h-pb" id="pb-sec">${phrasebookHTML()}</section></div>`;
   const tt = $("#tr-text"), tl = $("#tr-lang");
   let timer = null;
-  tt.oninput = () => { clearTimeout(timer); trState.text = tt.value; trState.lang = tl.value; timer = setTimeout(doTranslate, 600); };
+  tt.oninput = () => { clearTimeout(timer); trState.text = tt.value; trState.lang = tl.value; trState.book = tt.value.trim() ? findPhrases(tt.value, tl.value, trState.rev) : null; paintBook(); timer = setTimeout(doTranslate, 600); };
   tl.onchange = () => { trState.lang = tl.value; renderPage(); doTranslate(); };
   root.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { trState.rev = b.dataset.rev === "1"; trState.out = ""; renderPage(); doTranslate(); });
-  root.querySelectorAll("[data-pt]").forEach(b => b.onclick = () => { phraseTab = +b.dataset.pt; const y = root.scrollTop; renderPage(); root.scrollTop = y; });
-  root.querySelectorAll("[data-say]").forEach(b => b.onclick = () => speak(g.p[+b.dataset.say][1].replace(/…/g, " "), PB.voice));
-  paintTranslation();
+  bindPhrasebook(root);
+  if (trState.text.trim()) trState.book = findPhrases(trState.text, lang, trState.rev);
+  paintBook(); paintTranslation();
+  // the phrase lists load in a moment (saved on the phone after the first time); then look again
+  const need = [lang, PB.lang].filter(l => WV_LANGS[l] && !wvBooks[l]);
+  if (need.length) Promise.all(need.map(loadWvBook)).then(got => {
+    if (!got.some(Boolean) || ui.view !== "tools" || ui.sub !== "translate" || !$("#pb-sec")) return;
+    const sec = $("#pb-sec"); sec.innerHTML = phrasebookHTML(); bindPhrasebook(root);
+    if (trState.text.trim()){ trState.book = findPhrases(trState.text, trLang(), trState.rev); paintBook(); if (trState.book.best && trState.status !== "busy" && !trState.out){ trState.status = "book"; paintTranslation(); } }
+  });
 };
 
 /* ---------- settings ---------- */
