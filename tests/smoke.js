@@ -438,6 +438,17 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       && sx.beers.join() === "-300,THB,3,alcohol,spend" && sx.songthaew === 4 && sx.guest.join() === "card,2" && !sx.total && sx.pho.join() === "-50000,VND,19"
       && sx.padthai && sx.hostel === "accom" && sx.nero.join() === "-3.4,spend",
       "Trip money imports your own spreadsheet (Excel or CSV, any sheet, dates carried down, totals skipped) and bank files as before " + JSON.stringify({sh1, sh1b, sh2, sh3, bk, sx}));
+    // a mate's "Travel Spending Tracker" (a row per day, a column per category, Activities (excluded) with Notes): the file, then a screenshot of it
+    const tr1 = await imp("tracker-days.csv");
+    const trx = await p2.evaluate(() => { const w = [...window.__tm.S.tx.values()].filter(t => /^w_/.test(t.id)); return {n:w.length, tot:+w.reduce((a, t) => a - t.local, 0).toFixed(2), act:w.filter(t => t.oneoff).map(t => t.name).join("|"), meta:!!document.querySelector("#impMeta")}; });
+    await p2.setInputFiles("#file", path.join(__dirname, "fixtures", "tracker-screenshot.png")); await p2.waitForSelector("#ocrAdd, #impRes .err", {timeout:120000});
+    const ocr = await p2.evaluate(() => ({rows:document.querySelectorAll(".ocrt tbody tr").length, bad:document.querySelectorAll(".ocrt tr.bad").length, w:document.documentElement.scrollWidth,
+      first:[...document.querySelectorAll(".ocrt tbody tr:first-child input")].map(i => i.value).join(",")}));
+    await p2.click("#ocrAdd"); await p2.waitForTimeout(500); const tr2 = (await p2.textContent("#impRes")).replace(/\s+/g, " ");
+    const trx2 = await p2.evaluate(() => { const w = [...window.__tm.S.tx.values()].filter(t => /^w_/.test(t.id)); return {n:w.length, tot:+w.reduce((a, t) => a - t.local, 0).toFixed(2)}; });
+    ok(/a row per day: 54 new/.test(tr1) && trx.n === 54 && trx.tot === 518.09 && trx.act === "Grand Canyon water park|Cooking class|Mountin excursion|Mountin excursion" && trx.meta
+      && ocr.rows === 20 && !ocr.bad && ocr.first === "3.4,10.52,6.41,2.71," && ocr.w <= 393 && /Screenshot: 0 new/.test(tr2) && trx2.n === 54 && trx2.tot === 518.09,
+      "Trip money reads a row-per-day tracker from its file and from a screenshot (checked before adding, nothing counted twice) " + JSON.stringify({tr1, trx, ocr, tr2, trx2}));
     ok(tm.left && tm.back && /This device only/.test(tm.sync) && tm.w <= 393 && n === 1 && !errs.length, "Trip money works inside the app, saved on the phone " + JSON.stringify({tm, n, errs}));
     await p2.close();
   }

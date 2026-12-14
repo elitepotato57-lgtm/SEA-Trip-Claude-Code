@@ -183,6 +183,7 @@ textarea#qa{resize:none;padding:14px 12px;line-height:1.35;max-height:40svh;over
 .capr{margin-top:10px}.capr .t{display:flex;justify-content:space-between;gap:10px;font-size:15px}.capbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:4px}.capbar i{display:block;height:100%;border-radius:5px}
 .panel.nudge{background:color-mix(in srgb,var(--gold) 20%,var(--panel))}.hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 .rcimg{max-width:100%;max-height:50svh;border-radius:12px;display:block;margin:6px 0}.fcast{margin:8px 0 0}#aX.warn{color:var(--red)}
+.ocrt{border-collapse:collapse;margin:8px 0;width:100%}.ocrt th{font-size:12px;padding:4px 1px;text-align:center}.ocrt td{padding:2px 1px;font-size:13px;white-space:nowrap}.ocrt td:first-child{padding-right:4px}.ocrt td .in{min-height:36px;width:100%;min-width:2.9em;padding:0 3px;font-size:14px;border-radius:8px}.ocrt td.gs .in{background:color-mix(in srgb,var(--gold) 30%,var(--field))}.gsf{color:var(--gold)}.ocrt tr.bad td{background:color-mix(in srgb,var(--red) 14%,transparent)}.warnf{color:var(--red)}
 .potbar i{display:block;height:100%;border-radius:6px}
 .wallet{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
 .wallet:last-of-type{border-bottom:0}
@@ -305,8 +306,8 @@ td .in{min-height:44px;width:7em}
         </div>
         <label class="drop" id="drop">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
-          <b>Choose a bank file or spreadsheet</b>
-          <span class="small">From any bank, or a spreadsheet you keep yourself: CSV, Excel (.xlsx), OFX or QIF. A Trip money backup works too.</span>
+          <b>Choose a bank file, spreadsheet or screenshot</b>
+          <span class="small">From any bank, or a spreadsheet you keep yourself: CSV, Excel (.xlsx), OFX or QIF, or a screenshot of a spending tracker. A Trip money backup works too.</span>
           <input type="file" id="file" class="hidden">
         </label>
         <div id="impRes"></div>
@@ -317,7 +318,7 @@ td .in{min-height:44px;width:7em}
       <div class="col">
         <div class="panel">
           <h2>Getting the file from your bank</h2>
-          <p class="note">Download it on your phone, save it to Files, then tap <b>Choose a bank file or spreadsheet</b>. Pick dates that cover everything since your last import. Overlapping is fine.</p>
+          <p class="note">Download it on your phone, save it to Files, then tap <b>Choose a bank file, spreadsheet or screenshot</b>. Pick dates that cover everything since your last import. Overlapping is fine.</p>
           <details class="bk"><summary>Monzo</summary><ol class="steps"><li>In the Monzo app, open your account's statements and choose to export transactions.</li><li>Pick <b>CSV</b> and the dates.</li><li>Save it to Files.</li></ol><p class="small">Best of all: Monzo's file has the baht amount, so the app learns Monzo's exchange rate from it.</p></details>
           <details class="bk"><summary>Starling</summary><ol class="steps"><li>In the Starling app, open the account, then <b>Statements</b>.</li><li>Choose <b>Export</b>, pick <b>CSV</b> and the dates.</li><li>Save it to Files.</li></ol></details>
           <details class="bk"><summary>Revolut</summary><ol class="steps"><li>On Home, tap the account's balance, then <b>Statement</b> (or ••• More › Statement).</li><li>Choose <b>Excel</b> and the dates.</li><li>Save it to Files.</li></ol><p class="small">If it only offers PDF, that can't be read here: paste those spends from your notes instead.</p></details>
@@ -331,6 +332,8 @@ td .in{min-height:44px;width:7em}
           <h2>Your own spreadsheet</h2>
           <p class="small" style="margin:4px 0 8px">One spend a row, with a <b>Date</b> and an amount (<b>Amount</b>, <b>Cost</b> or <b>Price</b>). Positive amounts are spending; minus is money back. It also reads, if you have them: <b>Item</b> or <b>What</b>, <b>Category</b> (Food, Drinks, Accommodation, Transport…), <b>Currency</b> (or ฿ and £ in the amounts, or “Cost (THB)” at the top), <b>Paid with</b> (cash or card), <b>Split</b> (how many people), <b>Place</b> and <b>Notes</b>.</p>
           <p class="small" style="margin:0 0 8px">A date on a day’s first row covers the rows under it, title and Total rows are skipped, and the sheet with your spends is found even if it isn’t the first. Importing the same sheet again only adds new rows. With no currency given, amounts count as <b>local money</b> (set in Settings).</p>
+          <p class="small" style="margin:0 0 8px"><b>A row per day</b> works too: a Date column and a column for each category (Accommodation, Food &amp; drink, Transport, Other…), like a “Travel Spending Tracker”. Totals, budgets and balances are left out, an “Activities (excluded)” column is counted as one-offs named from its Notes, and importing it again updates each day instead of doubling it.</p>
+          <p class="small" style="margin:0 0 8px"><b>A screenshot</b> of a tracker like that is read on the phone (nothing is sent anywhere) and shown for you to check and correct before anything’s added; rows that didn’t add up are marked. For the best read, screenshot with each row from Date to Activities across the screen, and send a few screenshots if the days don’t fit in one.</p>
           <details class="bk"><summary>Google Sheets</summary><ol class="steps"><li>In the Sheets app, open the sheet, tap <b>⋮</b> › <b>Share and export</b> › <b>Save as</b> › <b>Excel (.xlsx)</b> or <b>CSV</b>.</li><li>Save it to Files, then choose it above.</li></ol><p class="small">Or select the rows, copy, and paste them into “Paste the file’s text instead” below the button.</p></details>
           <details class="bk"><summary>Numbers (iPhone)</summary><ol class="steps"><li>Open the spreadsheet, tap <b>•••</b> › <b>Export</b> › <b>Excel</b> (or CSV).</li><li>Save it to Files, then choose it above. A .numbers file itself can’t be read.</li></ol></details>
           <details class="bk"><summary>Excel</summary><ol class="steps"><li>An .xlsx file works as it is: save it to Files and choose it above.</li><li>An old .xls file: open it in Excel and save a copy as .xlsx or CSV.</li></ol></details>
@@ -644,7 +647,7 @@ function rawToTx(raws){const seen={};return raws.map(x=>{const name=String(x.nam
  const kind=amt<0?(atm?'cash':'spend'):/salary|payroll|\bwages?\b/i.test(hay)?'income':/payment received|thank you|direct debit payment|autopay/i.test(hay)?'skip':'refund';
  const fee=kind==='cash'&&x.fee?+x.fee.toFixed(2):0,feeGbp=fee?+(cur==='GBP'?fee:toGBP(fee,cur)).toFixed(2):0;
  if(x.sheet){const cat=x.cat||guess(name+' '+(x.type||''),'',false,norm(name)),k=amt<0?(atm&&!x.cat?'cash':'spend'):'refund';
-  return {id,ts:x.ts,name,sub:'',cat:k==='refund'?'other':cat,kind:k,method:x.meth||(cur==='GBP'?'card':'cash'),gbp:+gbp.toFixed(2),local:amt,cur,split:k==='spend'?x.split||1:1,oneoff:/flight|visa|insurance/i.test(name+' '+(x.type||'')),settled:false,note:x.note||'',person:'',src:'manual',key:norm(name),edited:true,...(x.place?{place:x.place}:{})}}
+  return {id,ts:x.ts,name,sub:'',cat:k==='refund'?'other':cat,kind:k,method:x.meth||(cur==='GBP'?'card':'cash'),gbp:+gbp.toFixed(2),local:amt,cur,split:k==='spend'?x.split||1:1,oneoff:x.oneoff!=null?!!x.oneoff:/flight|visa|insurance/i.test(name+' '+(x.type||'')),settled:false,note:x.note||'',person:'',src:'manual',key:norm(name),edited:true,...(x.place?{place:x.place}:{})}}
  return {id,ts:x.ts,name:title(name),sub:'',cat:guess(hay,'',isX,norm(name)),kind,method:isX?'transfer':'card',gbp:+gbp.toFixed(2),local:amt,cur,split:1,oneoff:false,settled:false,note:'',person:'',src:'csv',key:norm(name),...(fee?{fee,feeGbp}:{})}})}
 
 function fromMonzo(o){
@@ -670,7 +673,7 @@ function fromBackup(o){
  const ts=anyTs((o.date||'')+' '+(o.time||''));const gbp=num(o.gbp);if(!isFinite(ts)||!isFinite(gbp))return null;
  const kind=KINDS.some(k=>k[0]===o.kind)?o.kind:'spend';
  return {id,ts,name:o.name||'Payment',sub:o.sub||'',cat:CAT[o.category]?o.category:'other',kind,method:['card','cash','transfer'].includes(o.method)?o.method:'card',gbp,local:isFinite(num(o.local))?num(o.local):gbp,cur:(o.currency||'GBP').toUpperCase(),split:Math.max(1,Math.min(20,parseInt(o.split)||1)),oneoff:o.oneoff==='yes',settled:o.settled==='yes',note:o.note||'',person:o.person||'',src:o.source||'csv',fee:num(o.fee)||0,feeGbp:num(o.feegbp)||0,key:norm(o.name),edited:true}}
-function parseImport(input,opts){opts=opts||{};let rows=input;
+function parseImport(input,opts){opts=opts||{};if(input&&input.preparsed)return input.preparsed;let rows=input;
  if(typeof input==='string'){const text=input.replace(/^﻿/,'');
   if(/<OFX>|OFXHEADER/i.test(text.slice(0,4000))){const r=fromOFX(text);if(!r.length)throw new Error('No payments found in that OFX file.');return {src:'OFX file',list:rawToTx(r)}}
   if(/^\s*!(Type|Account|Option)/i.test(text)){const r=fromQIF(text);if(!r.length)throw new Error('No payments found in that QIF file.');return {src:'QIF file',list:rawToTx(r)}}
@@ -679,6 +682,7 @@ function parseImport(input,opts){opts=opts||{};let rows=input;
  const h=rows[0].map(x=>String(x??'').trim());const obj=r=>Object.fromEntries(h.map((k,i)=>[k,r[i]]));
  if(h.includes('Transaction ID')&&h.includes('Amount'))return {src:'Monzo export',list:rows.slice(1).map(r=>fromMonzo(obj(r))).filter(Boolean)};
  if(h.includes('id')&&h.includes('gbp')&&h.includes('kind'))return {src:'Trip money backup',list:rows.slice(1).map(r=>fromBackup(obj(r))).filter(Boolean)};
+ const wd=fromWide(rows,{sheetCur:localCur(),...opts});if(wd&&wd.raws.length)return {src:'Spreadsheet, a row per day',list:rawToTx(wd.raws),meta:wd.meta};
  const g=fromRows(rows,{sheetCur:localCur(),...opts});return {src:g.sheet?'Spreadsheet':'Bank file',list:rawToTx(g.raws),flipped:g.flip,canFlip:g.canFlip}}
 
 /* Excel (.xlsx): a zip of XML files, opened here with the browser's own unzip (no library) */
@@ -718,10 +722,158 @@ async function xlsxRows(buf){
 // a chosen file: Excel by its first bytes (a zip), PDFs and old .xls refused with what to do instead, anything else read as text
 async function readImport(f){const buf=await f.arrayBuffer(),u=new Uint8Array(buf.slice(0,8));
  if(u[0]===0x25&&u[1]===0x50&&u[2]===0x44&&u[3]===0x46)throw new Error('That’s a PDF statement, which can’t be read. Export a CSV, Excel, OFX or QIF file instead (see “Getting the file” on this page), or paste the spends from your notes.');
+ if((u[0]===0x89&&u[1]===0x50&&u[2]===0x4e)||(u[0]===0xff&&u[1]===0xd8)||(u[0]===0x47&&u[1]===0x49&&u[2]===0x46)||(u[0]===0x52&&u[1]===0x49&&new TextDecoder().decode(buf.slice(8,12))==='WEBP')||new TextDecoder().decode(buf.slice(4,8))==='ftyp')return {img:new Blob([buf],{type:f.type||'image/png'})};
  if(u[0]===0x50&&u[1]===0x4b)return xlsxRows(buf);
  if(u[0]===0xd0&&u[1]===0xcf)throw new Error('That’s an old-style Excel file (.xls). Export CSV instead.');
  let text=new TextDecoder('utf-8').decode(buf);if(text.includes('�'))try{text=new TextDecoder('windows-1252').decode(buf)}catch(e){}
  return text}
+
+/* ---------- a row per day, a column per category (Dylan's mate's "Travel Spending Tracker", 14 Dec 2026) ----------
+   Day | Date | Accommodation | Food & drink | Transport | Other | Day total | Day budget | Under/(over) | Running balance | Activities (excluded) | Notes.
+   Each category cell is that day's spend on it; totals, budgets and balances are left out; "(excluded)" columns are one-offs, named from Notes.
+   Ids are w_<day>_<column>, so importing the sheet again (or a screenshot of it) updates a day instead of adding it twice. */
+const WIDE_SKIP=/total|budget|balance|under|over\b|running|remaining|left|cumulative|average|saved|spare|^day$|^#$|^no\.?$|^date$|^when$|notes?|comment|status/;
+const WIDE_EXC=/exclud|not counted|one-?off|extras?\b/;
+const wideSlug=s=>norm(String(s).replace(/\(.*?\)/g,'')).replace(/ /g,'_')||'spend';
+const wideLabel=s=>String(s).replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+/g,' ').trim()||'Spend';
+const wideCat=c=>{const x=String(c).replace(/\(.*?\)/g,'').trim().toLowerCase();return !x||WIDE_SKIP.test(x)?'':(sheetCat(x)||(/^other\b/.test(x)?'other':''))};
+// "Wed 02 Dec" has no year: the trip's start year, the weekday picking the right one (so January after December is next year)
+function wideDate(v,refY,startMo){const t=anyTs(v);if(isFinite(t))return t;const s=String(v??'').trim().toLowerCase();
+ let m=s.match(/^(?:(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\b/),wd,d,mo;
+ if(m){wd=m[1];d=+m[2];mo=MONTHS[m[3]]}else if(m=s.match(/^(?:(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?([a-z]{3,9})\s+(\d{1,2})\b/)){wd=m[1];mo=MONTHS[m[2]];d=+m[3]}
+ if(!mo||!(d>=1&&d<=31))return NaN;const Y=refY||new Date().getFullYear(),W=wd?DOWS[wd]:null,cands=[Y,Y+1,Y-1].map(y=>new Date(y,mo-1,d,12));
+ if(W!=null){const hit=cands.find(x=>x.getDay()===W&&x.getDate()===d);if(hit)return hit.getTime()}
+ return (startMo&&mo<startMo?cands[1]:cands[0]).getTime()}
+// the daily budget, trip start and money from the block above the table
+function wideMeta(rows,hi,h){const meta={};let hint='';
+ for(const r of rows.slice(0,hi)){const cells=(r||[]).map(x=>String(x??'').trim()),lab=(cells[0]||'').toLowerCase(),val=cells.slice(1).find(Boolean)||'';hint+=' '+cells.join(' ');
+  if(/daily budget|budget (per|a) day/.test(lab)&&isFinite(amtOf(val)))meta.daily=Math.abs(amtOf(val));
+  if(/start/.test(lab)&&/date|trip/.test(lab)){const t=anyTs(val);if(isFinite(t))meta.start=dayKey(t)}}
+ meta.cur=curOfText(hint+' '+(h||[]).join(' '));return meta}
+// one spend per filled category cell; ids by day and column
+function wideRaws(days,cols,cur){const raws=[];
+ for(const r of days){const day=r.day,got=cols.map((c,k)=>({c,k,v:r.vals[k]})).filter(y=>isFinite(y.v)&&y.v!==0);const ex=got.filter(y=>y.c.exc);
+  got.forEach(y=>{const named=!!(r.note&&y.c.exc&&ex.length===1);
+   raws.push({ts:dayDate(day).getTime()+12*36e5+y.k*6e4,a:-y.v,cur:y.c.cur||cur,name:named?r.note:y.c.label,type:y.c.label,fee:0,sheet:true,cat:y.c.cat,
+    meth:'',split:1,note:named?y.c.label:(r.note&&!ex.length&&y===got[0]?r.note:''),place:'',oneoff:y.c.exc,fid:'w_'+day+'_'+y.c.slug})})}
+ return raws}
+function fromWide(rows,opts){opts=opts||{};
+ const H=r=>(r||[]).map(x=>String(x??'').trim().toLowerCase().replace(/\s+/g,' '));let hi=-1,h=null;
+ for(let i=0;i<Math.min(rows.length,40);i++){const x=H(rows[i]);if(!x.some(c=>/^(date|day|when)$/.test(c)))continue;if(x.some(c=>/^(amount|cost|price|value|paid out|money out|debit)\b/.test(c)))return null;
+  if(x.filter(c=>wideCat(c)).length>=2){hi=i;h=x;break}}
+ if(hi<0)return null;
+ const di=h.indexOf('date')>-1?h.indexOf('date'):h.findIndex(c=>/^(day|when)$/.test(c)),ni=h.findIndex(c=>/^(notes?|comments?|details|description)$/.test(c));
+ const cols=h.map((c,j)=>({j,c,raw:String(rows[hi][j]??'').trim()})).filter(x=>x.j!==di&&x.j!==ni&&wideCat(x.c)).map(x=>({j:x.j,label:wideLabel(x.raw),slug:wideSlug(x.raw),cat:wideCat(x.c),exc:WIDE_EXC.test(x.c)}));
+ const meta=wideMeta(rows,hi,h),cur=meta.cur||opts.sheetCur||localCur();meta.cur=cur;
+ const refY=meta.start?+meta.start.slice(0,4):new Date().getFullYear(),startMo=meta.start?+meta.start.slice(5,7):0,days=[];
+ for(const r of rows.slice(hi+1)){if(!r)continue;const ts=wideDate(r[di],refY,startMo);if(!isFinite(ts))continue;
+  cols.forEach(c=>{const ct=curOfText(r[c.j]);if(ct)c.cur=ct});
+  days.push({day:dayKey(ts),vals:cols.map(c=>amtOf(r[c.j])),note:ni>-1?String(r[ni]??'').trim():''})}
+ return {raws:wideRaws(days,cols,cur),meta}}
+function metaBtn(meta){if(!meta||!(meta.daily||meta.start))return '';const g=meta.daily?(meta.cur&&meta.cur!=='GBP'?toGBP(meta.daily,meta.cur):meta.daily):0;
+ if((!g||Math.abs(g-(+S.set.daily||0))<.01)&&(!meta.start||meta.start===S.set.start))return '';
+ return '<div class="btns" style="margin-top:8px"><button class="btn ghost" id="impMeta" type="button">Use the sheet’s '+(g?'budget ('+esc(money(g,'GBP'))+' a day)':'')+(g&&meta.start?' and ':'')+(meta.start?'start date ('+esc(short(meta.start))+')':'')+'</button></div>'}
+function useMeta(meta){if(meta.daily){S.set.daily=+(meta.cur&&meta.cur!=='GBP'?toGBP(meta.daily,meta.cur):meta.daily).toFixed(2)}if(meta.start)S.set.start=meta.start;putSet();changed();toast('Budget and start date set from the sheet')}
+
+/* ---------- a screenshot of that tracker: read on the phone (Tesseract, nothing sent anywhere) ----------
+   Columns are found by where the numbers sit; the Day budget column (the same figure on every row) anchors them: categories to its
+   left, then Day total; Under/(over), Running balance and Activities to its right. Misreads are repaired from the day total, the
+   budget and the running balance, a lost decimal point put back, a missing date taken from the day before; then it's all shown to check. */
+let ocrW=null;
+async function ocrWords(blob){
+ if(typeof Tesseract==='undefined')await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='../vendor/tesseract/tesseract.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('The screenshot reader didn’t load: open Trip money once with signal first.'));document.head.appendChild(sc)});
+ const abs=q=>new URL(q,location.href).href;
+ if(!ocrW)ocrW=await Tesseract.createWorker('eng',1,{workerPath:abs('../vendor/tesseract/worker.min.js'),corePath:abs('../vendor/tesseract/tesseract-core-simd-lstm.wasm.js'),langPath:abs('../vendor/tesseract'),gzip:true,workerBlobURL:false});
+ const bmp=await createImageBitmap(blob);let k=Math.max(1,Math.min(4,2400/bmp.width));k=Math.min(k,Math.sqrt(15e6/(bmp.width*bmp.height)));
+ const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);
+ const d=x.getImageData(0,0,c.width,c.height),a=d.data;let sum=0;for(let i=0;i<a.length;i+=4)sum+=a[i]*.3+a[i+1]*.59+a[i+2]*.11;const dark=sum/(a.length/4)<128;
+ for(let i=0;i<a.length;i+=4){let g=a[i]*.3+a[i+1]*.59+a[i+2]*.11;if(dark)g=255-g;a[i]=a[i+1]=a[i+2]=g}x.putImageData(d,0,0);
+ await ocrW.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+ const r=await ocrW.recognize(c,{},{blocks:true}),lines=[];
+ for(const bl of r.data.blocks||[])for(const pa of bl.paragraphs||[])for(const li of pa.lines||[])lines.push(li.words.map(w=>({t:w.text,x:(w.bbox.x0+w.bbox.x1)/2/k,x0:w.bbox.x0/k,x1:w.bbox.x1/k})));
+ return {lines,W:bmp.width}}
+// other readings of a number with one commonly confused digit changed (5/8, 5/6, 3/8, 2/3, 2/7, 1/7, 0/8, 6/8, 9/8), or a lost leading 1
+const OCR_SWAP={'5':'86','8':'53609','3':'82','6':'58','2':'37','7':'12','1':'7','0':'8','9':'8'};
+function ocrVariants(v){if(!isFinite(v))return [];const s=v.toFixed(2),out=new Set(['1'+s]);
+ for(let i=0;i<s.length;i++){const sw=OCR_SWAP[s[i]];if(sw)for(const c of sw)out.add(s.slice(0,i)+c+s.slice(i+1))}
+ return [...out].map(Number).filter(x=>isFinite(x)&&x!==v)}
+// a number as read: "£13.26" sure; "£1326" (the point lost) 13.26; "£5" too short to trust
+function ocrMoney(t){let s=String(t).replace(/[£$€฿{}\[\]()|'"`:;]/g,'').replace(/[oO]/g,'0').replace(/[lI]/g,'1').replace(/,/g,'');const neg=/^[-–—]/.test(s);s=s.replace(/^[-–—]+/,'');
+ if(!/^\d+(\.\d*)?$/.test(s))return {v:NaN};if(s.includes('.')){const v=parseFloat(s);return {v:neg?-v:v,sure:/\.\d\d$/.test(s)}}
+ if(s.length>=3){const v=+s/100;return {v:neg?-v:v,sure:false}}return {v:NaN}}
+const OCR_MO='(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)';
+function wideFromOCR(lines,W){
+ const isMoney=w=>/[£$€฿]/.test(w.t)||/^[{\[]?\d[\d.,]*$/.test(w.t),gapT=W*.03,rows=[];
+ for(const L of lines){const txt=L.map(w=>w.t).join(' '),dm=txt.match(new RegExp('\\b(mon|tue|wed|thu|fri|sat|sun|fn)[a-z]*\\.?\\s+([0-9OoIl]{1,2})\\s+'+OCR_MO,'i'));
+  const mw=L.find(w=>new RegExp('^'+OCR_MO,'i').test(w.t)),dx=dm&&mw?mw.x1:W*.25;
+  const ws=L.filter(w=>w.x0>dx-2),money=[];
+  for(let i=0;i<ws.length;i++){const w=ws[i];if(!isMoney(w))continue;const n=ws[i+1];
+   if(/[£$€฿]/.test(w.t)&&!/\./.test(w.t)&&n&&/^\d{2}$/.test(n.t)&&n.x0-w.x1<gapT){money.push({t:w.t+'.'+n.t,x:(w.x0+n.x1)/2});i++;continue}
+   money.push({t:w.t,x:w.x})}
+  if(money.length<2)continue;
+  let day=null;if(dm){const dd=+dm[2].replace(/[oO]/g,'0').replace(/[Il]/g,'1'),mo=MONTHS[dm[3].toLowerCase()],wd=/^fn/i.test(dm[1])?'fri':dm[1].toLowerCase();if(mo&&dd>=1&&dd<=31)day={dd,mo,wd}}
+  rows.push({day,money,words:ws.filter(w=>!isMoney(w))})}
+ // only the table: from the first row with a date to the last (a row whose date didn't read stays if it's full of numbers);
+ // the summary block and notes above it have numbers too, so the columns are worked out from dated rows only
+ const f0=rows.findIndex(r=>r.day),f1=rows.length-1-[...rows].reverse().findIndex(r=>r.day);
+ if(f0>-1)rows.splice(0,rows.length,...rows.filter((r,i)=>i>=f0&&(r.day||(r.money.length>=4&&i<=f1+3))));
+ if(rows.length<2)throw new Error('');
+ const dated=rows.filter(r=>r.day),base=dated.length>=3?dated:rows;
+ // the columns: where the numbers bunch up, left to right
+ const xs=base.flatMap(r=>r.money.map(m=>m.x)).sort((a,b)=>a-b),cl=[];let cur=[xs[0]];
+ for(let i=1;i<xs.length;i++){if(xs[i]-xs[i-1]>gapT){cl.push(cur);cur=[]}cur.push(xs[i])}cl.push(cur);
+ const centers=cl.map(c=>c[Math.floor(c.length/2)]),near=x=>{let b=-1,bd=gapT*1.5;centers.forEach((c,i)=>{if(Math.abs(c-x)<bd){bd=Math.abs(c-x);b=i}});return b};
+ rows.forEach(r=>{r.v={};r.money.forEach(m=>{const i=near(m.x);if(i>-1&&!(i in r.v))r.v[i]=ocrMoney(m.t)})});
+ // the Day budget: the column with the same figure on (nearly) every row
+ let bi=-1,best=0;centers.forEach((c,i)=>{const vs=rows.map(r=>r.v[i]&&r.v[i].v).filter(v=>isFinite(v));if(vs.length<Math.max(2,rows.length*.6))return;
+  const cnt={};vs.forEach(v=>cnt[v]=(cnt[v]||0)+1);const top=Math.max(...Object.values(cnt));if(top>=vs.length*.7&&top>best){best=top;bi=i}});
+ if(bi<2)throw new Error('');
+ const ti=bi-1,cats=[...Array(ti).keys()],ui=bi+1<centers.length?bi+1:-1,ri=bi+2<centers.length?bi+2:-1,ai=bi+3<centers.length?bi+3:-1;
+ const TPL=[['Accommodation','accom'],['Food & drink','food'],['Transport','transport'],['Other','other']];
+ const cols=cats.map((c,k)=>{const t=cats.length===4?TPL[k]:[k===cats.length-1?'Other':'Spend '+(k+1),'other'];return {label:t[0],slug:wideSlug(t[0]),cat:t[1],exc:false}});
+ if(ai>-1)cols.push({label:'Activities',slug:'activities',cat:'activities',exc:true});
+ // dates: as read (the weekday picks the year), else the day after the row above
+ const Y=new Date().getFullYear();let prev=null,prevRun=NaN;const out=[];
+ for(const r of rows){let day=null;
+  if(r.day){const cands=[Y,Y-1,Y+1].map(y=>new Date(y,r.day.mo-1,r.day.dd,12)),hit=cands.find(x=>x.getDay()===DOWS[r.day.wd]&&x.getDate()===r.day.dd);if(hit)day=dayKey(hit.getTime())}
+  if(prev&&(!day||day<=prev))day=addDays(prev,1);if(!day)continue;prev=day;
+  const g=i=>r.v[i]&&isFinite(r.v[i].v)?r.v[i]:null,B=g(bi)?g(bi).v:NaN,U=g(ui)?Math.abs(g(ui).v):NaN,R=g(ri)?g(ri).v:NaN;
+  let T=g(ti)&&g(ti).sure?g(ti).v:NaN;
+  // over or under: the running balance going up or down says which
+  let sU=U;if(isFinite(U)&&isFinite(R)&&isFinite(prevRun)){if(Math.abs(R-prevRun+U)<.02)sU=-U}else if(isFinite(U)&&g(ui)&&g(ui).v<0)sU=-U;
+  if(isFinite(R))prevRun=R;
+  const T2=isFinite(B)&&isFinite(sU)?+(B-sU).toFixed(2):NaN,vals=cats.map(i=>g(i)?g(i).v:NaN),known=vals.filter(isFinite),S2=known.reduce((a,v)=>a+v,0);
+  if(!isFinite(T))T=isFinite(T2)?T2:(g(ti)?g(ti).v:NaN);else if(isFinite(T2)&&Math.abs(T-T2)>.02&&Math.abs(S2-T2)<.02)T=T2;
+  let flag=false,guess=[];const miss=vals.map((v,k)=>isFinite(v)?-1:k).filter(k=>k>-1);
+  if(isFinite(T)&&Math.abs(S2-T)>.02){
+   if(miss.length===1&&T-S2>0){vals[miss[0]]=+(T-S2).toFixed(2);guess.push(miss[0])}
+   else if(!miss.length){
+    // the usual misreads of small digits (5/8, 3/8, 2/3, 1/7…): used only when exactly one change makes the row add up
+    const fix=[];vals.forEach((v,k)=>ocrVariants(v).forEach(w=>{if(Math.abs(S2-v+w-T)<.006)fix.push([k,w])}));
+    if(fix.length===1){vals[fix[0][0]]=fix[0][1];guess.push(fix[0][0])}else flag=true}
+   else flag=true}
+  if(!isFinite(T))flag=true;
+  if(ai>-1){const A=g(ai);vals.push(A?Math.abs(A.v):NaN)}
+  const note=ai>-1?r.words.filter(w=>w.x0>centers[ai]-gapT).map(w=>w.t).join(' ').trim():'';
+  if(!vals.some(v=>isFinite(v)&&v>0))continue;
+  out.push({day,vals,note,total:T,flag,guess})}
+ const money=rows.some(r=>r.money.some(m=>/£/.test(m.t)))?'GBP':'';
+ const bv={};rows.forEach(r=>{const v=r.v[bi]&&r.v[bi].v;if(isFinite(v))bv[v]=(bv[v]||0)+1});const daily=+(Object.entries(bv).sort((a,b)=>b[1]-a[1])[0]||[])[0]||0;
+ return {days:out,cols,cur:money,daily}}
+async function ocrImport(blob){const box=$('#impRes');
+ box.innerHTML='<div class="res"><b>Reading the screenshot…</b><span class="small">Usually 10 to 40 seconds. It’s read on this phone; nothing is sent anywhere.</span></div>';
+ try{const {lines,W}=await ocrWords(blob),r=wideFromOCR(lines,W);if(!r.days.length)throw new Error('');ocrPreview(r)}
+ catch(e){box.innerHTML='<div class="res err"><b>Couldn’t read a spending table in that screenshot</b><span class="small">'+(e&&e.message?esc(e.message)+' ':'')+'It reads a tracker with a row per day: Date, a column per category, Day total and Day budget. Zoom so each row from Date to Activities fills the screen width, or share the file instead (in Google Sheets: ⋮ › Share and export › Save as › Excel).</span></div>'}}
+function ocrPreview(r){const box=$('#impRes'),cur=r.cur||localCur(),n=r.days.length,bad=r.days.filter(d=>d.flag).length;
+ const short=c=>({Accommodation:'Stay','Food & drink':'Food',Transport:'Travel',Other:'Other',Activities:'Extra'})[c.label]||c.label.slice(0,6);
+ box.innerHTML='<div class="res"><b>Read '+n+(n===1?' day':' days')+' from the screenshot</b><span class="small">Check the numbers against the screenshot'+(bad?': the '+bad+' row'+(bad===1?'':'s')+' marked ! didn’t add up, so look at those first':'')+(r.days.some(d=>(d.guess||[]).length)?'; a yellow box (row marked ?) was worked out from the day total, not read':'')+'. Amounts in '+esc(cur)+'. Fix any here, then add them.</span>'+
+  '<div class="scroll"><table class="ocrt"><thead><tr><th>Day</th>'+r.cols.map(c=>'<th>'+esc(short(c))+'</th>').join('')+'<th></th></tr></thead><tbody>'+
+  r.days.map((d,i)=>'<tr'+(d.flag?' class="bad"':'')+'><td>'+esc(short2(d.day))+'</td>'+d.vals.map((v,k)=>'<td'+((d.guess||[]).includes(k)?' class="gs"':'')+'><input class="in" inputmode="decimal" data-or="'+i+'_'+k+'" value="'+(isFinite(v)&&v?esc(String(+v.toFixed(2))):'')+'" aria-label="'+esc(r.cols[k].label+' on '+fmtDay(d.day))+'"'+(r.cols[k].exc&&d.note?' title="'+esc(d.note)+'"':'')+'></td>').join('')+'<td>'+(d.flag?'<b class="warnf">!</b>':(d.guess||[]).length?'<b class="gsf">?</b>':'✓')+'</td></tr>').join('')+
+  '</tbody></table></div><div class="btns"><button class="btn gold" id="ocrAdd" type="button">Add '+n+(n===1?' day':' days')+'</button><button class="btn ghost" id="ocrNo" type="button">Cancel</button></div></div>';
+ $('#ocrNo').addEventListener('click',()=>{box.innerHTML=''});
+ $('#ocrAdd').addEventListener('click',()=>{r.days.forEach((d,i)=>d.vals=d.vals.map((v,k)=>{const x=$('[data-or="'+i+'_'+k+'"]');const a=x?amtOf(x.value):v;return isFinite(a)?Math.abs(a):NaN}));
+  doImport({preparsed:{src:'Screenshot',list:rawToTx(wideRaws(r.days,r.cols,cur)),meta:r.daily?{daily:r.daily,cur}:null}},'screenshot')})}
+const short2=k=>{const d=dayDate(k);return WD[d.getDay()]+' '+d.getDate()};
 
 /* ---------- cash spends pasted from your notes: "500 baht taxi", one per line ---------- */
 const DOWS={sun:0,mon:1,tue:2,tues:2,wed:3,weds:3,thu:4,thur:4,thurs:4,fri:5,sat:6};
@@ -1182,21 +1334,24 @@ function countUI(){
 async function doImport(input,fname,opts){
  const box=$('#impRes');
  try{if(input&&typeof input.then==='function')input=await input;
-  const {src,list,flipped,canFlip}=parseImport(input,opts);if(!list.length)throw new Error('No payments found in that file.');
-  const added=[],dup=[],merged=[];
-  for(const t of list){if(S.tx.has(t.id)){dup.push(t);continue}
+  if(input&&input.img){await ocrImport(input.img);return}
+  const {src,list,flipped,canFlip,meta}=parseImport(input,opts);if(!list.length)throw new Error('No payments found in that file.');
+  const added=[],dup=[],merged=[],upd=[];
+  for(const t of list){const old=S.tx.get(t.id);if(old){if(/^w_/.test(t.id)&&(Math.abs(old.local-t.local)>.004||old.name!==t.name)){upd.push([old,t]);continue}dup.push(t);continue}
    if(t.method==='card'&&t.kind==='spend'&&t.src!=='manual'){const m=[...S.tx.values()].find(x=>x.src==='manual'&&x.method==='card'&&x.kind==='spend'&&x.cur===t.cur&&Math.abs(Math.abs(x.local)-Math.abs(t.local))<=Math.max(1,.02*Math.abs(t.local))&&Math.abs(diffDays(dayKey(x.ts),dayKey(t.ts)))<=1&&!merged.some(y=>y.id===x.id));
     if(m){t.cat=catOf(m);t.split=m.split;t.oneoff=m.oneoff;t.note=m.name+(m.note?' · '+m.note:'');t.edited=true;merged.push(m)}}
    added.push(t)}
-  merged.forEach(m=>delTx(m.id));added.forEach(putTx);
+  const wdays=new Set(src==='Screenshot'?[]:list.filter(t=>/^w_/.test(t.id)).map(t=>t.id.slice(2,12))),wids=new Set(list.map(t=>t.id)),gone=wdays.size?[...S.tx.values()].filter(x=>/^w_/.test(x.id)&&wdays.has(x.id.slice(2,12))&&!wids.has(x.id)):[];
+  merged.forEach(m=>delTx(m.id));added.forEach(putTx);upd.forEach(([o,t])=>putTx(t));gone.forEach(x=>delTx(x.id));
   S.set.lastImport={at:Date.now(),added:added.length,dup:dup.length,file:fname||src};putSet();
   const sp=added.filter(t=>t.kind==='spend').reduce((a,t)=>a+share(t),0);
-  const undo=()=>{added.forEach(t=>delTx(t.id));merged.forEach(putTx);changed()};
-  box.innerHTML='<div class="res"><b>'+esc(src)+': '+added.length+' new</b><span class="small">'+dup.length+' already here'+(merged.length?' · '+merged.length+' hand-logged card spends merged':'')+(added.length?' · '+esc(D(sp))+' of new spending':'')+'</span>'+
+  const undo=()=>{added.forEach(t=>delTx(t.id));merged.forEach(putTx);upd.forEach(([o])=>putTx(o));gone.forEach(putTx);changed()};
+  box.innerHTML='<div class="res"><b>'+esc(src)+': '+added.length+' new'+(upd.length?', '+upd.length+' updated':'')+(gone.length?', '+gone.length+' removed':'')+'</b><span class="small">'+dup.length+' already here'+(merged.length?' · '+merged.length+' hand-logged card spends merged':'')+(added.length?' · '+esc(D(sp))+' of new spending':'')+'</span>'+
    (canFlip&&flipped?'<span class="small">This file shows spending as plus amounts, so they were read as spending.</span>':'')+
-   '<div class="btns">'+(added.length?'<button class="btn" data-go="today" type="button">See today</button><button class="btn ghost" id="impU" type="button">Undo import</button>':'')+(canFlip&&flipped&&added.length?'<button class="btn ghost" id="impF" type="button">Spending the wrong way round? Flip it</button>':'')+'</div></div>';
+   '<div class="btns">'+(added.length||upd.length||gone.length?'<button class="btn" data-go="today" type="button">See today</button><button class="btn ghost" id="impU" type="button">Undo import</button>':'')+(canFlip&&flipped&&added.length?'<button class="btn ghost" id="impF" type="button">Spending the wrong way round? Flip it</button>':'')+'</div>'+metaBtn(meta)+'</div>';
   const u=$('#impU');u&&u.addEventListener('click',()=>{undo();box.innerHTML='<div class="res"><b>Import undone</b></div>'});
   const fl=$('#impF');fl&&fl.addEventListener('click',()=>{undo();doImport(input,fname,{...(opts||{}),flip:!flipped})});
+  const mb=$('#impMeta');mb&&mb.addEventListener('click',()=>{useMeta(meta);mb.remove()});
   changed()}
  catch(e){box.innerHTML='<div class="res err"><b>Couldn’t import that</b><span class="small">'+esc(e.message||String(e))+'</span></div>'}}
 $('#file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;doImport(readImport(f),f.name);e.target.value=''});
@@ -1384,7 +1539,7 @@ use('sample').then(x=>{S.cap.sample=x||null;if(S.view==='today')renderToday();if
 use('downloads').then(x=>{S.cap.downloads=x||null});
 use('dictation').then(x=>{if(x)wireDict(x);else{const d=webDict();if(d)wireDict(d)}});
 setInterval(()=>{if(S.view==='today'&&!$$('.scrim.open').length)render()},60000);
-window.__tm={S,MX,putTx,changed,go,nightsOut,tagsOf,placeOf,beerQty,potForecast,capWeek,potLeft,parseImport,parseQuick,parseNotes,noteRun,splitNoteRun,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
+window.__tm={S,fromWide,wideFromOCR,ocrMoney,wideDate,MX,putTx,changed,go,nightsOut,tagsOf,placeOf,beerQty,potForecast,capWeek,potLeft,parseImport,parseQuick,parseNotes,noteRun,splitNoteRun,parseNoteLine,stats,doImport,anyTs,amtOf,xlsxRows};
 }
 </script>
 </body>
