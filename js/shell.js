@@ -22,6 +22,8 @@ function renderNav(){
 }
 function show(r = parseHash()){
   ui.view = r.view; ui.sub = r.sub;
+  // leaving the Translator lets its offline engine's memory go (js/langpack.js)
+  if (typeof lpLeave === "function" && !(r.view === "tools" && /^translate(\?|$)/.test(r.sub || ""))) lpLeave();
   if (typeof statBump === "function") statBump("v-" + (r.view === "tools" && r.sub ? "tools-" + r.sub.split(/[/?]/)[0] : r.view));
   document.documentElement.dataset.theme = S.country;
   renderNav();

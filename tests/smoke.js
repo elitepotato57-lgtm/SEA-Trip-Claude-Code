@@ -1145,8 +1145,11 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   ok(/kehilangan/.test(off1.out) && /offline pack/.test(off1.note), "with no signal, the Indonesian pack translates on the phone " + JSON.stringify(off1.out));
   const off2 = await trOff(true, "Kapal berangkat jam delapan pagi.");
   ok(/eight/i.test(off2.out) && /offline pack/.test(off2.note), "and back into English " + JSON.stringify(off2.out));
+  ok(await page.evaluate(() => lpLoaded.size === 1 && !lpBroken), "only one direction of the pack is in memory at a time");
   await page.click('[data-rev="0"]'); await page.waitForTimeout(300);
   await page.fill("#tr-text", ""); await page.evaluate(() => { trState.text = ""; trState.lang = null; });
+  await page.evaluate(() => { location.hash = "#gaffs"; }); await page.waitForTimeout(600);
+  ok(await page.evaluate(() => !lpW && !lpBroken), "leaving the Translator lets the offline engine's memory go");
   if (pack.photos){
     await page.evaluate(() => { try { localStorage.removeItem("card-photos-v1"); } catch(e){} });
     await page.goto(BASE + "#activities", {timeout:15000}).catch(() => {}); await page.waitForTimeout(4000);

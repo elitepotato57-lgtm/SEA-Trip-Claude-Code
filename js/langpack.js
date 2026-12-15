@@ -121,15 +121,19 @@ function lpWorkerMain(){
     catch(e){ self.postMessage({id:data.id, err:String((e && e.message) || e)}); }
   };
 }
-let lpW = null, lpWReady = null, lpSeq = 0, lpIdle = null;
+let lpW = null, lpWReady = null, lpSeq = 0, lpIdle = null, lpGen = 0;
 const lpWait = new Map(), lpLoaded = new Map();      // message id -> {res, rej}; pair -> Promise (loaded)
+// an engine stopped on purpose (left the page, switched language, idle): never a reason to call the phone unable to run it
+const lpStopped = why => Object.assign(new Error(why || "stopped"), {reset:true});
 function lpCall(msg, transfer){
-  return new Promise((res, rej) => { const id = ++lpSeq; lpWait.set(id, {res, rej}); lpW.postMessage(Object.assign({id}, msg), transfer || []); });
+  const w = lpW;
+  return new Promise((res, rej) => { if (!w) return rej(lpStopped()); const id = ++lpSeq; lpWait.set(id, {res, rej}); w.postMessage(Object.assign({id}, msg), transfer || []); });
 }
 function lpReset(why){
+  lpGen++;                                            // anything still starting from before this sees it and stops
   if (lpW) lpW.terminate();
   lpW = null; lpWReady = null; lpLoaded.clear(); clearTimeout(lpIdle);
-  lpWait.forEach(p => p.rej(new Error(why || "stopped"))); lpWait.clear();
+  lpWait.forEach(p => p.rej(lpStopped(why))); lpWait.clear();
 }
 async function lpRead(cache, p, gz){
   const r = await cache.match(lpKey(p));
@@ -139,38 +143,44 @@ async function lpRead(cache, p, gz){
 }
 function lpStart(){
   if (lpWReady) return lpWReady;
-  lpWReady = (async () => {
+  const gen = lpGen, live = () => { if (gen !== lpGen) throw lpStopped("restarted"); };
+  const ready = lpWReady = (async () => {
     if (typeof WebAssembly !== "object" || typeof DecompressionStream !== "function" || typeof Worker !== "function") throw Object.assign(new Error("This phone's browser is too old for offline translation"), {broken:true});
-    await lpLoadIndex();
+    await lpLoadIndex(); live();
     const cache = await caches.open(LP_CACHE);
     const [glue, wasm] = await Promise.all(lpIndex.engine.map(f => lpRead(cache, f.p)));
+    live();
     const url = URL.createObjectURL(new Blob([`(${lpWorkerMain.toString()})();`], {type:"text/javascript"}));
-    lpW = new Worker(url);
-    lpW.onmessage = ({data}) => { const p = lpWait.get(data.id); if (!p) return; lpWait.delete(data.id); data.err ? p.rej(new Error(data.err)) : p.res(data.out); };
-    lpW.onerror = e => { e.preventDefault && e.preventDefault(); lpReset((e && e.message) || "The offline translator stopped"); };
+    const w = lpW = new Worker(url);
+    w.onmessage = ({data}) => { const p = lpWait.get(data.id); if (!p) return; lpWait.delete(data.id); data.err ? p.rej(new Error(data.err)) : p.res(data.out); };
+    w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); if (lpW === w) lpReset((e && e.message) || "The offline translator stopped"); };
     try { await lpCall({op:"init", glue, wasm}, [wasm]); }
-    catch(e){ e.broken = true; throw e; }
+    catch(e){ if (!e.reset) e.broken = true; throw e; }
     finally { URL.revokeObjectURL(url); }
   })();
-  lpWReady.catch(e => { if (e && e.broken) lpBroken = e.message; lpReset(); });
-  return lpWReady;
+  ready.catch(e => { if (e && e.broken) lpBroken = e.message; if (gen === lpGen) lpReset("failed"); });
+  return ready;
 }
+// One direction in memory at a time: a loaded pack takes about 50 MB, and its first translation another 150-200 MB that the
+// engine never hands back (measured in Chromium, 15 Dec 2026), so switching direction or language starts a fresh engine
 function lpModel(pair){
   if (!lpLoaded.has(pair)){
+    if (lpLoaded.size) lpReset("switch");
+    const gen = lpGen;
     const p = (async () => {
       await lpStart();
-      const lang = pair.split("-").find(l => l !== "en");
-      // one language at a time in memory (both directions): phones have little to spare
-      for (const other of [...lpLoaded.keys()]) if (other !== pair && !other.split("-").includes(lang)){ lpLoaded.delete(other); lpCall({op:"free", pair:other}).catch(() => {}); }
       const cache = await caches.open(LP_CACHE), f = lpIndex.pairs[pair].files;
       const [model, lex, vocab] = await Promise.all([f.model, f.lex, f.vocab].map(x => lpRead(cache, x.p, true)));
+      if (gen !== lpGen) throw lpStopped("restarted");
       await lpCall({op:"load", pair, model, lex, vocab}, [model, lex, vocab]);
     })();
     lpLoaded.set(pair, p);
-    p.catch(() => lpLoaded.delete(pair));
+    p.catch(() => { if (lpLoaded.get(pair) === p) lpLoaded.delete(pair); });
   }
   return lpLoaded.get(pair);
 }
+// leaving the Translator lets the engine's memory go straight away (the map needs it more)
+function lpLeave(){ if (lpW) lpReset("left"); }
 // the models' few slips, put right: Thai ำ comes out as two marks (ํ + า), and the "ไม่" that ends a question sometimes loses its
 // tone mark to a stray "$" or "$2"; Latin-script answers start with a capital letter
 function mtTidy(out, lang, src){
@@ -186,7 +196,7 @@ function mtTidy(out, lang, src){
 async function lpTranslate(text, from, to){
   const pair = from + "-" + to;
   await lpModel(pair);
-  clearTimeout(lpIdle); lpIdle = setTimeout(() => lpReset("idle"), 3 * 60 * 1000);      // let the memory go when it isn't being used
+  clearTimeout(lpIdle); lpIdle = setTimeout(() => lpReset("idle"), 2 * 60 * 1000);      // let the memory go when it isn't being used
   const lines = String(text).split(/\n/), want = lines.map(l => l.trim()).filter(Boolean);
   const got = want.length ? await lpCall({op:"tr", pair, texts:want}) : [];
   let i = 0;

@@ -142,6 +142,8 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   downloads until the pack box's Download (`paintPack`): files go into cache `sea-trip-lang-v1` (never trimmed; sw.js leaves `lang/` and
   `vendor/bergamot/` alone). Order in `translateVia`: Google (key and signal), the saved pack, then MyMemory. `mtTidy` fixes the models'
   slips (Thai ำ split in two, a stray "$" for the tone mark of the question's ไม่). No Khmer or Lao models (`LP_NONE`).
+  Memory: one direction loaded at a time (`lpModel` restarts the engine to switch; about 250 MB real once it has translated), closed on
+  leaving the Translator (`lpLeave`, called from `show`) or after 2 minutes; `lpGen` makes a start-up stopped part-way give up quietly.
 - `js/camera.js`: camera translator. `js/tools-more.js`: budget, weather, Wi-Fi, guide, emergency, assistant, deals.
 - `js/offline.js`: Tools › Offline & backup (city packs, backup/restore). Packs can include up to 150 free Wikimedia Commons
   landmark photos per city (500 px, credits kept); cards and the details sheet use them first (`PACK_PHOTOS`). Never store Google photos.

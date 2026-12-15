@@ -276,7 +276,10 @@ and Indonesian. Machine translation without a Google key was the free MyMemory s
 - Sizes: Thai 53 MB, Vietnamese 45 MB, Indonesian 33 MB, Malay 34 MB (each includes the 5 MB engine, which is only downloaded once).
   The site grows by about 150 MB on GitHub; a phone downloads only what is asked for.
 - Each file is checked against its SHA-256 before it is saved, a stopped download carries on where it got to, and Remove deletes
-  the language (and the engine once no language needs it). The worker frees the memory after 3 minutes unused and keeps only one
-  language loaded at a time.
+  the language (and the engine once no language needs it).
+- Memory (measured in Chromium): a loaded direction takes about 50 MB, and its first translation another 150-200 MB of real memory
+  that the engine never hands back (it reserves about 520 MB; smaller "workspace" and batch settings made no difference or broke it).
+  Both directions together would be over 1 GB reserved, too much for a phone, so only one direction is loaded at a time (switching
+  starts a fresh engine, about 1 s), and the engine is closed on leaving the Translator or after 2 minutes unused.
 - Not checked: a real iPhone. The engine needs WebAssembly and DecompressionStream (iOS 16.4 and later); if a phone can't run it,
   the box says so and translation falls back to the internet as before.
