@@ -1113,6 +1113,15 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   const pack = await page.evaluate(async () => { try { const p = await savePack(THAI_DESTS.find(c => c[0] === "Bangkok")); return {files:p.files, photos:p.photos, mb:+(p.bytes / 1e6).toFixed(1)}; } catch(e){ return {err:e.message}; } });
   ok(pack.files > 20, "saving Bangkok for offline " + JSON.stringify(pack));
   if (!pack.photos) console.log("SKIP landmark photos: Wikimedia isn't reachable from this machine");
+  // Translator: download the Indonesian offline pack (Mozilla's model, run on the phone) with signal, to use it with none below
+  await page.goto(BASE + "#tools/translate"); await page.waitForTimeout(1200);
+  await page.selectOption("#tr-lang", "id"); await page.waitForTimeout(800);
+  await page.waitForFunction(() => document.querySelector("#lp-get"), null, {timeout:8000}).catch(() => {});
+  ok(await page.evaluate(() => /Translate anything with no signal/.test(document.querySelector("#lp-box").textContent) && /\d+ MB/.test(document.querySelector("#lp-box").textContent)), "the translator offers the Indonesian offline pack with its size");
+  await page.click("#lp-get");
+  await page.waitForFunction(() => /pack saved/.test(document.querySelector("#lp-box").textContent), null, {timeout:90000}).catch(() => {});
+  ok(await page.evaluate(() => /Indonesian pack saved/.test(document.querySelector("#lp-box").textContent) && !!document.querySelector("#lp-del") && document.documentElement.scrollWidth <= 393), "the Indonesian pack downloads and shows as saved");
+  await page.evaluate(() => { trState.lang = null; });          // back to the country's language (Thai) for the checks below
   await ctx.setOffline(true);
   await page.goto(BASE + "#gaffs", {timeout:15000}).catch(() => {}); await page.waitForTimeout(2500);
   ok(await page.evaluate(() => !!document.querySelector("#tabs a")), "app still opens offline");
@@ -1124,7 +1133,20 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   await page.goto(BASE + "#tools/translate", {timeout:15000}).catch(() => {}); await page.waitForTimeout(2500);
   await page.fill("#tr-text", ""); await page.type("#tr-text", "how do I get to the train station", {delay:5}); await page.waitForTimeout(1200);
   ok(await page.evaluate(() => /จะไป สถานีรถไฟ อย่างไร/.test((document.querySelector("#tr-book .pf-best") || {}).textContent || "")), "Wikivoyage's phrases work offline in the translator");
-  await page.fill("#tr-text", ""); await page.evaluate(() => { trState.text = ""; });
+  // with no signal, a sentence the phrasebook doesn't have is translated on the phone by the saved pack, both ways
+  const trOff = async (rev, text) => {
+    await page.click(`[data-rev="${rev ? 1 : 0}"]`); await page.waitForTimeout(300);
+    await page.fill("#tr-text", ""); await page.waitForTimeout(700); await page.type("#tr-text", text, {delay:3});
+    await page.waitForFunction(() => trState.outFor && trState.outFor.endsWith(trState.text.trim()) && trState.status === "" || trState.status === "error", null, {timeout:45000}).catch(() => {});
+    return page.evaluate(() => ({out:(document.querySelector("#tr-out .tr-text") || {}).textContent || "", note:document.querySelector("#tr-out").textContent}));
+  };
+  await page.evaluate(() => { trCache = {}; }); await page.selectOption("#tr-lang", "id"); await page.waitForTimeout(500);
+  const off1 = await trOff(false, "My friend lost his phone on the bus.");
+  ok(/kehilangan/.test(off1.out) && /offline pack/.test(off1.note), "with no signal, the Indonesian pack translates on the phone " + JSON.stringify(off1.out));
+  const off2 = await trOff(true, "Kapal berangkat jam delapan pagi.");
+  ok(/eight/i.test(off2.out) && /offline pack/.test(off2.note), "and back into English " + JSON.stringify(off2.out));
+  await page.click('[data-rev="0"]'); await page.waitForTimeout(300);
+  await page.fill("#tr-text", ""); await page.evaluate(() => { trState.text = ""; trState.lang = null; });
   if (pack.photos){
     await page.evaluate(() => { try { localStorage.removeItem("card-photos-v1"); } catch(e){} });
     await page.goto(BASE + "#activities", {timeout:15000}).catch(() => {}); await page.waitForTimeout(4000);

@@ -592,6 +592,40 @@ test("Cambodian estimates are in dollars, only for kinds a source covers, never 
     }
   });
 }
+// offline translation packs (js/langpack.js, lang/index.json from tools/langpacks.js)
+{
+  const crypto = require("crypto"), fs = require("fs"), path = require("path");
+  const ix = require("../lang/index.json");
+  test("offline packs: every file listed is in lang/ or vendor/bergamot/, the size and checksum match", () => {
+    eq(Object.keys(ix.langs).sort(), ["id", "ms", "th", "vi"]);
+    const files = [...ix.engine, ...Object.values(ix.pairs).flatMap(p => Object.values(p.files))];
+    eq(files.length, 2 + 8 * 3);
+    for (const f of files){
+      const b = fs.readFileSync(path.join(__dirname, "..", f.p));
+      eq(b.length, f.b, f.p);
+      eq(crypto.createHash("sha256").update(b).digest("hex"), f.h, f.p);
+    }
+    for (const [l, L] of Object.entries(ix.langs)) eq(L.pairs, [`en-${l}`, `${l}-en`]);
+  });
+  test("offline packs: which pack a translation uses, and the size shown", () => {
+    A.lpSetIndex(ix);
+    eq(A.lpLangOf("en", "th"), "th"); eq(A.lpLangOf("vi", "en"), "vi"); eq(A.lpLangOf("en", "km"), null); eq(A.lpLangOf("en", "zh-CN"), null);
+    eq(A.lpFiles("id").length, 2 + 6);
+    ok(/^3\d MB$/.test(A.lpMB(A.lpSize("id"))) && /^5\d MB$/.test(A.lpMB(A.lpSize("th"))), A.lpMB(A.lpSize("id")) + " " + A.lpMB(A.lpSize("th")));
+    eq(A.LP_NONE.km, "Khmer");
+  });
+  test("offline packs: the models' slips are put right", () => {
+    // Thai ำ comes out as two marks; "หรือไม่" can lose its tone mark to a stray "$" or "$2" (seen in the en-th model's output)
+    eq(A.mtTidy("ห้องน้ําอยู่ไหน", "th", "Where is the toilet?"), "ห้องน้ำอยู่ไหน");
+    eq(A.mtTidy("มีห้องที่ถูกกว่าโดยไม่มีเครื่องปรับอากาศหรือไม$ ?", "th", "x"), "มีห้องที่ถูกกว่าโดยไม่มีเครื่องปรับอากาศหรือไม่?");
+    eq(A.mtTidy("เรือจะออกเร็ว ๆ นี้หรือไม $2", "th", "x"), "เรือจะออกเร็ว ๆ นี้หรือไม่");
+    eq(A.mtTidy("สิ่งนี้มีเนื้ออยู่ในนั้นหรือไม$1 $2", "th", "x"), "สิ่งนี้มีเนื้ออยู่ในนั้นหรือไม่");
+    eq(A.mtTidy("ราคา $5", "th", "It costs $5"), "ราคา $5");                 // a real dollar price stays
+    eq(A.mtTidy("toilet ở đâu?", "vi", "Where is the toilet?"), "Toilet ở đâu?");
+    eq(A.mtTidy("ếch", "vi", "Frog"), "Ếch");
+    eq(A.mtTidy("  Dimana toiletnya? ", "id", "x"), "Dimana toiletnya?");
+  });
+}
 test("Cambodia's phrasebook, guide name and emergency numbers", () => {
   const was = A.S.country; A.S.country = "KH";
   const pb = A.phrasebook(); eq(pb.name, "Khmer"); ok(pb.list.flatMap(g => g.p).some(p => p[1] === "អរគុណ"), "thank you");

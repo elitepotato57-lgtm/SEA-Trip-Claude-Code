@@ -261,6 +261,22 @@ and Indonesian. Machine translation without a Google key was the free MyMemory s
 - Parser rules (`tools/phrasebooks.js`): sign lists the right way round, notes in brackets kept as notes, a phrase with a note in
   its middle ("Tôi cần (second person pronoun) giúp") left out, split phrases ("How do I get to ___?" then "...the airport?")
   joined. Two slips put right from the same page (Thai beer is เบียร์, Vietnamese beer is bia).
-- **Not done yet: offline machine translation.** Mozilla's Firefox translation models exist for Thai, Vietnamese, Indonesian and
-  Malay (about 30-50 MB a language, both directions; none for Khmer or Lao). Running them needs Mozilla's Bergamot engine in the
-  page; this session wasn't allowed to run the downloaded engine to test it, so it isn't in the app.
+- **Offline machine translation: done 15 Dec 2026** (below).
+
+## Translator: offline packs (15 Dec 2026)
+
+- Dylan said yes to downloading Mozilla's Firefox Translations models and running them on the phone. Tested first on 40 travel
+  sentences, both ways, for each language: ready in 1-2 s, each sentence in 40-100 ms (in Chromium on this machine).
+  Into Thai, Vietnamese, Indonesian and Malay the results were right or close (e.g. "My friend lost his phone on the bus." ->
+  "เพื่อนของฉันทำโทรศัพท์หายบนรถบัส", "Bạn tôi bị mất điện thoại trên xe buýt.", "Temanku kehilangan ponselnya di bus.").
+  Back into English is a little weaker ("Di mana kamar kecil?" came out "Where is the room?"), so the phrasebook still comes first.
+- Two slips in the Thai model are put right after each translation (`mtTidy`): ำ comes out as two marks, and the ไม่ that ends
+  a question sometimes comes out as ไม$ or ไม $2 (it looks like a fault in the data the model learnt from). Latin-script answers get
+  a capital letter.
+- Sizes: Thai 53 MB, Vietnamese 45 MB, Indonesian 33 MB, Malay 34 MB (each includes the 5 MB engine, which is only downloaded once).
+  The site grows by about 150 MB on GitHub; a phone downloads only what is asked for.
+- Each file is checked against its SHA-256 before it is saved, a stopped download carries on where it got to, and Remove deletes
+  the language (and the engine once no language needs it). The worker frees the memory after 3 minutes unused and keeps only one
+  language loaded at a time.
+- Not checked: a real iPhone. The engine needs WebAssembly and DecompressionStream (iOS 16.4 and later); if a phone can't run it,
+  the box says so and translation falls back to the internet as before.

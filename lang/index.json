@@ -1,0 +1,241 @@
+{
+ "built": "2026-12-15",
+ "src": "Mozilla Firefox Translations (https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data)",
+ "licence": "MPL-2.0",
+ "engine": [
+  {
+   "p": "vendor/bergamot/bergamot-translator-worker.js",
+   "b": 80474,
+   "h": "748b2418418a2ffc6e70721aeb10098d8e6fb589ea156b91f4ae8bc3490d8f7a"
+  },
+  {
+   "p": "vendor/bergamot/bergamot-translator-worker.wasm",
+   "b": 5174294,
+   "h": "95a2b58dd6773bf1b3f345d71f9149928b9f75f4ec9c9064c0b3e42c298671b2"
+  }
+ ],
+ "langs": {
+  "th": {
+   "name": "Thai",
+   "pairs": [
+    "en-th",
+    "th-en"
+   ]
+  },
+  "vi": {
+   "name": "Vietnamese",
+   "pairs": [
+    "en-vi",
+    "vi-en"
+   ]
+  },
+  "id": {
+   "name": "Indonesian",
+   "pairs": [
+    "en-id",
+    "id-en"
+   ]
+  },
+  "ms": {
+   "name": "Malay",
+   "pairs": [
+    "en-ms",
+    "ms-en"
+   ]
+  }
+ },
+ "pairs": {
+  "en-th": {
+   "arch": "base-memory",
+   "files": {
+    "model": {
+     "p": "lang/en-th/model.enth.intgemm.alphas.bin.gz",
+     "b": 22976729,
+     "raw": 31561787,
+     "h": "8e736bcca5844f977ee1ee653167e17bbc73d94e50bad18108335dba0b8b9837"
+    },
+    "lex": {
+     "p": "lang/en-th/lex.50.50.enth.s2t.bin.gz",
+     "b": 1601933,
+     "raw": 3016612,
+     "h": "ae7b432685ed724d9f663e0b5b8fe834982597c679fb6f5afb2045d60cbd1d19"
+    },
+    "vocab": {
+     "p": "lang/en-th/vocab.enth.spm.gz",
+     "b": 450379,
+     "raw": 993517,
+     "h": "afa8d8be186df4c9b4acb684d9473e2dfd9f33e4f12b862fcef8cec34d323ecd"
+    }
+   },
+   "comet": 0.8593
+  },
+  "th-en": {
+   "arch": "base-memory",
+   "files": {
+    "model": {
+     "p": "lang/th-en/model.then.intgemm.alphas.bin.gz",
+     "b": 22974117,
+     "raw": 31561787,
+     "h": "16b0406382e6f0f2602fea63c517519173b647ea93fb130dcfe221f94cbc3126"
+    },
+    "lex": {
+     "p": "lang/th-en/lex.50.50.then.s2t.bin.gz",
+     "b": 2239323,
+     "raw": 4487056,
+     "h": "5208d8211cedf98618b096e53367034e6a58862713afc6037e47405a0b3dcb4a"
+    },
+    "vocab": {
+     "p": "lang/th-en/vocab.then.spm.gz",
+     "b": 451231,
+     "raw": 995429,
+     "h": "75744883f180dbe53b5298e1b7bc3b24083ce1a3dfa54911306347f96bb897c6"
+    }
+   },
+   "comet": 0.8649
+  },
+  "en-vi": {
+   "arch": "base-memory",
+   "files": {
+    "model": {
+     "p": "lang/en-vi/model.envi.intgemm.alphas.bin.gz",
+     "b": 24244705,
+     "raw": 31561787,
+     "h": "0c0c339e218ca55ee577e4f0f800ba5bd0ad57f76ac940978e95663cf36bbe4a"
+    },
+    "lex": {
+     "p": "lang/en-vi/lex.50.50.envi.s2t.bin.gz",
+     "b": 2246027,
+     "raw": 4597684,
+     "h": "12e8809c89d33dd1052c1619733d84fb7be9f49e5e72102e71fcf9f13c47737a"
+    },
+    "vocab": {
+     "p": "lang/en-vi/vocab.envi.spm.gz",
+     "b": 400183,
+     "raw": 785200,
+     "h": "497f3de63d59fd9f89bafc5e215e5cc8a308981f49a94de813c8fd0490885e25"
+    }
+   },
+   "comet": 0.8712
+  },
+  "vi-en": {
+   "arch": "tiny",
+   "files": {
+    "model": {
+     "p": "lang/vi-en/model.vien.intgemm.alphas.bin.gz",
+     "b": 12914609,
+     "raw": 17141051,
+     "h": "30239a051e58cbc0f8e256b46b9234a2a59b714bb09c091897f92786942e9861"
+    },
+    "lex": {
+     "p": "lang/vi-en/lex.50.50.vien.s2t.bin.gz",
+     "b": 1887658,
+     "raw": 3910184,
+     "h": "46a1a63af1fc0828e34ee23a2b2bc3daecf8ea30681a1b21dcb2461c61d1076f"
+    },
+    "vocab": {
+     "p": "lang/vi-en/vocab.vien.spm.gz",
+     "b": 375643,
+     "raw": 757250,
+     "h": "cb532c07aeeb22e22f1319b0cff91659e7e8a8bbfd67b18f1eb513d277368474"
+    }
+   },
+   "comet": 0.8487
+  },
+  "en-id": {
+   "arch": "tiny",
+   "files": {
+    "model": {
+     "p": "lang/en-id/model.enid.intgemm.alphas.bin.gz",
+     "b": 12503257,
+     "raw": 17141051,
+     "h": "08bf854041ee20e955c013f17d86ae562b29388304151071e176b579e78fb0be"
+    },
+    "lex": {
+     "p": "lang/en-id/lex.50.50.enid.s2t.bin.gz",
+     "b": 1734565,
+     "raw": 3515428,
+     "h": "41853979c81022487542eceed4994078bd144c63fff84a421616f3cc8f3162c1"
+    },
+    "vocab": {
+     "p": "lang/en-id/vocab.enid.spm.gz",
+     "b": 379806,
+     "raw": 773211,
+     "h": "49af04de6f0e3c21afcb274e7a6931c8f9efae38932e2671b692bf1b6f6d279b"
+    }
+   },
+   "comet": 0.9053
+  },
+  "id-en": {
+   "arch": "tiny",
+   "files": {
+    "model": {
+     "p": "lang/id-en/model.iden.intgemm.alphas.bin.gz",
+     "b": 13010657,
+     "raw": 17141051,
+     "h": "625c237e7d1cdc12b0d9e2e666c0d3b674e13d50461268467aaa0b78c2cc5d93"
+    },
+    "lex": {
+     "p": "lang/id-en/lex.50.50.iden.s2t.bin.gz",
+     "b": 1818222,
+     "raw": 4050348,
+     "h": "029091e65df311e17c7e5a199505372dc3892937046b918ac18695aede08e344"
+    },
+    "vocab": {
+     "p": "lang/id-en/vocab.iden.spm.gz",
+     "b": 379859,
+     "raw": 772941,
+     "h": "74daf618f0c78d508fda867f30983e9e5679a4e21c4cd42f5dcd5e501448f48e"
+    }
+   },
+   "comet": 0.8738
+  },
+  "en-ms": {
+   "arch": "tiny",
+   "files": {
+    "model": {
+     "p": "lang/en-ms/model.enms.intgemm.alphas.bin.gz",
+     "b": 13039668,
+     "raw": 17141051,
+     "h": "d067740465b320693c79d9ebe32b9de911a3340d0a0b2ff408a3e9126980af49"
+    },
+    "lex": {
+     "p": "lang/en-ms/lex.50.50.enms.s2t.bin.gz",
+     "b": 2044118,
+     "raw": 3936428,
+     "h": "af50b88c0072cc3762774f2d5021911cbf40e577cf2903e80824397e5abdffb1"
+    },
+    "vocab": {
+     "p": "lang/en-ms/vocab.enms.spm.gz",
+     "b": 404033,
+     "raw": 802440,
+     "h": "26c4054e6712e3ad44a4a28ebb4e91dcd0f9b41848997bbfaf90ba5aee3fc99c"
+    }
+   },
+   "comet": 0.8813
+  },
+  "ms-en": {
+   "arch": "tiny",
+   "files": {
+    "model": {
+     "p": "lang/ms-en/model.msen.intgemm.alphas.bin.gz",
+     "b": 12538542,
+     "raw": 17141051,
+     "h": "de212e0d42428858ee96027329ab1d55a6e77754ecaaa17ab58ad03e71c16fb1"
+    },
+    "lex": {
+     "p": "lang/ms-en/lex.50.50.msen.s2t.bin.gz",
+     "b": 2141259,
+     "raw": 4371896,
+     "h": "456ad116209370d6ba4b5f90c4143ee008d02610dea582922b1b2d6cff0b0200"
+    },
+    "vocab": {
+     "p": "lang/ms-en/vocab.msen.spm.gz",
+     "b": 403877,
+     "raw": 802191,
+     "h": "1755f6619ae37dc8d694ebbec7b095b014ce6dc27ed8aac37bd7c749192e6997"
+    }
+   },
+   "comet": 0.8658
+  }
+ }
+}

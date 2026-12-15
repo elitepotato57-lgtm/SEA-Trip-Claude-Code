@@ -364,5 +364,12 @@ async function storageLine(){
     if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); if (e.usage != null) bits.push(`Using ${fmtBytes(e.usage)} on this phone`); }
     if (navigator.storage && navigator.storage.persisted){ const p = await navigator.storage.persisted(); bits.push(p ? "protected from clean-up" : "not yet protected from clean-up (saving a city asks for it)"); }
   } catch(e){}
+  // the Translator's offline packs live in their own cache (js/langpack.js); they're downloaded and removed in Tools › Translator
+  try {
+    await lpLoadIndex();
+    const saved = [];
+    for (const l of Object.keys(lpIndex.langs)) if (await lpCheck(l)) saved.push(lpIndex.langs[l].name);
+    if (saved.length) bits.push(`translation packs saved: ${saved.join(", ")} (Tools › Translator)`);
+  } catch(e){}
   el.textContent = bits.length ? bits.join(", ") + "." : "";
 }

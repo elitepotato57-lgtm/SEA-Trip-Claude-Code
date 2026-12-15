@@ -160,7 +160,7 @@ const trLang = () => trState.lang || (S.country === "SG" ? "zh-CN" : (TR_LANGS.f
 let trCache = {}; try { trCache = JSON.parse(localStorage.getItem("tr-cache") || "{}"); } catch(e){}
 function paintTranslation(){
   const el = $("#tr-out"); if (!el) return;
-  if (trState.status === "error"){ el.innerHTML = `<p class="note">Couldn’t translate. Check your signal and try again. The phrasebook below works offline.</p>`; return; }
+  if (trState.status === "error"){ const pk = lpFor(trLang()); el.innerHTML = `<p class="note">Couldn’t translate. Check your signal and try again. The phrasebook below works offline${pk && !lpHave[pk] ? `, and so does anything else once the ${esc(lpIndex.langs[pk].name)} pack below is downloaded` : ""}.</p>`; return; }
   if (trState.status === "limit"){ el.innerHTML = `<p class="note">The free translation service has reached today’s limit. The phrasebook below still works, or add a Google key in <a href="#tools/settings">Settings</a>.</p>`; return; }
   if (trState.status === "book"){ el.innerHTML = `<button class="btn" type="button" id="tr-mt">Machine translation too</button>`; $("#tr-mt").onclick = () => doTranslate(true); return; }
   if (!trState.out){ el.innerHTML = trState.status === "busy" ? `<p class="note">Translating…</p>` : ""; return; }
@@ -168,7 +168,7 @@ function paintTranslation(){
   const sayIt = outLang === "th" && thaiRom.has(trState.out) ? `<div class="tr-say">Say (approximate): ${esc(thaiRom.text(trState.out, "easy"))}</div><p class="note">Worked out on your phone from the Thai letters, so it’s only a rough guide. Tap the speaker to hear it.</p>`
     : !trState.rev && ["km", "lo", "zh-CN"].includes(outLang) ? `<p class="note">No pronunciation guide for this language yet. Tap the speaker to hear it.</p>` : "";
   el.innerHTML = `<div class="tr-res"><div class="tr-text" lang="${esc(outLang)}">${esc(trState.out)}${sayIt}</div><button class="icon-btn" id="tr-say" type="button" aria-label="Read it out loud">${icon("speaker")}</button></div>
-    <p class="note" style="margin-top:6px">${trState.book && trState.book.best ? "Machine translation, for comparison: the phrasebook’s is the one to trust. " : ""}${trState.via === "google" ? "Translated by Google." : "Translated by MyMemory (free service). Machine translation can be wrong, so keep it simple."}</p>`;
+    <p class="note" style="margin-top:6px">${trState.book && trState.book.best ? "Machine translation, for comparison: the phrasebook’s is the one to trust. " : ""}${trState.via === "google" ? "Translated by Google." : trState.via === "offline" ? "Translated on your phone by Mozilla’s offline pack (works with no signal). Machine translation can be wrong, so keep it simple." : "Translated by MyMemory (free service). Machine translation can be wrong, so keep it simple."}</p>`;
   $("#tr-say").onclick = () => speak(trState.out, outLang);
 }
 // how to say a phrase: the phrasebook's own guide, else (Thai) worked out from the letters
@@ -204,13 +204,22 @@ function paintBook(){
     else speak((r.built ? r.built.say : r.e.say).replace(PF_GAP_ALL, " "), lang);
   });
 }
+// Google when there's a key and signal (the best), else the offline pack if it's downloaded, else the free MyMemory service
 async function translateVia(text, from, to){
-  if (googleKey()){
+  if (googleKey() && navigator.onLine !== false){
     try {
       const r = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${enc(googleKey())}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({q:text, source:from, target:to, format:"text"})});
       const j = await r.json();
       if (r.ok && j.data) return {out:j.data.translations[0].translatedText, via:"google"};
     } catch(e){}
+  }
+  try { await lpLoadIndex(); } catch(e){}
+  const pk = lpLangOf(from, to);
+  if (pk && await lpUsable(pk)){
+    let t = null;
+    try { return {out:await Promise.race([lpTranslate(text, from, to), new Promise((_, rej) => { t = setTimeout(() => rej(new Error("slow")), 30000); })]), via:"offline"}; }
+    catch(e){ lpReset("failed"); paintPack(); }
+    finally { clearTimeout(t); }
   }
   // free fallback, no key: MyMemory allows about 5,000 characters a day from one connection
   const j = await getJSON(`https://api.mymemory.translated.net/get?q=${enc(text)}&langpair=${enc(from.slice(0, 2))}|${enc(to === "zh-CN" ? "zh-CN" : to)}`, {timeout:10000});
@@ -595,6 +604,54 @@ function bindPhrasebook(root){
   const groups = all ? wv.s : PB.list, g = groups[(all ? phraseTabAll : phraseTab)] || groups[0];
   sec.querySelectorAll("[data-say]").forEach(b => b.onclick = () => speak(g.p[+b.dataset.say][1].replace(/…|___/g, " "), PB.voice));
 }
+// what the Translator uses, under the box
+function trNote(lang){
+  const langName = (TR_LANGS.find(l => l[0] === lang) || TR_LANGS[0])[1], pk = lpFor(lang);
+  const book = PB_BY_LANG[lang] ? `A phrase from the ${WV_LANGS[lang] || langName.split(" ")[0]} phrasebook${WV_LANGS[lang] ? "s (this app’s and Wikivoyage’s)" : ""} comes first and works with no signal. ` : "";
+  const mt = pk && lpHave[pk] ? (googleKey() ? "Anything else: Google (your key) when there’s signal, otherwise the offline pack on your phone." : "Anything else is translated on your phone by the offline pack, with or without signal.")
+    : `Anything else is machine translation, which needs signal: ${googleKey() ? "your Google key, with a free service as the fallback." : "the free MyMemory service (about 5,000 characters a day)."}`;
+  return book + mt + " Short, simple sentences come out best.";
+}
+// the offline pack for the chosen language: Download (with progress and Stop), or saved with Remove
+function paintPack(){
+  const el = $("#lp-box"); if (!el) return;
+  const lang = trLang(), note = $("#tr-note");
+  if (note) note.textContent = trNote(lang);
+  if (LP_NONE[lang]){ el.innerHTML = `<p class="note">There’s no offline translation pack for ${LP_NONE[lang]}: Mozilla hasn’t made one. The phrasebook works offline; anything else needs signal.</p>`; return; }
+  if (!lpIndex){ el.innerHTML = ""; lpLoadIndex().then(paintPack, () => {}); return; }
+  const L = lpIndex.langs[lang];
+  if (!L){ el.innerHTML = ""; return; }
+  if (lpHave[lang] === undefined && !lpBusy[lang]){ lpCheck(lang).then(paintPack); return; }
+  const busy = lpBusy[lang], size = lpMB(lpSize(lang));
+  let h;
+  if (busy) h = `<div class="pack"><div><b>Downloading the ${esc(L.name)} pack</b><small>${busy.total ? `${lpMB(busy.done)} of ${lpMB(busy.total)}` : "Starting"}. Keep the app open.</small>
+      <div class="bar"><i style="width:${busy.total ? Math.round(busy.done / busy.total * 100) : 0}%"></i></div></div><button class="btn small" type="button" id="lp-stop">Stop</button></div>`;
+  else if (lpHave[lang]) h = `<div class="pack"><div><b>${icon("check", "i s")} ${esc(L.name)} pack saved</b><small>Translates anything, both ways, on your phone with no signal (${size}).${lpStale[lang] ? " A newer pack is out." : ""}</small></div>
+      <div class="lp-btns">${lpStale[lang] ? `<button class="btn small" type="button" id="lp-get">Update</button>` : ""}<button class="btn small ghost" type="button" id="lp-del">Remove</button></div></div>`;
+  else h = `<div class="pack"><div><b>Translate anything with no signal</b><small>Download Mozilla’s free ${esc(L.name)} pack once (${size}, best on Wi-Fi). It works both ways, from English and into English.</small></div>
+      <button class="btn small" type="button" id="lp-get">Download</button></div>`;
+  if (lpBroken) h += `<p class="note">This phone couldn’t run the offline pack (${esc(lpBroken)}), so translations use the internet.</p>`;
+  el.innerHTML = h;
+  const stop = $("#lp-stop"), get = $("#lp-get"), del = $("#lp-del");
+  if (stop) stop.onclick = () => busy.ctl.abort();
+  if (get) get.onclick = async () => {
+    if (navigator.onLine === false){ toast("Downloading needs signal"); return; }
+    let last = -1;
+    const run = lpDownload(lang, (d, t) => { const pc = Math.floor(d / t * 100); if (pc !== last){ last = pc; paintPack(); } });
+    paintPack();
+    try {
+      await run;
+      toast(`${L.name} saved: translations now work with no signal`);
+      if (trLang() === lang && trState.text.trim() && trState.status !== "book") doTranslate();
+    } catch(e){ toast(e.name === "AbortError" ? "Download stopped. Press Download to carry on from where it got to" : (e.message || "The download didn’t work")); }
+    paintPack();
+  };
+  if (del) del.onclick = async () => {
+    if (!confirm(`Remove the ${L.name} offline pack from this phone? You can download it again later.`)) return;
+    try { await lpRemove(lang); toast(`${L.name} pack removed`); } catch(e){ toast("Couldn’t remove it"); }
+    paintPack();
+  };
+}
 TOOL_PAGES.translate = root => {
   const lang = trLang(), langName = (TR_LANGS.find(l => l[0] === lang) || TR_LANGS[0])[1];
   const PB = phrasebook();
@@ -608,7 +665,8 @@ TOOL_PAGES.translate = root => {
     <label class="field" style="margin-top:8px">${trState.rev ? `Type or paste the ${esc(langName.split(" ")[0])} text` : "What do you want to say?"}<textarea id="tr-text" placeholder="${trState.rev ? "" : "How much is a ticket to Chiang Mai?"}">${esc(trState.text)}</textarea></label>
     <div class="tr-book" id="tr-book" aria-live="polite"></div>
     <div class="tr-out" id="tr-out" aria-live="polite"></div>
-    <p class="note" style="margin-top:8px">${PB_BY_LANG[lang] ? `A phrase from the ${WV_LANGS[lang] || langName.split(" ")[0]} phrasebook${WV_LANGS[lang] ? "s (this app’s and Wikivoyage’s)" : ""} comes first and works with no signal. ` : ""}Anything else is machine translation, which needs signal: ${googleKey() ? "your Google key, with a free service as the fallback." : "the free MyMemory service (about 5,000 characters a day)."} Short, simple sentences come out best.</p>
+    <p class="note" id="tr-note" style="margin-top:8px">${esc(trNote(lang))}</p>
+    <div class="lp-box" id="lp-box"></div>
   </section>
   <section class="block" aria-labelledby="h-pb" id="pb-sec">${phrasebookHTML()}</section></div>`;
   const tt = $("#tr-text"), tl = $("#tr-lang");
@@ -618,7 +676,7 @@ TOOL_PAGES.translate = root => {
   root.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { trState.rev = b.dataset.rev === "1"; trState.out = ""; renderPage(); doTranslate(); });
   bindPhrasebook(root);
   if (trState.text.trim()) trState.book = findPhrases(trState.text, lang, trState.rev);
-  paintBook(); paintTranslation();
+  paintBook(); paintTranslation(); paintPack();
   // the phrase lists load in a moment (saved on the phone after the first time); then look again
   const need = [lang, PB.lang].filter(l => WV_LANGS[l] && !wvBooks[l]);
   if (need.length) Promise.all(need.map(loadWvBook)).then(got => {

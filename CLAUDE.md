@@ -135,7 +135,13 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   hand-checked `PHRASES*` lists, then Wikivoyage's phrasebooks (`places/phrases/{th,vi,id,ms,lo}.json` from `node tools/phrasebooks.js`,
   precached by sw.js; loaded by `loadWvBook` into `wvBooks`). Blanks are filled from the lists' own words or a typed name (`pfWord`);
   with a checked answer no machine translation is asked for until **Machine translation too**. Phrasebook › Every phrase browses the
-  whole list. No Wikivoyage list for Khmer (its page has misspellings). Offline machine translation (Mozilla's Bergamot models) isn't in yet.
+  whole list. No Wikivoyage list for Khmer (its page has misspellings).
+  **Offline packs** (Dylan, 15 Dec 2026, `js/langpack.js`): Mozilla's Firefox Translations models for English <-> Thai, Vietnamese,
+  Indonesian and Malay (`lang/<pair>/`, listed with sizes and checksums in `lang/index.json` by `node tools/langpacks.js`, which checks
+  Mozilla's own checksums), run by the Bergamot engine (`vendor/bergamot/`) in a worker the page makes itself (`lpWorkerMain`). Nothing
+  downloads until the pack box's Download (`paintPack`): files go into cache `sea-trip-lang-v1` (never trimmed; sw.js leaves `lang/` and
+  `vendor/bergamot/` alone). Order in `translateVia`: Google (key and signal), the saved pack, then MyMemory. `mtTidy` fixes the models'
+  slips (Thai ำ split in two, a stray "$" for the tone mark of the question's ไม่). No Khmer or Lao models (`LP_NONE`).
 - `js/camera.js`: camera translator. `js/tools-more.js`: budget, weather, Wi-Fi, guide, emergency, assistant, deals.
 - `js/offline.js`: Tools › Offline & backup (city packs, backup/restore). Packs can include up to 150 free Wikimedia Commons
   landmark photos per city (500 px, credits kept); cards and the details sheet use them first (`PACK_PHOTOS`). Never store Google photos.
@@ -164,7 +170,7 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
 - `css/app.css`: tokens in `:root`, Paper Atlas overrides under `:root[data-look="paper"]`, Design Lab knobs
   (`--ts` text size, `--chip`, `--pad`, `--card-gap`, `--card-ar`, radii).
 - `sw.js`: service worker. Bump `APP` when files change. The app's own `js/`, `css/` and `config.js` load
-  network-first (so a phone never mixes versions); places and tiles are cached; `sea-trip-packs-v1` holds saved cities and is never trimmed.
+  network-first (so a phone never mixes versions); places and tiles are cached; `sea-trip-packs-v1` holds saved cities and `sea-trip-lang-v1` the Translator's packs; neither is ever trimmed.
 - `places/th/`, `places/id/`, `places/my/`, `places/kh/`, `places/vn/`, `places/la/` and `places/sg/` (all of Thailand, Indonesia, Malaysia,
   Cambodia, Vietnam, Laos, Singapore): the places databases, listed in `PLACE_DBS` in `js/places.js` (order matters for points outside
   every outline). Built from OpenStreetMap by `tools/osm/extract.py` (see `tools/osm/README.md`; Indonesia and Malaysia came from
@@ -182,7 +188,7 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   within 350 m is the same place and only the researched one shows (`curTwin`). Listings without a position are placed only if exactly
   one OpenStreetMap place nearby has that name. `node tools/photo-near.js` finds a place's own photo on Commons (taken within 250 m, the
   title naming it) → `places/photos-near.json`, merged into photos.json with `--merge`.
-- `vendor/`: MapLibre, pdf.js, Tesseract.js (see `vendor/README.md`). `media/`: funny mode's video and sound (not pre-cached; saved on first use).
+- `vendor/`: MapLibre, pdf.js, Tesseract.js, Bergamot (see `vendor/README.md`). `media/`: funny mode's video and sound (not pre-cached; saved on first use).
 - `tests/`: `run-all.js` (what `npm test` runs: unit and smoke with experiments off, then again with `SEA_EXP=all`), `unit.js` (logic, in Node), `smoke.js` (phone-size browser run; `EXPON` when all on), `load.js`, `serve.js`, `sweep.js` (not in npm test: taps hundreds of
   cards across every country and reports sheets that don't open, JS errors, photos lost between card and sheet), `check-new.js` (Map button, Boozer, typical photos, journey sheet).
 
