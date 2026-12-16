@@ -200,6 +200,35 @@ td .in{min-height:44px;width:7em}
 .mini{background:none;border:0;color:var(--muted);min-height:44px;min-width:44px;font-size:20px}
 .hidden{display:none!important}
 .small{font-size:14px;color:var(--muted)}
+/* the spending pictures (mosaic, timeline, bubbles) */
+.mzseg{min-width:150px}.mzseg button{min-height:36px}
+.mosaic{position:relative;margin-top:4px}
+.mtile{position:absolute;border:2px solid var(--panel);border-radius:12px;color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:0;padding:8px 9px;text-align:left;overflow:hidden;font-variant-numeric:tabular-nums}
+.mtile .mti{width:22px;height:22px;position:absolute;top:8px;left:8px;opacity:.95}
+.mtile.s{align-items:center;justify-content:center;padding:0}.mtile.s .mti{position:static;width:18px;height:18px}
+.mtile.m .mti{width:18px;height:18px}
+.mtile .mtn{font-size:14px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:flex;align-items:center;gap:5px}.mtile .mtn .mti{position:static;width:16px;height:16px;flex:none}
+.mtile b{font-size:19px;font-weight:800;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}.mtile.m b{font-size:15px}
+.mtile .mtp{font-size:13px;font-weight:600;opacity:.85}
+.tl{margin-top:8px}
+.tlband{display:flex;gap:2px;height:24px;margin-bottom:6px}
+.tlband span{background:color-mix(in srgb,var(--sea2) 16%,var(--panel));border-radius:6px;font-size:12px;font-weight:700;line-height:24px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.tlband span.alt{background:color-mix(in srgb,var(--sea2) 30%,var(--panel))}
+.tlcols{position:relative;display:flex;align-items:flex-end;height:170px;border-bottom:1px solid var(--line)}
+.tlc{flex:1;height:100%;display:flex;align-items:flex-end;padding:0;border:0;background:none;min-width:0}
+.tlc span{display:flex;flex-direction:column-reverse;width:100%;border-radius:3px 3px 0 0;overflow:hidden;min-height:2px}
+.tlc span i{display:block;min-height:1px}
+.tlc.td span{outline:2px solid var(--gold);outline-offset:1px}
+.tlax{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:4px}
+.tlstops{display:grid;gap:2px;margin-top:12px}
+.tlstops div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)}
+.tlstops b{white-space:nowrap;font-variant-numeric:tabular-nums}.tlstops b.ov{color:var(--red)}
+.bubs{display:block;margin-top:4px;overflow:visible}
+.bubs g{cursor:pointer}.bubs g:focus{outline:none}.bubs g:focus circle{stroke:var(--ink);stroke-width:2}
+.bubs .bt{font:700 12px Figtree,system-ui,sans-serif;fill:#fff;text-anchor:middle}
+.bubs .ba{font:800 13px Figtree,system-ui,sans-serif;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
+.buleg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:13px;color:var(--muted)}
+.buleg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -1163,6 +1192,9 @@ document.addEventListener('click',e=>{
  const st=e.target.closest('[data-settle]');if(st){const t=S.tx.get(st.dataset.settle);if(t){putTx({...t,settled:true,edited:true});setUndo('Marked as paid back',()=>putTx({...t}));changed()}return}
  const row=e.target.closest('.row[data-id]');if(row){openEdit(row.dataset.id);return}
  const cb=e.target.closest('.bar[data-cat]');if(cb){S.f={q:'',cat:cb.dataset.cat,m:''};$('#q').value='';go('activity');return}
+ const mt=e.target.closest('[data-mcat]');if(mt){S.f={q:'',cat:mt.dataset.mcat,m:''};$('#q').value='';go('activity');return}
+ const mz=e.target.closest('[data-mz]');if(mz){MZ.p=mz.dataset.mz;renderToday();return}
+ const bx=e.target.closest('[data-tx]');if(bx){openEdit(bx.dataset.tx);return}
  if(e.target.closest('[data-close]')||e.target.classList.contains('scrim'))closeSheets();
  const cm=e.target.closest('[data-calm]');if(cm){CAL.m=shiftMonth(CAL.m,+cm.dataset.calm);renderToday();return}
  const cd=e.target.closest('[data-calday]');if(cd){S.f={q:'',cat:'',m:'',day:cd.dataset.calday};$('#q').value='';go('activity');return}
@@ -1416,7 +1448,90 @@ function tagPlace(list){if(!MX('tm-places'))return;const h=hereTown();if(h)list.
 // a panel on Today that only exists while its switch is on
 function xPanel(id,col,before,show){let el=$('#'+id);if(!show){if(el)el.remove();return null}
  if(!el){el=document.createElement('div');el.className='panel';el.id=id;const c=$$('#v-today .grid > .col')[col];c.insertBefore(el,before?c.querySelector(before):null)}return el}
-function xToday(s){renderNudge(s);renderCaps();renderNights();renderCal(s);renderPlaces();renderStats(s)}
+/* ---------- three ways to picture the spending (Dylan, 16 Dec 2026: he's choosing one) ----------
+   mosaic: what it goes on, as tiles sized by share; timeline: every day of the trip as a bar coloured by what it went on, under
+   the stops; bubbles: every spend as a bubble sized by what it cost. Preview only: localStorage tm-viz picks which shows. */
+const VIZ=()=>{try{return localStorage.getItem('tm-viz')||''}catch(e){return ''}};
+function renderViz(s){const v=VIZ();renderMosaic(s,v==='mosaic'||v==='all');renderTimeline(s,v==='timeline'||v==='all');renderBubbles(s,v==='bubbles'||v==='all')}
+const vizW=el=>Math.max(240,(el.clientWidth||361)-32);
+// squarified treemap (Bruls, Huizing and van Wijk): tiles as near square as they can be, biggest first
+function squarify(items,x,y,w,h){const tot=items.reduce((a,i)=>a+i.v,0);if(!tot)return [];const sc=w*h/tot,rest=items.map(i=>({...i,a:i.v*sc})),out=[];let row=[];
+ const worst=(r,side)=>{const s=r.reduce((a,i)=>a+i.a,0),mx=Math.max(...r.map(i=>i.a)),mn=Math.min(...r.map(i=>i.a));return Math.max(side*side*mx/(s*s),(s*s)/(side*side*mn))};
+ const lay=r=>{const s=r.reduce((a,i)=>a+i.a,0);if(w>=h){const cw=s/h;let yy=y;r.forEach(i=>{const ih=i.a/cw;out.push({...i,x,y:yy,w:cw,h:ih});yy+=ih});x+=cw;w-=cw}else{const rh=s/w;let xx=x;r.forEach(i=>{const iw=i.a/rh;out.push({...i,x:xx,y,w:iw,h:rh});xx+=iw});y+=rh;h-=rh}};
+ while(rest.length){const it=rest[0],side=Math.min(w,h);if(!row.length||worst([...row,it],side)<=worst(row,side)){row.push(it);rest.shift()}else{lay(row);row=[]}}
+ if(row.length)lay(row);return out}
+const MZ={p:'trip'};
+// what fits on a tile of w x h px: the drawing (top, in the name's row, alone in the middle, or none), the name, the amount (big or not)
+function mzFit(w,h,name,amt){const nw=name.length*8.3+20,ab=amt.length*11.6+20,am=amt.length*9.3+20;
+ if(w>=Math.max(nw,ab)&&h>=98)return {k:'l',i:'top',n:1,a:1};
+ if(w>=Math.max(nw+20,ab)&&h>=70)return {k:'l',i:'row',n:1,a:1};
+ if(w>=Math.max(nw,am)&&h>=88)return {k:'m',i:'top',n:1,a:1};
+ if(w>=Math.max(nw+18,am)&&h>=64)return {k:'m',i:'row',n:1,a:1};
+ if(w>=am&&h>=72)return {k:'m',i:'top',n:0,a:1};
+ if(w>=am&&h>=46)return {k:'m',i:'',n:0,a:1};
+ if(w>=26&&h>=26)return {k:'s',i:'mid',n:0,a:0};
+ return {k:'xs',i:'',n:0,a:0}}
+function renderMosaic(s,on){const el=xPanel('mosP',1,'.panel',on);if(!el)return;
+ const from=MZ.p==='week'&&addDays(s.td,-6)>s.st?addDays(s.td,-6):s.st,by={};
+ for(const t of S.tx.values()){const k=dayKey(t.ts);if(k<from||k>s.td||t.kind==='income')continue;const v=share(t);if(!(v>0))continue;const c=catOf(t);by[c]=(by[c]||0)+v}
+ const items=Object.entries(by).filter(x=>x[1]>=.005).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({c,v})),tot=items.reduce((a,i)=>a+i.v,0);
+ let h='<div class="phead"><h2>'+(tot?esc(D(tot))+(MZ.p==='week'?' in 7 days':' so far'):'Where it goes')+'</h2><div class="seg mzseg" role="group" aria-label="Which days"><button type="button" data-mz="trip" aria-pressed="'+(MZ.p==='trip')+'">Trip</button><button type="button" data-mz="week" aria-pressed="'+(MZ.p==='week')+'">7 days</button></div></div>';
+ if(!items.length){el.innerHTML=h+'<p class="note">Your spending shows here as tiles: the bigger the tile, the more of your money.</p>';return}
+ h+='<p class="note">The bigger the tile, the more of your money: '+esc(CAT[items[0].c].n.toLowerCase())+' is '+Math.round(items[0].v/tot*100)+'%. Tap one to see its payments.</p>';
+ const W=vizW(el),H=Math.round(Math.min(360,Math.max(250,W*.86)));
+ h+='<div class="mosaic" style="height:'+H+'px">'+squarify(items,0,0,W,H).map(r=>{const pc=Math.round(r.v/tot*100),c=CAT[r.c],m=D(r.v),f=mzFit(r.w,r.h,c.n,m);
+  return '<button type="button" class="mtile '+f.k+'" data-mcat="'+r.c+'" style="left:'+(r.x/W*100).toFixed(3)+'%;top:'+(r.y/H*100).toFixed(3)+'%;width:'+(r.w/W*100).toFixed(3)+'%;height:'+(r.h/H*100).toFixed(3)+'%;background:'+c.c+'" aria-label="'+esc(c.n+': '+m+', '+pc+'%')+'">'+
+   (f.i==='top'||f.i==='mid'?cicon(r.c,'mti'):'')+(f.n?'<span class="mtn">'+(f.i==='row'?cicon(r.c,'mti'):'')+esc(c.n)+'</span>':'')+(f.a?'<b>'+esc(m)+'</b><span class="mtp">'+pc+'%</span>':'')+'</button>'}).join('')+'</div>';
+ el.innerHTML=h}
+
+// timeline: each day of the trip, stacked by category, under bands for each stop (the place, else the country of the money)
+const stopOf=t=>placeOf(t)||CUR_COUNTRY[t.cur]||'';
+function renderTimeline(s,on){const el=xPanel('tlP',1,'.panel',on);if(!el)return;
+ if(s.td<s.st){el.innerHTML='<h2>Your trip, day by day</h2><p class="note">It starts '+esc(short(s.st))+'.</p>';return}
+ const ks=[];for(let d=s.st;d<=s.td;d=addDays(d,1))ks.push(d);
+ const day={};ks.forEach(k=>day[k]={tot:0,by:{},stop:{}});
+ for(const t of S.tx.values()){const k=dayKey(t.ts),d=day[k];if(!d||t.kind==='income'||t.oneoff)continue;const v=share(t);if(!(v>0))continue;const c=catOf(t);d.tot+=v;d.by[c]=(d.by[c]||0)+v;const p=stopOf(t);if(p)d.stop[p]=(d.stop[p]||0)+v+(c==='accom'?1e3:0)}
+ let last='';ks.forEach(k=>{const e=Object.entries(day[k].stop).sort((a,b)=>b[1]-a[1])[0];day[k].p=e?e[0]:last;last=day[k].p});
+ const first=ks.map(k=>day[k].p).find(Boolean)||'';ks.forEach(k=>{if(!day[k].p)day[k].p=first});
+ const runs=[];ks.forEach((k,i)=>{const p=day[k].p,r=runs[runs.length-1];if(r&&r.p===p){r.n++;r.tot+=day[k].tot}else runs.push({p,i,n:1,tot:day[k].tot})});
+ const stops={};runs.forEach(r=>{const x=stops[r.p]||(stops[r.p]={days:0,tot:0,last:0});x.days+=r.n;x.tot+=r.tot;x.last=r.i});
+ const mx=Math.max(s.daily*1.25,...ks.map(k=>day[k].tot),1),W=vizW(el),n=ks.length,gap=n>40?1:n>20?2:3;
+ const named=Object.keys(stops).filter(Boolean).length;
+ let h='<h2>'+n+(n===1?' day':' days')+(named>1?', '+named+' stops':'')+'</h2><p class="note">Each bar is a day, coloured by what it went on'+(s.daily?', against your '+esc(D(s.daily))+' a day':'')+'. One-offs left out. Tap a day to see it.</p>';
+ h+='<div class="tl"><div class="tlband">'+runs.map((r,j)=>'<span style="flex:'+r.n+'" class="'+(j%2?'alt':'')+'">'+(r.n/n*W>=40&&r.p?esc(r.p):'')+'</span>').join('')+'</div>';
+ h+='<div class="tlcols" style="gap:'+gap+'px">'+ks.map(k=>{const d=day[k],segs=CATS.filter(c=>d.by[c.k]>0).map(c=>'<i style="flex:'+d.by[c.k].toFixed(3)+';background:'+c.c+'"></i>').join('');
+  return '<button type="button" class="tlc'+(k===s.td?' td':'')+(d.tot>s.budOf(k)?' ov':'')+'" data-calday="'+k+'" aria-label="'+esc(fmtDay(k)+': '+D(d.tot)+(d.p?' in '+d.p:''))+'"><span style="height:'+(d.tot/mx*100).toFixed(1)+'%">'+segs+'</span></button>'}).join('')+
+  (s.daily?'<div class="bline" style="bottom:'+(s.daily/mx*100).toFixed(1)+'%"><span>'+esc(D(s.daily))+'</span></div>':'')+'</div>';
+ const lab=i=>{const d=dayDate(ks[i]);return d.getDate()+' '+MON[d.getMonth()]};
+ h+='<div class="tlax"><span>'+esc(lab(0))+'</span>'+(n>2?'<span>'+esc(lab(Math.floor((n-1)/2)))+'</span>':'')+'<span>'+(n>1?'Today':'')+'</span></div></div>';
+ const L=Object.entries(stops).filter(x=>x[0]).sort((a,b)=>a[1].last-b[1].last);
+ if(L.length)h+='<div class="tlstops">'+L.map(([p,x])=>{const a=x.tot/x.days,b=s.daily||0;return '<div><span class="nm">'+esc(p)+'</span><span class="meta">'+x.days+(x.days===1?' day':' days')+'</span><b class="'+(b&&a>b?'ov':'')+'">'+esc(D(a))+' a day</b></div>'}).join('')+'</div>';
+ el.innerHTML=h}
+
+// bubbles: every spend a bubble (area = what it cost, your share), packed around the biggest
+function packCircles(rs){const P=[];
+ for(const r of rs){if(!P.length){P.push({x:0,y:0,r});continue}let best=null;const steps=r>P[0].r*.3?24:14;
+  for(const q of P){for(let a=0;a<steps;a++){const g=a/steps*2*Math.PI,x=q.x+(q.r+r+.8)*Math.cos(g),y=q.y+(q.r+r+.8)*Math.sin(g),d=x*x+y*y*2.2;
+   if(best&&d>=best.d)continue;let ok=true;for(const o of P){const dx=o.x-x,dy=o.y-y,m=o.r+r+.6;if(dx*dx+dy*dy<m*m){ok=false;break}}if(ok)best={x,y,d}}}
+  P.push({x:best.x,y:best.y,r})}
+ return P}
+function renderBubbles(s,on){const el=xPanel('bubP',1,'.panel',on);if(!el)return;
+ const sp=[...S.tx.values()].filter(t=>t.kind!=='income'&&t.kind!=='skip'&&dayKey(t.ts)>=s.st&&dayKey(t.ts)<=s.td).map(t=>({t,v:share(t)})).filter(x=>x.v>=.01).sort((a,b)=>b.v-a.v);
+ if(!sp.length){el.innerHTML='<h2>Big and small</h2><p class="note">Every spend shows here as a bubble: the bigger it cost, the bigger the bubble.</p>';return}
+ const tot=sp.reduce((a,x)=>a+x.v,0),top=sp.slice(0,5),tt=top.reduce((a,x)=>a+x.v,0),show=sp.slice(0,140),rest=sp.slice(140);
+ const P=packCircles(show.map(x=>Math.sqrt(x.v)));
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;P.forEach(p=>{x0=Math.min(x0,p.x-p.r);x1=Math.max(x1,p.x+p.r);y0=Math.min(y0,p.y-p.r);y1=Math.max(y1,p.y+p.r)});
+ const W=vizW(el),k=Math.min(W/(x1-x0),330/(y1-y0)),H=Math.round((y1-y0)*k),ox=(W-(x1-x0)*k)/2;
+ const cut=(n,m)=>{n=String(n||'').replace(/ · night \d+ of \d+$/,'');return n.length>m?n.slice(0,m-1).trim()+'…':n};
+ let h='<h2>'+(sp.length>5?'Your 5 biggest spends: '+Math.round(tt/tot*100)+'% of it':'Big and small')+'</h2><p class="note">Every spend is a bubble: the bigger it cost, the bigger the bubble. Tap one to open it.</p>';
+ h+='<svg class="bubs" viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" role="img" aria-label="'+esc('Spends as bubbles; the biggest is '+show[0].t.name+', '+D(show[0].v))+'">'+show.map((x,i)=>{const p=P[i],cx=ox+(p.x-x0)*k,cy=(p.y-y0)*k,r=p.r*k,c=CAT[catOf(x.t)]||CAT.other;
+  const lab=r>=27?'<text x="'+cx.toFixed(1)+'" y="'+(cy-2).toFixed(1)+'" class="bt">'+esc(cut(x.t.name,Math.max(6,Math.floor(r/4.6))))+'</text><text x="'+cx.toFixed(1)+'" y="'+(cy+14).toFixed(1)+'" class="ba">'+esc(D(x.v))+'</text>':r>=15?'<text x="'+cx.toFixed(1)+'" y="'+(cy+4.5).toFixed(1)+'" class="ba">'+esc(D(x.v).replace(/\.\d\d$/,''))+'</text>':'';
+  return '<g data-tx="'+esc(x.t.id)+'" tabindex="0" role="button" aria-label="'+esc(x.t.name+', '+D(x.v))+'"><circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+Math.max(1.2,r-.8).toFixed(1)+'" fill="'+c.c+'"/>'+lab+'</g>'}).join('')+'</svg>';
+ const cats=CATS.filter(c=>show.some(x=>catOf(x.t)===c.k));
+ h+='<div class="buleg">'+cats.map(c=>'<span><i style="background:'+c.c+'"></i>'+esc(c.n)+'</span>').join('')+'</div>';
+ h+='<p class="small" style="margin:8px 0 0">'+sp.length+' spends. '+(sp.length>top.length?'The '+(sp.length-top.length)+' after the top 5 come to '+esc(D(tot-tt))+', about '+esc(D((tot-tt)/(sp.length-top.length)))+' each.':'')+(rest.length?' The '+rest.length+' smallest are too small to draw.':'')+'</p>';
+ el.innerHTML=h}
+function xToday(s){renderNudge(s);renderCaps();renderNights();renderCal(s);renderPlaces();renderStats(s);renderViz(s)}
 
 // tm-forecast: how long the pot lasts at your usual spending, and what a day makes it last to the trip's end
 function potForecast(p){if(!MX('tm-forecast'))return '';const s=stats(),r=p.cur==='GBP'?1:rate(p.cur),per=s.avg*r,out=[];
