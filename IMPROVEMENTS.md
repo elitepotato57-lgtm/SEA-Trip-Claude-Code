@@ -283,3 +283,8 @@ and Indonesian. Machine translation without a Google key was the free MyMemory s
   starts a fresh engine, about 1 s), and the engine is closed on leaving the Translator or after 2 minutes unused.
 - Not checked: a real iPhone. The engine needs WebAssembly and DecompressionStream (iOS 16.4 and later); if a phone can't run it,
   the box says so and translation falls back to the internet as before.
+
+## Trip money: Day by day (17 Dec 2026)
+Three ways to picture the spending were built and photographed at 393 px (tiles sized by category, day by day under the stops,
+a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
+and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.

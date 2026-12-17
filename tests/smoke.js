@@ -425,6 +425,15 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     if (EXPON) ok(xm.panels.length === 5 && xm.fcast && xm.beer && /in Thailand/.test(xm.sub) && /Last time ฿80/.test(mem) && tags.length === 1 && /#beach/.test(tags[0]) && xm.w <= 393,
       "Trip money experiments: limits, nights out, calendar, places, stats, pot forecast, country budgets, last price paid and #tags " + JSON.stringify({xm, mem, tags}));
     else ok(!xm.panels.length && !xm.fcast && !/in Thailand/.test(xm.sub) && !mem && !tags.length, "Trip money experiments off: nothing of theirs shows " + JSON.stringify({xm, mem, tags}));
+    // Day by day (Dylan chose it, 17 Dec 2026): a bar per day of the trip coloured by category, the budget line, £ a day per stop; a bar opens that day
+    const tl = await p2.evaluate(() => { const el = document.getElementById("tlP"), c = el && el.querySelectorAll(".tlc");
+      return el ? {bars:c.length, head:el.querySelector("h2").textContent, segs:el.querySelectorAll(".tlc i").length, line:!!el.querySelector(".bline"), stops:el.querySelectorAll(".tlstops > div").length,
+        today:!!el.querySelector(".tlc.td"), first:el.parentElement.querySelector(".panel") === el, w:document.documentElement.scrollWidth} : null; });
+    await p2.click("#tlP .tlc.td"); await p2.waitForTimeout(300);
+    const tlDay = await p2.evaluate(() => ({day:window.__tm.S.f.day, act:document.getElementById("v-activity").classList.contains("on")}));
+    await p2.evaluate(() => { window.__tm.S.f.day = ""; }); await p2.click('.tab[data-go="today"]'); await p2.waitForTimeout(200);
+    ok(tl && tl.bars === 3 && /^3 days/.test(tl.head) && tl.segs >= 2 && tl.line && tl.stops >= 1 && tl.today && tl.first && tl.w <= 393 && tlDay.day && tlDay.act,
+      "Trip money shows the trip day by day: a bar a day by category, the budget line, a day a stop, and a bar opens that day " + JSON.stringify({tl, tlDay}));
     // importing your own spreadsheet (Dylan, 14 Dec 2026): Excel with a title row, a day's date only on its first row, Cost (THB), Type,
     // Paid with, Split and a TOTAL row; Excel with the spends on its second sheet; a CSV with Item/Category/Currency/Notes; the same file twice; a bank file unchanged
     const imp = async f => { await p2.setInputFiles("#file", path.join(__dirname, "fixtures", f)); await p2.waitForTimeout(1200); return (await p2.textContent("#impRes")).replace(/\s+/g, " "); };
