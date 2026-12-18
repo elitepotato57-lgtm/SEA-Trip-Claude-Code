@@ -108,6 +108,41 @@
         ".validate": "newData.hasChildren(['g', 'h', 'm'])"
       }
     },
+    "poker": {
+      "$pid": {
+        ".read": "auth != null && root.child('parties').child($pid).child('m').child(auth.uid).exists()",
+        "$k": {
+          ".write": "auth != null && !newData.exists() && root.child('parties').child($pid).child('h').val() === auth.uid",
+          "h": {
+            "$n": {
+              "$e": {
+                ".write": "auth != null && !data.exists() && root.child('parties').child($pid).child('m').child(auth.uid).exists()",
+                ".validate": "newData.hasChildren(['u', 'a', 't']) && newData.child('u').val() === auth.uid && newData.child('t').val() === now",
+                "u": {".validate": "newData.isString()"},
+                "a": {".validate": "newData.isString() && newData.val().length <= 4"},
+                "t": {".validate": "newData.isNumber()"},
+                "d": {".validate": "newData.isString() && newData.val().length <= 4700"},
+                "v": {".validate": "newData.isString() && newData.val().length <= 700"},
+                "Y": {".validate": "newData.isString() && newData.val().length <= 50"},
+                "R": {".validate": "newData.isString() && newData.val().length <= 50"},
+                "z": {".validate": "newData.isString() && newData.val().length <= 64"},
+                "x": {".validate": "newData.isString() && newData.val().length <= 64"},
+                "sd": {".validate": "newData.isString() && newData.val().length <= 50"},
+                "r": {".validate": "newData.isNumber()"},
+                "m": {".validate": "newData.isNumber()"},
+                "$other": {".validate": false}
+              }
+            }
+          },
+          "t": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('parties').child($pid).child('m').child(auth.uid).exists()",
+              ".validate": "newData.hasChildren(['n', 'tab']) && newData.child('n').isNumber() && newData.child('tab').isString() && newData.child('tab').val().length < 20000"
+            }
+          }
+        }
+      }
+    },
     "tally": {
       "$uid": {
         ".read": "auth != null",

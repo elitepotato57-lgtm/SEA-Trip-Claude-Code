@@ -1,0 +1,115 @@
+/* ============================================================
+   Memes in Friends › Play (Dylan, 18 Dec 2026): famous old paintings (all public domain, from Wikimedia Commons and the
+   Metropolitan Museum's open access, cropped square in img/memes/) with a caption, for what happens in a game: a bad
+   beat, a bluff, a comeback, "hurry up". The 😂 button in a game's header opens the picker; the one you send pops up for
+   a few seconds on the phone of everyone in that game, with your name. Firebase: parties/{pid}/mm/{uid} {m: the meme's id, t} under the party's own rules (its players only). Only what
+   arrives after the game was opened pops up, so opening a game never replays old ones. The pictures are kept on the phone
+   once seen (sw.js, cache sea-trip-media-v1) and fetched quietly when a game opens.
+   ============================================================ */
+const MEMES = [
+  {id:"scream", n:"Bad beat", t:"When the river ruins everything", b:"", art:"The Scream · Edvard Munch, 1893"},
+  {id:"desespere", n:"Shocked", t:"Wait", b:"what?!", art:"The Desperate Man · Gustave Courbet, about 1844"},
+  {id:"yonker", n:"Too easy", t:"Too", b:"easy", art:"Young Man and Woman in an Inn · Frans Hals, 1623"},
+  {id:"monalisa", n:"Poker face", t:"", b:"Poker face", art:"Mona Lisa · Leonardo da Vinci, about 1503"},
+  {id:"napoleon", n:"All in", t:"All", b:"in", art:"Napoleon Crossing the Alps · Jacques-Louis David, 1801"},
+  {id:"pearl", n:"Did someone say…", t:"Did someone", b:"say all in?", art:"Girl with a Pearl Earring · Johannes Vermeer, about 1665"},
+  {id:"cheat", n:"I saw that", t:"I saw that", b:"", art:"The Cheat with the Ace of Diamonds · Georges de La Tour, about 1635"},
+  {id:"cardsharps", n:"Not cheating", t:"We’re not cheating", b:"just lucky", art:"The Cardsharps · Caravaggio, about 1594"},
+  {id:"fortune", n:"Look at me", t:"Look at me", b:"not at your chips", art:"The Fortune-Teller · Georges de La Tour, 1630s"},
+  {id:"whistler", n:"Hurry up", t:"Still waiting", b:"for your move", art:"Whistler’s Mother · James McNeill Whistler, 1871"},
+  {id:"gypsy", n:"Wake up", t:"Wake up", b:"it’s your turn", art:"The Sleeping Gypsy · Henri Rousseau, 1897"},
+  {id:"aristotle", n:"Let me think", t:"Hmm", b:"let me think about it", art:"Aristotle with a Bust of Homer · Rembrandt, 1653"},
+  {id:"mezzetin", n:"Please", t:"Please", b:"just one good card", art:"Mezzetin · Antoine Watteau, about 1719"},
+  {id:"kiss", n:"Love it", t:"Me and", b:"my pocket aces", art:"The Kiss · Gustav Klimt, 1908"},
+  {id:"madamex", n:"Unbothered", t:"Unbothered", b:"by your trash talk", art:"Madame X · John Singer Sargent, 1884"},
+  {id:"gulf", n:"Sharks", t:"Short stack", b:"surrounded by sharks", art:"The Gulf Stream · Winslow Homer, 1899"},
+  {id:"donmanuel", n:"Watching you", t:"Waiting for you", b:"to slip up", art:"Manuel Osorio Manrique de Zúñiga · Francisco de Goya, about 1788"},
+  {id:"gleaners", n:"Scraps", t:"Picking up", b:"what’s left of my chips", art:"The Gleaners · Jean-François Millet, 1857"},
+  {id:"delaware", n:"Comeback", t:"Comeback", b:"loading…", art:"Washington Crossing the Delaware · Emanuel Leutze, 1851"},
+  {id:"wanderer", n:"On top", t:"The view from", b:"the top of the table", art:"Wanderer above the Sea of Fog · Caspar David Friedrich, about 1818"},
+  {id:"wave", n:"Here it comes", t:"Here it", b:"comes", art:"The Great Wave off Kanagawa · Katsushika Hokusai, about 1831"},
+  {id:"andrews", n:"Not impressed", t:"We are", b:"not impressed", art:"Mr and Mrs Andrews · Thomas Gainsborough, about 1750"},
+  {id:"cardplayers", n:"Stare-down", t:"First to blink", b:"buys the beers", art:"The Card Players · Paul Cézanne, about 1894"},
+  {id:"friend", n:"Partner in crime", t:"Me sliding you", b:"the winning card", art:"A Friend in Need · Cassius Marcellus Coolidge, 1903"},
+  {id:"bacchus", n:"Loser drinks", t:"Loser", b:"drinks", art:"Bacchus · Caravaggio, about 1596"},
+  {id:"ambassadors", n:"Split pot", t:"Same hand?", b:"split it", art:"The Ambassadors · Hans Holbein the Younger, 1533"},
+  {id:"socrates", n:"The rules", t:"Explaining the rules", b:"again", art:"The Death of Socrates · Jacques-Louis David, 1787"},
+  {id:"starry", n:"One more game", t:"3am", b:"one more game", art:"The Starry Night · Vincent van Gogh, 1889"},
+  {id:"nightwatch", n:"The squad", t:"The lads", b:"turning up for game night", art:"The Night Watch · Rembrandt, 1642"},
+  {id:"merry", n:"GG", t:"Good game", b:"lads", art:"Merry Company on a Terrace · Jan Steen, about 1670"}
+];
+const mmById = id => MEMES.find(m => m.id === id);
+const mmSrc = m => `img/memes/${m.id}.jpg`;
+const memeHTML = (m, cls = "") => `<figure class="mm ${cls}"><img src="${mmSrc(m)}" alt="${esc(m.art)}" decoding="async">${m.t ? `<b class="t">${esc(m.t)}</b>` : ""}${m.b ? `<b class="b">${esc(m.b)}</b>` : ""}</figure>`;
+
+/* ---------- arriving: what's newer than this phone has seen pops up ---------- */
+let mmSeen = {pid:"", at:{}}, mmQueue = [], mmShowing = false, mmLast = 0, mmLoaded = false;
+// a game was opened: what's there already doesn't pop up again
+const mmReset = () => { mmSeen = {pid:"", at:{}}; };
+// the memes newer than the ones seen ({uid: time}, updated): [{u, m}], not counting your own (it popped up when you sent it)
+function mmFresh(seen, mm, me){
+  const out = [];
+  for (const [u, v] of Object.entries(mm || {})){
+    if (!v || typeof v.t !== "number" || v.t <= (seen[u] || 0)) continue;
+    seen[u] = v.t;
+    const m = mmById(v.m);
+    if (m && u !== me) out.push({u, m});
+  }
+  return out;
+}
+// called with every change to the party (js/games.js); the first look at a game only notes what's already there
+function mmCheck(ctx){
+  const mm = (ctx.party && ctx.party.mm) || {};
+  if (mmSeen.pid !== ctx.pid){ mmSeen = {pid:ctx.pid, at:{}}; mmFresh(mmSeen.at, mm, ctx.me); mmPreload(); return; }
+  for (const x of mmFresh(mmSeen.at, mm, ctx.me)) mmPop(x.m, gmName(ctx, x.u));
+}
+// the pictures, one after another in the background, so a meme pops up at once (and works with poor signal later)
+function mmPreload(){
+  if (mmLoaded) return; mmLoaded = true;
+  const list = MEMES.slice();
+  const next = () => { const m = list.shift(); if (!m) return; const im = new Image(); im.decoding = "async"; im.onload = im.onerror = () => setTimeout(next, 120); im.src = mmSrc(m); };
+  setTimeout(next, 2500);
+}
+// one at a time; if several arrive together they follow each other (only the latest three are kept)
+function mmPop(m, who){
+  mmQueue.push({m, who});
+  if (mmQueue.length > 3) mmQueue.shift();
+  if (!mmShowing) mmNext();
+}
+function mmNext(){
+  const x = mmQueue.shift(); if (!x){ mmShowing = false; return; }
+  mmShowing = true;
+  let root = document.getElementById("mmPop");
+  if (!root){ root = document.createElement("div"); root.id = "mmPop"; document.body.appendChild(root); }
+  root.innerHTML = `<div class="mm-pop" role="status" aria-live="polite"><div class="mm-who">${x.who === "You" ? "You sent" : `${x.who} sent`}</div>${memeHTML(x.m, "big")}<div class="mm-art">${esc(x.m.art)}</div></div>`;
+  const el = root.firstElementChild; if (!el){ mmShowing = false; return; }
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+  let done = false;
+  const close = () => { if (done) return; done = true; el.classList.remove("on"); setTimeout(() => { el.remove(); mmNext(); }, 260); };
+  el.onclick = close;
+  setTimeout(close, 4200);
+}
+
+/* ---------- sending: the picker over the game ---------- */
+function mmPicker(ctx){
+  const sh = $("#sheetRoot .sheet"); if (!sh) return;
+  const old = $("#mmPick"); if (old){ old.remove(); return; }
+  sh.insertAdjacentHTML("beforeend", `<div class="mm-pick" id="mmPick" role="dialog" aria-modal="true" aria-labelledby="mm-pt">
+    <div class="mm-card"><div class="mm-head"><div><b id="mm-pt">Send a meme</b><div class="note">It pops up for everyone in the game</div></div>
+      <button class="icon-btn" type="button" id="mmX" aria-label="Close">${icon("x")}</button></div>
+    <div class="mm-grid">${MEMES.map(m => `<button type="button" class="mm-cell" data-mm="${m.id}" aria-label="${esc(m.n)}: ${esc([m.t, m.b].filter(Boolean).join(" "))}">${memeHTML(m)}<span>${esc(m.n)}</span></button>`).join("")}</div></div></div>`);
+  const pick = $("#mmPick");
+  $("#mmX").onclick = () => pick.remove();
+  pick.onclick = e => { if (e.target === pick) pick.remove(); };
+  pick.querySelectorAll("[data-mm]").forEach(b => b.onclick = () => mmSend(ctx, b.dataset.mm));
+}
+async function mmSend(ctx, id){
+  const m = mmById(id); if (!m) return;
+  const now = Date.now();
+  if (now - mmLast < 3000){ toast("Give it a few seconds between memes"); return; }
+  mmLast = now;
+  const p = $("#mmPick"); if (p) p.remove();
+  mmPop(m, "You");
+  try { await frDb("PUT", `parties/${ctx.pid}/mm/${ctx.me}`, {m:id, t:{".sv":"timestamp"}}); }
+  catch(e){ toast("That meme didn’t send: check your signal"); }
+}

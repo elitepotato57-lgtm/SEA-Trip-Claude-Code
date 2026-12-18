@@ -12,6 +12,35 @@ function eq(a, b, msg){ if (JSON.stringify(a) !== JSON.stringify(b)) throw new E
 function ok(c, msg){ if (!c) throw new Error(msg || "expected true"); }
 function near(a, b, tol, msg){ if (!(Math.abs(a - b) <= tol)) throw new Error(`${msg || "not close"}: got ${a}, wanted ${b} ± ${tol}`); }
 
+/* ---------- memes in the games (js/memes.js) ---------- */
+test("memes: 30, each with its own picture (square, small), a label, a caption that fits and the painting it comes from", () => {
+  const fs = require("fs"), path = require("path");
+  eq(A.MEMES.length, 30); eq(new Set(A.MEMES.map(m => m.id)).size, 30, "no id twice");
+  for (const m of A.MEMES){
+    ok(/^[a-z0-9]+$/.test(m.id), m.id);
+    ok(m.n && m.n.length <= 18, "label " + m.id); ok(m.t || m.b, "caption " + m.id);
+    ok((m.t + " " + m.b).length <= 34, "caption fits: " + m.id);
+    ok(/ · .+\d{4}s?$/.test(m.art), "painting, painter and year: " + m.id);
+    const f = path.join(__dirname, "..", A.mmSrc(m)), b = fs.readFileSync(f);
+    ok(b[0] === 0xFF && b[1] === 0xD8, "a JPEG: " + m.id); ok(b.length < 60000, "small: " + m.id);
+    // the size is in the JPEG's frame header
+    let i = 2, w = 0, h = 0;
+    while (i < b.length){ const mk = b[i + 1], len = b.readUInt16BE(i + 2); if (mk >= 0xC0 && mk <= 0xC2){ h = b.readUInt16BE(i + 5); w = b.readUInt16BE(i + 7); break; } i += 2 + len; }
+    eq([w, h], [400, 400], "square 400 px: " + m.id);
+  }
+  // every picture in img/memes is one of them (nothing left over)
+  eq(fs.readdirSync(path.join(__dirname, "..", "img", "memes")).sort(), A.MEMES.map(m => m.id + ".jpg").sort());
+});
+test("memes: only ones newer than what's been seen pop up, never your own, never twice", () => {
+  const seen = {}, id = A.MEMES[0].id, id2 = A.MEMES[1].id;
+  eq(A.mmFresh(seen, {a:{m:id, t:5}, me:{m:id, t:6}}, "me").map(x => x.u + ":" + x.m.id), ["a:" + id], "new: a's, not mine");
+  eq(seen, {a:5, me:6});
+  eq(A.mmFresh(seen, {a:{m:id, t:5}, me:{m:id, t:6}}, "me").length, 0, "the same again: nothing");
+  eq(A.mmFresh(seen, {a:{m:id2, t:9}}, "me").map(x => x.m.id), [id2], "a newer one");
+  eq(A.mmFresh(seen, {a:{m:id2, t:7}, b:{m:"nope", t:10}, c:{m:id}, d:null}, "me").length, 0, "older, unknown, no time, nothing");
+  eq(A.mmFresh({}, null, "me"), []);
+});
+
 /* ---------- text ---------- */
 test("search folding drops accents, case and punctuation", () => {
   eq(A.foldText("Café Déjà Vu!"), "cafe deja vu");
@@ -986,9 +1015,21 @@ test("Where in the world: a trip destination photo, scored by how far your pin i
   eq(A.GAMES.where.off("Bangkok", "nonsense"), Infinity);
 });
 test("every game has a name, rules and a player range; the order on the Play page", () => {
-  eq(A.GAME_ORDER, ["c4", "fleet", "dice", "price", "where"]);
+  eq(A.GAME_ORDER, ["poker", "c4", "fleet", "dice", "price", "where"], "poker first (Dylan, 18 Dec 2026)");
   A.GAME_ORDER.forEach(id => { const g = A.GAMES[id]; ok(g.n && g.rules.length >= 2 && g.min >= 1 && g.max >= g.min && typeof g.init === "function", id); });
   const s = A.GAMES.dice.init(["a", "b"]); eq(Object.values(s.n), [5, 5]); ok(s.p.includes(s.t));
+});
+test("poker: amounts on the table are short (₫995k, ₫1.25M, RM103), in full elsewhere; every seat has a spot and a spot for its bet", () => {
+  const c = (cur, sb = 1) => ({cur, sb});
+  eq(A.pkAmtS(995000, c("VND")), "₫995k"); eq(A.pkAmtS(2985000, c("VND")), "₫2.99M"); eq(A.pkAmtS(1e6, c("VND")), "₫1M");
+  eq(A.pkAmtS(999900, c("KHR")), "៛1M", "999.9k rounds up to a million"); eq(A.pkAmtS(80e6, c("VND")), "₫80M");
+  eq(A.pkAmtS(9950, c("THB")), "฿9,950"); eq(A.pkAmtS(12500, c("THB")), "฿12.5k"); eq(A.pkAmtS(5, c("THB")), "฿5");
+  eq(A.pkAmtS(205, c("MYR", 0.5)), "RM103"); eq(A.pkAmtS(1, c("MYR", 0.5)), "RM0.50"); eq(A.pkAmtS(398, c("IDR", 2500)), "Rp995k");
+  eq(A.pkAmt(205, c("MYR", 0.5)), "RM 103"); eq(A.pkAmt(597, c("VND", 5000)), "₫2,985,000");
+  for (let n = 1; n < A.PK_SEATS; n++){
+    eq(A.PK_SPOTS[n].length, n, n + " others");
+    for (const p of A.PK_SPOTS[n]) ok(p.length === 4 && p.every(v => v >= 0 && v <= 100), JSON.stringify(p));
+  }
 });
 test("Friends aren't on the map until you switch them on; funny mode is off for a new phone", () => {
   eq(A.ui.mapFriends, false); eq(A.frOnMap(), false); eq(A.S_DEFAULTS.funny, false); eq(A.S.funny, false);
@@ -1713,6 +1754,8 @@ test("transport: fares added 23 Nov 2026 are sourced; a flight's lowest-seen far
   }
   // notifications when the app is closed: push/worker.js against a pretend phone and the pretend Firebase
   await require("./push").run(test, ok, eq).catch(e => test("push worker tests ran", () => { throw e; }));
+  // poker (js/poker-core.js): the rules, the fair dealing and cheating. It uses no experiments, so it runs in the first pass only.
+  if (!EXPON) await require("./poker").run(test, ok, eq).catch(e => test("poker tests ran", () => { throw e; }));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

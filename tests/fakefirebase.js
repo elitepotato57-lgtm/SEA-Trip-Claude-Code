@@ -38,7 +38,14 @@ function makeFake(){
     if (top === "invites") return a === uid;
     if (top === "parties") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
     if (top === "tally") return p.length >= 2;
+    if (top === "poker") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
     return false;
+  }
+  // a poker hand's entry: written once, as yourself, with the database's clock, only the fields the game uses (and not too long)
+  const PK_FIELDS = {u:"s", a:4, t:"n", d:4700, v:700, Y:50, R:50, z:64, x:64, sd:50, r:"n", m:"n"};
+  function pokerEntryOk(uid, val){
+    if (!val || typeof val !== "object" || val.u !== uid || val.t !== now || typeof val.a !== "string") return false;
+    return Object.entries(val).every(([k, v]) => { const f = PK_FIELDS[k]; return f === "n" ? typeof v === "number" : f === "s" ? typeof v === "string" : typeof f === "number" && typeof v === "string" && v.length <= f; });
   }
   function canWrite(uid, p, val){
     if (!uid) return false;
@@ -88,7 +95,29 @@ function makeFake(){
       return p.length === 2 && get(["parties", a]) === undefined && !!val && !!val.m && val.m[uid] !== undefined && !!val.g && !!val.h;
     }
     if (top === "tally") return a === uid && p.length >= 2 && (p.length !== 3 || val == null || (typeof val.w === "number" && typeof val.p === "number"));
+    if (top === "poker"){
+      // poker/{pid}/{k}: only the game's host may clear a finished game; hands are added to, never changed; t/{uid} is each phone's own note
+      if (get(["parties", a, "m", uid]) === undefined) return false;
+      if (p.length === 3) return val == null && get(["parties", a, "h"]) === uid;
+      if (p[3] === "h" && p.length === 6) return get(p) === undefined && pokerEntryOk(uid, val);
+      if (p[3] === "t" && p.length === 5) return p[4] === uid && (val == null || (typeof val.n === "number" && typeof val.tab === "string" && val.tab.length < 20000));
+      return false;
+    }
     return false;
+  }
+  // keys for POST like Firebase's push ids: they sort in the order they were made
+  const PUSH = "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+  let pushN = 0;
+  const pushId = () => { let t = now, a = "", c = ++pushN, b = ""; for (let i = 0; i < 8; i++){ a = PUSH[t % 64] + a; t = Math.floor(t / 64); } for (let i = 0; i < 12; i++){ b = PUSH[c % 64] + b; c = Math.floor(c / 64); } return a + b; };
+  // orderBy="$key" with startAt / endAt / limitToLast, as Firebase's REST queries do it (keys compared as text)
+  function query(v, sp){
+    if (!sp.has("orderBy") || !v || typeof v !== "object") return v;
+    if (JSON.parse(sp.get("orderBy")) !== "$key") throw new Error("only $key ordering is pretended");
+    let keys = Object.keys(v).sort();
+    if (sp.has("startAt")){ const s = JSON.parse(sp.get("startAt")); keys = keys.filter(k => k >= s); }
+    if (sp.has("endAt")){ const e = JSON.parse(sp.get("endAt")); keys = keys.filter(k => k <= e); }
+    if (sp.has("limitToLast")) keys = keys.slice(-+sp.get("limitToLast"));
+    return Object.fromEntries(keys.map(k => [k, v[k]]));
   }
   const json = (status, body) => ({ok:status >= 200 && status < 300, status, json:async () => body, text:async () => JSON.stringify(body)});
   async function fetchFake(url, opts = {}){
@@ -108,10 +137,11 @@ function makeFake(){
     if (url.startsWith(DB_URL)){
       const uid = tokens[u.searchParams.get("auth")];
       const parts = decodeURIComponent(u.pathname.replace(/\.json$/, "")).split("/").filter(Boolean);
-      if (method === "GET"){ if (!canRead(uid, parts)) return json(401, {error:"Permission denied"}); const v = get(parts); return json(200, v === undefined ? null : v); }
+      if (method === "GET"){ if (!canRead(uid, parts)) return json(401, {error:"Permission denied"}); const v = query(get(parts), u.searchParams); return json(200, v === undefined ? null : v); }
       const body = opts.body != null ? JSON.parse(opts.body) : null;
       if (method === "DELETE"){ if (!canWrite(uid, parts, null)) return json(401, {error:"Permission denied"}); put(parts, null); return json(200, null); }
       if (method === "PUT"){ const v = resolve(body); if (!canWrite(uid, parts, v)) return json(401, {error:"Permission denied"}); put(parts, v); return json(200, v); }
+      if (method === "POST"){ const k = pushId(), v = resolve(body), at = parts.concat(k); if (!canWrite(uid, at, v)) return json(401, {error:"Permission denied"}); put(at, v); return json(200, {name:k}); }
       if (method === "PATCH"){ if (!canWrite(uid, parts, body)) return json(401, {error:"Permission denied"}); for (const [k, v] of Object.entries(body)) put(parts.concat(k), resolve(v)); return json(200, body); }
     }
     return json(404, {error:"not handled: " + url});

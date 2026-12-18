@@ -288,3 +288,42 @@ and Indonesian. Machine translation without a Google key was the free MyMemory s
 Three ways to picture the spending were built and photographed at 393 px (tiles sized by category, day by day under the stops,
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
+
+## Poker and memes in Friends › Play (18 Dec 2026)
+**Poker** is first in Friends › Play, for everyone: Texas Hold'em, no limit, 2 to 8 players, with play money in the local currency.
+- The host picks the money (baht, dong, riel, kip, ringgit, Singapore dollars, rupiah, US dollars or pounds; it starts on the
+  money of the country the app is set to), the stakes (three sizes for each), the buy-in (50, 100 or 200 big blinds) and whether
+  people can buy back in. The pound value is shown beside it. It's play money: nobody owes anybody anything.
+- The table: green felt with a wooden rail, seats round it laid out for 2 to 8 players, your cards at the bottom, a ring that
+  counts down the turn, Show my cards, Sit out / Sit back in, Leave, End game (the host), then the standings (each player's
+  winnings and buy-ins) and Play again. Moves grey out the buttons until they come back from Firebase, so nothing is sent twice.
+- **Fair dealing with no dealer** ("mental poker", js/poker-core.js, written from scratch): every phone shuffles the deck once
+  with its own secret, and the cards stay locked under all the phones' keys together (elliptic-curve ElGamal on secp256k1, with
+  proofs that each key is real). Nobody, not the host, not Firebase, not someone reading the database, can see or choose a card:
+  your two cards can only be opened on your phone, and the flop, turn and river open for everyone at once. When the hand ends,
+  every phone reveals its secrets and every phone re-checks every shuffle and every step; a cheat is named and loses what they
+  put in. Folded cards are never shown.
+- Stalls: a minute per turn (15 seconds for someone who has already run out of time that hand, so a table with someone away
+  doesn't drag), then they're checked or folded and sat out. A phone that goes quiet while cards are being dealt holds the
+  table up for 90 seconds at most; then the hand is called off and that phone loses what it put in.
+- Tests: `tests/poker.js` (31 tests, run by unit.js): the maths against Node's own crypto; all 2,598,960 five-card hands rank into
+  exactly 7,462 different ranks; the betting rules (blinds, minimum raises, all-ins that do and don't reopen the betting, side
+  pots, split pots and the odd chip); whole hands between pretend phones with the real maths (2, 3 and 5 players); nobody can open
+  another player's cards from the database; cheating (a stacked deck, a wrong share, a fake key or secret, broken data) is caught
+  and the cheat named; quiet phones, timeouts and leaving mid-hand; and the shuffles are fair (every card lands in every place
+  equally often, by a chi-squared test, even when one player always uses the same seed).
+- In the browser (pretend Firebase, 393 px phones): three phones played hands with all-ins and side pots, rebuys, Show my cards,
+  sitting out and back in, leaving mid-hand, the host ending the game and Play again; eight phones played a hand in dong. Chips
+  added up on every phone after every hand. smoke.js plays a hand between two phones in every test run.
+- Size and speed: a hand writes about 17 KB to Firebase with 3 players and 48 KB with 8 (every phone downloads it), far inside
+  the free plan; the host's phone deletes the last game when Play again starts the next. The maths takes about 0.3 s per phone
+  per hand with 3 players and 0.7 s with 8 on the test machine (a phone is slower, spread over the hand).
+- Firebase rules: a new `poker` section checks every entry (written once, server time, only by that player, only players in the
+  game). **Dylan needs to re-publish the rules.**
+- Not checked: real iPhones and the real Firebase (the pretend one follows the same rules).
+
+**Memes**: a 😂 button in the top bar of every game opens 30 memes, famous public-domain paintings with captions for what happens
+in a game (bad beat, poker face, all in, hurry up, too easy, GG...). The one you send pops up for 4 seconds on every phone in
+that game, with your name; one every 3 seconds at most, and opening a game never replays old ones. Pictures: 21 from Wikimedia
+Commons and 9 from the Metropolitan Museum's open access, cropped square to 400 px (843 KB in all, 49 KB at most). They download
+quietly one by one when a game opens and are kept on the phone across updates, so they work with no signal later.

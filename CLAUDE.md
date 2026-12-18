@@ -90,6 +90,26 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   only uses rounds with a photo (`gpPhoto`; journeys show the destination's photo and the distance) and keeps a half-typed guess across
   redraws; every photo is loaded at the start (`gmPreload`). "Where in SEA". The Trip tally is for the people in a split-costs group,
   with the group's shared forfeit (`groups/{gid}/ff`).
+- **Poker** (Dylan, 18 Dec 2026; first in Friends › Play, for everyone): Texas Hold'em, no limit, 2-8 players (`PK_SEATS`), play money in the
+  local currency. `js/poker-core.js` is the engine (pure, tested by `tests/poker.js`, which unit.js runs in its first pass): rules, side pots,
+  hand ranking (`pkBest`), and **fair dealing with no dealer** (mental poker): every phone shuffles once from its own seed and the cards are
+  EC ElGamal on secp256k1 under the joint key of all phones (card c = (c+1)·G, Schnorr key proofs); your two cards open only on your phone,
+  the board for everyone at once; afterwards secrets are revealed and every phone checks every shuffle and share (`pkChecker`, a step at a
+  time). Folded cards are never shown. A hand is an add-only log `poker/{pid}/{k}/h/{n}/{pushId}` `{u,a,t: server time,…}` replayed by
+  `pkReplay` on every phone (a finished game is frozen); `poker/{pid}/{k}/t/{uid}` `{n,tab}` notes let a phone catch up; the host's choice
+  is the party's `s.c` `{host,cur,sb,buy,rb,seats,b0,t,pv}` (`PK_PV` must match). Stalls: a minute per turn (`pkTurnMs`: 15 s for someone
+  already timed out that hand), then checked or folded and sat out; quiet phones lose what they put in; a cheat is named and forfeits.
+  `js/poker.js` is the table (felt, wood rail, seats round it from `PK_SPOTS` anchored on the picture, each with where its bet goes,
+  measured so nothing covers anything with every seat betting; `many` = smaller board cards at 4+; the pot under the board; amounts on
+  the table are short, `pkAmtS`: ₫995k, ₫1.25M, RM103, in full on the buttons, your own stack and the results),
+  the lobby (money `PK_CURS`, `PK_STAKES`, buy-in `PK_BUYS`, rebuys), `pkListen` (stream + small `startAt` polls; `kick` after a post),
+  buttons that grey out until a move comes back (`P.busy`), the final standings and Play again (the host's phone deletes the last game).
+  The Firebase rules check every entry (`poker` in database.rules.json, mirrored in tests/fakefirebase.js).
+- **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 30 public-domain paintings (Wikimedia Commons and the Met's open access), cropped square to 400 px in
+  `img/memes/` (`MEMES`: id, label `n`, top/bottom caption `t`/`b` in meme letters drawn by CSS, painting `art`). The 😂 button in every
+  game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s with the sender's name
+  (`mmCheck` from the party listener, `mmFresh`: only newer than seen, never your own, nothing old when a game opens). One per 3 s.
+  The pictures are cache-first in `sea-trip-media-v1` (kept across updates) and fetched one by one when a game opens (`mmPreload`).
 - Activities on the map open a row of sections like Essentials (`ui.doKinds`, `CHIPS.cool` with `kinds`), including **Boozas** (id `boozer`, no explainer toast): bars,
   pubs, clubs and bottle shops (kind `liquor`, added to built folders by `node tools/osm/add-booze.js`; extract.py keeps them now).
 - `js/funny.js`: funny mode (Settings › Funny mode, `S.funny`, off by default; nothing runs while it's off). Munch slides `img/tom-fried.jpg` across (no box, big text),

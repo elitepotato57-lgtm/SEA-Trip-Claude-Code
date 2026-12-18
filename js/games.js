@@ -1,6 +1,6 @@
 /* ============================================================
-   Games: Friends › Play. Five live games for long bus rides, plus the Trip tally.
-   Four in a row and Sink the fleet (2 players), Liar's dice (2-6), Guess the price and Where in the world (1-8).
+   Games: Friends › Play. Six live games for long bus rides, plus the Trip tally.
+   Poker (2-8, js/poker.js), Four in a row and Sink the fleet (2 players), Liar's dice (2-6), Guess the price and Where in the world (1-8).
    Firebase (rules in firebase/database.rules.json):
      parties/{pid}  {g: game, h: host uid, m: {uid: name}, j: {uid: true} (opened it), k: game number, s: the game}
                     only the people in m can read or write it; the host puts everyone invited into m.
@@ -241,6 +241,7 @@ async function openParty(pid){
   openSheet(`<div class="sheet-head"><div><h2 id="gm-t">${g.ic} ${esc(g.n)}</h2><div class="note" id="gm-sub"></div></div>
       <div class="row gm-headbtns"><button class="icon-btn gm-help" type="button" id="gmHelp" aria-label="How to play">?</button><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div></div>
     <div class="gm" id="gmBox" data-pid="${esc(pid)}"><p class="note">Loading…</p></div>`, "gm-t");
+  $("#gmHelp").insertAdjacentHTML("beforebegin", `<button class="icon-btn gm-mmb" type="button" id="gmMeme" aria-label="Send a meme">😂</button>`);
   gmLockSheet();
   $("#gmHelp").onclick = () => gmShowRules(party.g, $("#sheetRoot .sheet"));
   if (!gmSeen(party.g)) gmShowRules(party.g, $("#sheetRoot .sheet"));
@@ -252,6 +253,9 @@ async function openParty(pid){
     // the write goes out before the redraw, so anything the redraw writes (your dice for a new round) lands after it
     set:(path, v) => { party = frSetIn(party, path, v); const w = ctx.put(path, v); paint(); return w; },
     patch:obj => { for (const [k, v] of Object.entries(obj)) party = frSetIn(party, k, v); const w = frDb("PATCH", `parties/${pid}`, obj).catch(frFail); paint(); return w; }};
+  // memes (js/memes.js): the 😂 button sends one; one that arrives pops up
+  mmReset(); mmCheck(ctx);
+  $("#gmMeme").onclick = () => mmPicker(ctx);
   const gone = () => { const box = $("#gmBox"); return !box || box.dataset.pid !== pid; };
   const stop = () => { clearInterval(watch); if (gmStop && gmPid === pid){ gmStop(); gmStop = null; gmEnd(); } gmAfter(); };
   const paint = () => {
@@ -259,7 +263,7 @@ async function openParty(pid){
     try { gmPaint($("#gmBox"), ctx); } catch(e){ console.error(e); }
   };
   if (gmStop) gmStop();
-  gmStop = frListen(`parties/${pid}`, v => { if (v) party = v; paint(); });
+  gmStop = frListen(`parties/${pid}`, v => { if (v){ party = v; mmCheck(ctx); } paint(); });
   const watch = setInterval(() => { if (gone()) stop(); }, 1500);       // closed the sheet: stop following the game
   paint();
 }
@@ -275,18 +279,20 @@ function gmLockSheet(){
 }
 function gmAskLeave(){
   const sh = $("#sheetRoot .sheet"); if (!sh || sh.querySelector(".gm-leave")) return;
-  sh.insertAdjacentHTML("beforeend", `<div class="gm-leave" role="alertdialog" aria-labelledby="gm-lv"><b id="gm-lv">Leave the game?</b>
-    <p class="note">It carries on without you; come back to it from Friends › Play.</p>
+  // at the poker table: leaving folds your hand and sits you out (the others carry on)
+  const pk = typeof pkPlaying === "function" && pkPlaying();
+  sh.insertAdjacentHTML("beforeend", `<div class="gm-leave" role="alertdialog" aria-labelledby="gm-lv"><b id="gm-lv">${pk ? "Leave the table?" : "Leave the game?"}</b>
+    <p class="note">${pk ? "You fold this hand and sit out; the others carry on. Come back from Friends › Play and tap Sit back in." : "It carries on without you; come back to it from Friends › Play."}</p>
     <div class="row"><button class="btn" type="button" id="gmStay">Keep playing</button><button class="btn danger" type="button" id="gmLeave">Leave</button></div></div>`);
   $("#gmStay").onclick = () => { const l = sh.querySelector(".gm-leave"); if (l) l.remove(); };
-  $("#gmLeave").onclick = () => { closeDetail(); gmAfter(); };
+  $("#gmLeave").onclick = () => { if (pk) pkLeaving(); closeDetail(); gmAfter(); };
   $("#gmStay").focus();
 }
 // something arrived mid-game: a small note now, the popup once the game is closed
 function gmHold(what, run){ gmWaiting.push(run); toast(`${what}: it’ll pop up when you leave the game`); }
 function gmAfter(){ if (gmPlaying() || !gmWaiting.length) return; const w = gmWaiting; gmWaiting = []; setTimeout(() => w.forEach(f => { try { f(); } catch(e){} }), 400); }
 // when a game closes or a new one starts: the Where in the world map, and a dice roll still waiting to be sent
-function gmEnd(){ clearTimeout(gmCache.rollT); if (gmCache.mapI){ try { gmCache.mapI.remove(); } catch(e){} gmCache.mapI = null; } }
+function gmEnd(){ clearTimeout(gmCache.rollT); if (gmCache.mapI){ try { gmCache.mapI.remove(); } catch(e){} gmCache.mapI = null; } if (typeof pkStop === "function") pkStop(); }
 const gmName = (ctx, u) => u === ctx.me ? "You" : esc(frState().list[u] ? frNameOf(u) : ((ctx.party.m || {})[u] || "Friend"));
 function gmPaint(box, ctx){
   const party = ctx.party, g = GAMES[party.g], s = party.s, me = ctx.me;
@@ -294,6 +300,8 @@ function gmPaint(box, ctx){
   if (gmCache.k !== (party.k || 1)){ gmEnd(); gmCache = {k:party.k || 1}; }
   const sub = $("#gm-sub"), others = Object.keys(party.m || {}).filter(u => u !== me);
   if (sub) sub.innerHTML = others.length ? `You vs ${others.map(u => gmName(ctx, u)).join(", ")}` : "Just you";
+  // poker has its own lobby (the host picks the money and the stakes) and table (js/poker.js)
+  if (party.g === "poker" && typeof paintPoker === "function"){ paintPoker(box, ctx, s); return; }
   // the lobby: waiting for the people invited to open it
   if (!s){
     const joined = Object.keys(party.j || {}).filter(u => party.m[u]), host = party.h === me;
@@ -591,7 +599,7 @@ async function paintTally(){
   const forfeit = (groupFf != null ? groupFf : (lsGet("gm-forfeit", "") || "")).trim() || "Bottom of the table buys the next round";
   el.innerHTML = `<h2>Trip tally</h2><p class="note">Wins across every game, all trip${gid ? ", for the people in your split-costs group" : ""}.</p>
     ${groups.length > 1 ? `<label class="field">Group<select id="gm-grp">${groups.map(g => `<option value="${esc(g.id)}" ${g.id === gid ? "selected" : ""}>${esc(g.n)}</option>`).join("")}</select></label>` : ""}
-    <div class="gm-tally"><div class="gm-th"><span></span><span>Name</span>${GAME_ORDER.map(g => `<span title="${esc(GAMES[g].n)}">${GAMES[g].ic.slice(0, 2)}</span>`).join("")}<span>Wins</span></div>
+    <div class="gm-tally" style="--gn:${GAME_ORDER.length}"><div class="gm-th"><span></span><span>Name</span>${GAME_ORDER.map(g => `<span title="${esc(GAMES[g].n)}">${GAMES[g].ic.slice(0, 2)}</span>`).join("")}<span>Wins</span></div>
     ${list.map((r, k) => `<div class="gm-tr ${r.u === me ? "me" : ""}"><span>${k === 0 && r.w ? "👑" : k + 1}</span><span>${r.u === me ? "You" : esc(nameOf(r.u))}</span>${GAME_ORDER.map(g => `<span>${((r.t[g] || {}).w) || 0}</span>`).join("")}<span><b>${r.w}</b><small>/${r.p}</small></span></div>`).join("")}</div>
     <label class="field gm-forfeit">Loser’s forfeit<input id="gm-ff" type="text" maxlength="80" value="${esc(forfeit)}" aria-label="Loser’s forfeit"></label>`;
   const ffIn = el.querySelector("#gm-ff"); if (!ffIn) return;

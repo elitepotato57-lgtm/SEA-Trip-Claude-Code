@@ -721,7 +721,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     // Games (Friends › Play): Dylan starts Four in a row with Sam; Sam gets the invite on whatever screen he's on; both phones agree
     await A.pg.goto(BASE + "#tools/friends-play"); await A.pg.waitForTimeout(1500);
     const pl = await A.pg.evaluate(() => ({games:[...document.querySelectorAll(".gm-tile b")].map(b => b.textContent), tally:!!document.querySelector("#gm-tally"), w:document.documentElement.scrollWidth}));
-    ok(pl.games.join() === "Four in a row,Sink the fleet,Liar’s dice,Guess the price,Where in SEA" && pl.tally && pl.w <= 393, "Friends › Play: five games and the Trip tally " + JSON.stringify(pl));
+    ok(pl.games.join() === "Poker,Four in a row,Sink the fleet,Liar’s dice,Guess the price,Where in SEA" && pl.tally && pl.w <= 393, "Friends › Play: six games and the Trip tally " + JSON.stringify(pl));
     // start a game with Sam from Dylan's phone; Sam says yes to the popup; both get past the rules card
     const startWith = async (id, title) => {
       fb.tick(1000);                                                         // a new invite is newer than the last
@@ -736,7 +736,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       return ask;
     };
     // leaving a game: the X asks first (Dylan, 24 Nov 2026), then Leave
-    const leave = async P => { await P.pg.click("#sheetRoot .sheet-head .icon-btn:not(.gm-help)"); await P.pg.waitForTimeout(250); const l = await P.pg.$("#gmLeave"); if (l) await l.click(); await P.pg.waitForTimeout(250); };
+    const leave = async P => { await P.pg.click("#sheetRoot .sheet-head .icon-btn:not(.gm-help):not(.gm-mmb)"); await P.pg.waitForTimeout(250); const l = await P.pg.$("#gmLeave"); if (l) await l.click(); await P.pg.waitForTimeout(250); };
     await B.pg.goto(BASE + "#gaffs"); await B.pg.waitForTimeout(1200);
     await A.pg.click('#pageview [data-game="c4"]'); await A.pg.waitForTimeout(600);
     ok(await A.pg.evaluate(() => !!document.querySelector("#gmRules") && /Four in a row/.test(document.querySelector("#gmRules").textContent)), "the first time you open a game, its rules come up");
@@ -760,7 +760,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const again = await X.pg.evaluate(() => ({end:!!document.querySelector("#gmBox .gm-end"), counters:document.querySelectorAll("#gmBox .c4-c.a, #gmBox .c4-c.b").length}));
     ok(!again.end && again.counters === 0 && JSON.stringify([fb.root.tally[uidX], fb.root.tally[uidY]]) === t1, "Play again: a fresh board on both phones, and the last game isn't counted twice " + JSON.stringify(again));
     // a game holds the screen: the X only asks, tapping outside does nothing; Leave closes it
-    await A.pg.click("#sheetRoot .sheet-head .icon-btn:not(.gm-help)"); await A.pg.waitForTimeout(300);
+    await A.pg.click("#sheetRoot .sheet-head .icon-btn:not(.gm-help):not(.gm-mmb)"); await A.pg.waitForTimeout(300);
     await A.pg.mouse.click(196, 20); await A.pg.waitForTimeout(200);
     const lv = await A.pg.evaluate(() => ({ask:!!document.querySelector(".gm-leave"), open:!!document.querySelector("#gmBox"), full:document.querySelector("#sheetRoot .sheet").classList.contains("gm-sheet")}));
     ok(lv.ask && lv.open && lv.full, "a game fills the screen and leaving takes two taps (the X asks first) " + JSON.stringify(lv));
@@ -799,6 +799,42 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await shooter.pg.click("#gmBox .sf-grid.go button.sf-c:not([disabled])"); await target.pg.waitForTimeout(3000);
     const shot = await target.pg.evaluate(() => ({mine:document.querySelectorAll("#gmBox .sf-grid.small .hit, #gmBox .sf-grid.small .miss").length, myTurn:!!document.querySelector("#gmBox .sf-grid.go")}));
     ok(shot.mine === 1 && shot.myTurn, "the shot lands on the other phone's fleet, and it's their turn " + JSON.stringify(shot));
+    await leave(A); await leave(B); await A.pg.waitForTimeout(500);
+    // Poker: Dylan picks the money and deals; each phone sees only its own two cards; they check it down; both phones agree
+    await startWith("poker");
+    const lobby = await A.pg.evaluate(() => ({cur:(document.querySelector("#pkCur") || {}).value, deal:!!document.querySelector("#pkDeal:not([disabled])"), sam:/Waiting for the host/.test(document.querySelector("#gmBox").textContent)}));
+    const lobbyB = await B.pg.evaluate(() => /Waiting for the host/.test((document.querySelector("#gmBox") || {}).textContent || ""));
+    ok(lobby.cur === "THB" && lobby.deal && lobbyB, "Poker: the host picks the money (baht here) and deals; the others wait " + JSON.stringify({lobby, lobbyB}));
+    await A.pg.click("#pkDeal");
+    const pkState = P => P.pg.evaluate(() => { const H = PK && PK.live, s = H && H.s; if (!s) return null;
+      const other = s.parts.find(u => u !== PK.me);
+      return {n:H.n, stage:s.stage, toAct:s.toAct === PK.me, prev:!!PK.prev, busy:!!PK.busy, mine:document.querySelectorAll(".pk-mycards .pk-c:not(.back):not(.slot)").length,
+        backs:document.querySelectorAll(".pk-seat .pk-hole .pk-c.back").length, theirs:other && s.passes.length === s.parts.length ? !!H.ck.hole(s, other) : null,
+        stacks:(PK.prev ? PK.prev.s.next : s.tab).stacks, msg:(document.querySelector(".pk-msg") || {}).textContent || "", w:document.documentElement.scrollWidth}; });
+    let dealt = null;
+    for (let i = 0; i < 60 && !dealt; i++){ await A.pg.waitForTimeout(500); const a = await pkState(A), b = await pkState(B); if (a && b && a.stage === "bet" && b.stage === "bet" && a.mine === 2 && b.mine === 2) dealt = {a, b}; }
+    ok(dealt && dealt.a.backs === 2 && dealt.b.backs === 2 && dealt.a.theirs === false && dealt.b.theirs === false && dealt.a.w <= 393,
+      "Poker: both phones shuffle and deal; each sees its own two cards and only the backs of the other's, and can't open them " + JSON.stringify(dealt));
+    // the database holds only the entries the rules allow: no cards, only locked points and numbers
+    const pkFields = new Set(["u", "a", "t", "d", "v", "Y", "R", "z", "x", "sd", "r", "m"]), hands = Object.values(fb.root.poker || {}).flatMap(g => Object.values(g)).flatMap(k => Object.values(k.h || {}));
+    ok(hands.length && hands.every(h => Object.values(h).every(e => Object.keys(e).every(k => pkFields.has(k)))), "Poker: every entry in the database is one the rules allow");
+    let res = null;
+    for (let i = 0; i < 120 && !res; i++){
+      for (const P of [A, B]){ const st = await pkState(P); if (st && !st.prev && !st.busy && st.stage === "bet" && st.toAct) await P.pg.evaluate(() => { const b = document.querySelector("#pkCall"); if (b && !b.disabled) b.click(); }); }
+      await A.pg.waitForTimeout(400);
+      const a = await pkState(A), b = await pkState(B);
+      if (a && b && a.prev && b.prev) res = {a, b};
+    }
+    const sum = st => Object.values(st.stacks).reduce((x, y) => x + y, 0);
+    ok(res && /wins|split/.test(res.a.msg) && /wins|split/.test(res.b.msg) && sum(res.a) === 400 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
+      "Poker: checked down to a showdown, both phones show who won and the same chips, none made or lost " + JSON.stringify(res && {a:res.a.msg, b:res.b.msg, sa:res.a.stacks, sb:res.b.stacks}));
+    // memes: one sent from a game pops up on the other phone with the sender's name
+    await A.pg.click("#gmMeme"); await A.pg.waitForTimeout(500);
+    const picker = await A.pg.evaluate(() => ({n:document.querySelectorAll("#mmPick [data-mm]").length, w:document.documentElement.scrollWidth}));
+    await A.pg.click("#mmPick [data-mm]");
+    let mmB = "";
+    for (let i = 0; i < 20 && !mmB; i++){ await B.pg.waitForTimeout(300); mmB = await B.pg.evaluate(() => (document.querySelector("#mmPop .mm-pop") || {}).textContent || ""); }
+    ok(picker.n === 30 && picker.w <= 393 && /^Dylan sent/.test(mmB.trim()), "Memes: 30 to pick from in any game; one Dylan sends pops up on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60)}));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
     // Guess the price, on your own: a researched price, your guess, the real one
     await A.pg.click('#pageview [data-game="price"]'); await A.pg.waitForTimeout(500);

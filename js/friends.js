@@ -54,10 +54,10 @@ function frAuth(){
   return frAuthP;
 }
 const frBase = () => frCfg().databaseURL.replace(/\/$/, "");
-// read or write one path of the database
-async function frDb(method, path, data){
+// read or write one path of the database (q: a query, e.g. orderBy="$key"&startAt=..., already encoded)
+async function frDb(method, path, data, q){
   const a = await frAuth();
-  const url = `${frBase()}/${path}.json?auth=${enc(a.tok)}`;
+  const url = `${frBase()}/${path}.json?auth=${enc(a.tok)}${q ? "&" + q : ""}`;
   const r = await fetch(url, {method, headers:data !== undefined ? {"Content-Type":"application/json"} : {}, body:data !== undefined ? JSON.stringify(data) : undefined});
   if (r.status === 401 || r.status === 403){ const e = new Error("permission"); e.status = r.status; throw e; }
   if (!r.ok) throw new Error("HTTP " + r.status);
