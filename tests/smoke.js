@@ -826,7 +826,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       if (a && b && a.prev && b.prev) res = {a, b};
     }
     const sum = st => Object.values(st.stacks).reduce((x, y) => x + y, 0);
-    ok(res && /wins|split/.test(res.a.msg) && /wins|split/.test(res.b.msg) && sum(res.a) === 400 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
+    ok(res && /\bwins?\b|split/.test(res.a.msg) && /\bwins?\b|split/.test(res.b.msg) && sum(res.a) === 400 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
       "Poker: checked down to a showdown, both phones show who won and the same chips, none made or lost " + JSON.stringify(res && {a:res.a.msg, b:res.b.msg, sa:res.a.stacks, sb:res.b.stacks}));
     // memes: one sent from a game pops up on the other phone with the sender's name
     await A.pg.click("#gmMeme"); await A.pg.waitForTimeout(500);
