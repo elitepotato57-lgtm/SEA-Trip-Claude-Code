@@ -344,17 +344,22 @@ async function run(test, ok, eq){
     ok(!r.log.some(([, e]) => e.a === "z" || e.x), "nobody's key was sent");
   });
   test("poker: a stacked deck (a shuffle that slips in an ace) is caught and the cheat loses what they put in", () => {
-    const cfg = cfgOf(["a", "b", "c"]), tab = A.pkTab0(cfg);
-    const {s} = realHand(tab, cfg, 1, {hook:(u, s, m, ph) => {
-      if (m.a === "s" && s.parts.indexOf(u) === 2){
-        const deck = A.pkDeckUnpack(m.d), Y = ph.ck.joint(s), r = A.pkRandScalar(), ace = A.pkCards()[C("As")];
-        deck[2] = [A.ecAff(A.ecMulG(r)), A.ecAff(A.ecAddA(A.ecMul(r, A.ecJ(Y)), ace[0], ace[1]))];      // their own first card: the ace of spades
-        return {a:"s", d:A.pkDeckPack(deck)};
-      }
-      return m;
-    }, decide:(s, u, L) => u === "a" && L.raise ? ["r", Math.min(L.maxTo, 40)] : L.check ? ["x"] : ["c"]});
-    eq(s.stage, "void"); eq(s.why, "cheat"); eq(s.who, s.parts[2]);
-    const cheat = s.who; ok(s.put[cheat] > 0); eq(s.next.stacks[cheat], s.tab.stacks[cheat] - s.put[cheat], "the cheat loses what they put in");
+    // about one deal in fifty the real ace of spades is the cheat's own second card: their phone sees two of them and stops the hand
+    // before they've bet anything (right, but then there's nothing to lose), so that deal is played again
+    let s = null;
+    for (let i = 0; i < 6 && !(s && s.put[s.parts[2]] > 0); i++){
+      const cfg = cfgOf(["a", "b", "c"]), tab = A.pkTab0(cfg);
+      ({s} = realHand(tab, cfg, 1, {hook:(u, s, m, ph) => {
+        if (m.a === "s" && s.parts.indexOf(u) === 2){
+          const deck = A.pkDeckUnpack(m.d), Y = ph.ck.joint(s), r = A.pkRandScalar(), ace = A.pkCards()[C("As")];
+          deck[2] = [A.ecAff(A.ecMulG(r)), A.ecAff(A.ecAddA(A.ecMul(r, A.ecJ(Y)), ace[0], ace[1]))];      // their own first card: the ace of spades
+          return {a:"s", d:A.pkDeckPack(deck)};
+        }
+        return m;
+      }, decide:(s, u, L) => u === "a" && L.raise ? ["r", Math.min(L.maxTo, 40)] : L.check ? ["x"] : ["c"]}));
+      eq(s.stage, "void"); eq(s.why, "cheat"); eq(s.who, s.parts[2]);
+    }
+    const cheat = s.who; ok(s.put[cheat] > 0, "the cheat had bet something"); eq(s.next.stacks[cheat], s.tab.stacks[cheat] - s.put[cheat], "the cheat loses what they put in");
     eq(sumStacks(s.next), sumStacks(s.tab)); ok(s.next.out[cheat], "and sits out");
   });
   test("poker: a wrong share (to change someone's card) is caught, whether the card comes out wrong or broken", () => {

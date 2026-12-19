@@ -3,3 +3,5 @@ node_modules/
 .venv/
 *.osm.pbf
 node_modules
+# Dylan's poker mockups (they have friends' photos): kept off the public site, see tools/poker-art.py
+tools/poker-art/

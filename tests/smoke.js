@@ -827,16 +827,22 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     ok(turnUI.fold && /Call 🪙5|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
       "Poker: your turn has Fold, Check or Call and a 15-second timer; waiting, you can pick Check/Fold, Call or Call any ahead " + JSON.stringify({turnUI, preUI}));
     await turn.pg.click("#pkRaise"); await turn.pg.waitForTimeout(200);
-    const tray0 = await turn.pg.evaluate(() => ({chips:[...document.querySelectorAll("#pkAct [data-rc]")].map(b => b.textContent), v:PK.ui.v, dealer:(document.querySelector(".pk-dl") || {}).textContent || ""}));
-    await turn.pg.click("#pkAct [data-rc]:nth-child(2)"); await turn.pg.click("#pkAct [data-rc]:nth-child(2)");
-    const tray1 = await turn.pg.evaluate(() => ({v:PK.ui.v, go:document.querySelector("#pkGo").textContent, slider:+document.querySelector("#pkR").getAttribute("aria-valuenow"), amt:document.querySelector("#pkRamt").textContent}));
-    // the slider stands upright: dragged to the top it's all in
-    const vt = await (await turn.pg.$("#pkR")).boundingBox();
-    await turn.pg.mouse.move(vt.x + vt.width / 2, vt.y + vt.height - 3); await turn.pg.mouse.down(); await turn.pg.mouse.move(vt.x + vt.width / 2, vt.y - 10, {steps:6}); await turn.pg.mouse.up();
-    const tray2 = await turn.pg.evaluate(() => ({v:PK.ui.v, max:pkLegal(PK.live.s, PK.me).maxTo, go:document.querySelector("#pkGo").textContent, tall:document.querySelector("#pkR").getBoundingClientRect().height, w:document.documentElement.scrollWidth}));
-    ok(tray0.chips.length >= 3 && tray0.chips.every(t => t.startsWith("🪙")) && tray0.dealer.includes("🐘") && tray1.v === 2 + 10 + 10 && tray1.slider === tray1.v && /Raise to 🪙110/.test(tray1.go) && tray1.amt === "🪙110"
-      && tray2.v === tray2.max && /all in/.test(tray2.go) && tray2.tall > 120 && tray2.w <= 393,
-      "Poker: the elephant deals; raise chips in tokens add up; the upright slider goes to all in at the top " + JSON.stringify({tray0, tray1, tray2}));
+    const rz0 = await turn.pg.evaluate(() => { const s = PK.live.s, L = pkLegal(s, PK.me); return {tabs:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.textContent).join(), v:PK.ui.v, min:L.minTo,
+      q3:pkRaiseQ(s.curBet, L)[2][1], amt:document.querySelector("#pkRamt").textContent, want:pkAmt(L.minTo, PK.cfg), dealer:(document.querySelector(".pk-dl") || {}).textContent || ""}; });
+    await turn.pg.click("#pkAct .pk-rq.q2");
+    const rz1 = await turn.pg.evaluate(() => ({v:PK.ui.v, amt:document.querySelector("#pkRamt").textContent, want:pkAmt(PK.ui.v, PK.cfg), go:document.querySelector("#pkGo").getAttribute("aria-label"),
+      pressed:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.getAttribute("aria-pressed")).join()}));
+    await turn.pg.click("#pkMore");
+    const rz2 = await turn.pg.evaluate(() => PK.ui.v);
+    // the slider lies along the raise board: dragged to the right end it's all in
+    const hz = await (await turn.pg.$("#pkR")).boundingBox();
+    await turn.pg.mouse.move(hz.x + 4, hz.y + hz.height / 2); await turn.pg.mouse.down(); await turn.pg.mouse.move(hz.x + hz.width + 20, hz.y + hz.height / 2, {steps:6}); await turn.pg.mouse.up();
+    const rz3 = await turn.pg.evaluate(() => ({v:PK.ui.v, max:pkLegal(PK.live.s, PK.me).maxTo, go:document.querySelector("#pkGo").textContent,
+      wide:(r => r.width / r.height)(document.querySelector("#pkR").getBoundingClientRect()), w:document.documentElement.scrollWidth}));
+    ok(rz0.tabs === "Min,2x,3x,All in" && rz0.v === rz0.min && rz0.amt === rz0.want && rz0.dealer.includes("🐘")
+      && rz1.v === rz0.q3 && rz1.amt === rz1.want && /^Raise to 🪙/.test(rz1.go) && rz1.pressed === "false,false,true,false"
+      && rz2 === rz1.v + 2 && rz3.v === rz3.max && rz3.go === "All in" && rz3.wide > 4 && rz3.w <= 393,
+      "Poker: the elephant deals; the raise board has Min, 2x, 3x and All in, + adds a big blind, and the slider goes to all in at the right end " + JSON.stringify({rz0, rz1, rz2, rz3}));
     await turn.pg.click("#pkBack");
     // faces: both turn on the (pretend) camera and microphone; each sees the other's face in their seat and hears them
     for (const P of [A, B]) await P.pg.evaluate(() => pkCamStart());

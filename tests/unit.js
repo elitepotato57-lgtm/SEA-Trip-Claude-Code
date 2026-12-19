@@ -1024,10 +1024,24 @@ test("poker: play tokens (Dylan, 19 Dec 2026): short on the table (🪙995k, �
   eq(A.pkAmtS(199000, c()), "🪙995k"); eq(A.pkAmtS(250000, c()), "🪙1.25M"); eq(A.pkAmtS(1990, c()), "🪙9,950"); eq(A.pkAmtS(2500, c()), "🪙12.5k");
   eq(A.pkAmtS(1, c()), "🪙5"); eq(A.pkAmt(2, c()), "🪙10"); eq(A.pkAmt(200000, c()), "🪙1,000,000");
   eq(A.pkSigned(39), "+🪙39"); eq(A.pkSigned(-189, c()), "−🪙945"); eq(A.pkSigned(0), "🪙0");
-  for (let n = 1; n < A.PK_SEATS; n++){
+  // in the mockups' pixels (756 across, the table picture 1016 down); 8 others when you're watching a full table
+  eq(A.PK_SPOTS.length, A.PK_SEATS + 1); eq(A.PK_SEAT_SCALE.length, A.PK_SPOTS.length);
+  for (let n = 1; n <= A.PK_SEATS; n++){
     eq(A.PK_SPOTS[n].length, n, n + " others");
-    for (const p of A.PK_SPOTS[n]) ok(p.length === 4 && p.every(v => v >= 0 && v <= 100), JSON.stringify(p));
+    for (const p of A.PK_SPOTS[n]) ok(p.length === 4 && p[0] >= 0 && p[0] <= 756 && p[2] >= 0 && p[2] <= 756 && p[1] >= 0 && p[1] <= 1016 && p[3] >= 0 && p[3] <= 1016, JSON.stringify(p));
+    // never two faces on top of each other (a face is 110 across, smaller on a crowded table)
+    const sp = A.PK_SPOTS[n], sc = A.PK_SEAT_SCALE[n];
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) ok(Math.hypot(sp[i][0] - sp[j][0], sp[i][1] - sp[j][1]) >= 110 * sc, `${n} others: seats ${i} and ${j}`);
   }
+});
+test("poker: the winner's cards in the order you'd say them (pair first, then high to low; 5 4 3 2 A)", () => {
+  const C = t => "23456789TJQKA".indexOf(t[0]) * 4 + "cdhs".indexOf(t[1]), T = cs => cs.map(A.pkCardTxt).join(" ");
+  eq(T(A.pkFiveOrder(["4s", "Ks", "4d", "6d", "6c"].map(C), 2)), "6♣ 6♦ 4♦ 4♠ K♠", "two pair: the higher pair, the lower, then the kicker");
+  eq(T(A.pkFiveOrder(["9h", "Kc", "9d", "Ks", "Kh"].map(C), 6)), "K♣ K♥ K♠ 9♦ 9♥", "full house: the three first");
+  eq(T(A.pkFiveOrder(["As", "2d", "3c", "4h", "5s"].map(C), 4)), "5♠ 4♥ 3♣ 2♦ A♠", "the lowest straight ends with the ace");
+  eq(T(A.pkFiveOrder(["Th", "Ah", "Qh", "Jh", "Kh"].map(C), 8)), "A♥ K♥ Q♥ J♥ 10♥");
+  const b = A.pkBest(["Kh", "Ks", "4d", "6d", "6c", "4s", "2h"].map(C));
+  eq(T(A.pkFiveOrder(b.five, b.cat)), "K♥ K♠ 6♣ 6♦ 4♦", "the best five of seven");
 });
 test("poker: practice bots: hand strength, and every move they pick is a legal one", () => {
   const C = t => "23456789TJQKA".indexOf(t[0]) * 4 + "cdhs".indexOf(t[1]);
@@ -1046,21 +1060,22 @@ test("poker: practice bots: hand strength, and every move they pick is a legal o
   const chk = Object.assign({}, base, {curBet:0, bets:{a:0, b:0}});
   for (let i = 0; i < 100; i++) ok(A.pkBotPick(chk, "a", [C("7c"), C("2d")])[0] !== "f", "never folds when it can check");
 });
-test("poker: a buy-in typed in tokens (10 to 1,000 big blinds), raise chips in tokens, a dealer for every country, a pile that grows with the pot", () => {
+test("poker: a buy-in typed in tokens (10 to 1,000 big blinds), the raise board's Min / 2x / 3x / All in, a dealer for every country, a pile that grows with the pot", () => {
   eq(A.pkBuyChips("2500"), 500, "🪙2,500 at 🪙5/🪙10 is 500 small blinds"); eq(A.pkBuyChips("2,500"), 500);
   eq(A.pkBuyChips(""), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc"), 200);
   eq(A.pkBuyChips("10"), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9"), 2000, "at most 1,000"); eq(A.pkBuyChips("1234"), 247, "rounded to a whole small blind");
   ok(/250 big blinds/.test(A.pkBuyNote("2500"))); ok(/least/.test(A.pkBuyNote("10"))); ok(/most/.test(A.pkBuyNote("99999999")));
   ok(/from 🪙100 to 🪙10,000/.test(A.pkBuyNote("")), A.pkBuyNote(""));
-  const tray = (L, cfg) => [...A.pkTrayHTML(L, cfg).matchAll(/data-rc="(\d+)"[^>]*><span>([^<]+)</g)].map(m => [+m[1], m[2]]);
-  eq(tray({minTo:4, maxTo:2000}, {sb:5}), [[2, "🪙10"], [10, "🪙50"], [50, "🪙250"], [200, "🪙1,000"], [1000, "🪙5,000"]]);
-  eq(tray({minTo:4, maxTo:60}, {sb:5}).map(x => x[1]), ["🪙10", "🪙50", "🪙250"], "only chips that fit what's left");
-  eq(tray({minTo:4, maxTo:4}, {sb:5}).length, 1, "always one chip");
+  // the raise board (mockup 1): 2x and 3x of the bet to call (or of the big blind), never under the smallest raise or over all in
+  eq(A.pkRaiseQ(2, {minTo:4, maxTo:200}), [["Min", 4], ["2x", 4], ["3x", 6], ["All in", 200]]);
+  eq(A.pkRaiseQ(0, {minTo:2, maxTo:200}), [["Min", 2], ["2x", 4], ["3x", 6], ["All in", 200]], "no bet yet: of the big blind");
+  eq(A.pkRaiseQ(60, {minTo:118, maxTo:150}), [["Min", 118], ["2x", 120], ["3x", 150], ["All in", 150]], "3x would be more than all in");
   for (const cc of ["TH", "LA", "VN", "KH", "MY", "SG", "ID"]){ const d = A.PK_DEALERS[cc]; ok(d && d.length === 4 && d[0] && d[1] && d[2], cc); }
   eq(A.pkDealer({dl:"VN"})[2], "water buffalo"); eq(A.pkDealer({dl:"XX"})[1], "Chang", "anywhere else: Thailand's elephant"); eq(A.pkDealer(null)[1], "Chang");
   ok(!/buddha|temple/i.test(JSON.stringify(A.PK_DEALERS)));
-  const cols = pot => (A.pkPotPile(pot).match(/pk-col/g) || []).length, chips = pot => (A.pkPotPile(pot).match(/<i /g) || []).length;
-  eq(A.pkPotPile(0), ""); ok(cols(2) >= 1 && cols(2000) === 5, "1 to 5 stacks"); ok(chips(3) < chips(60) && chips(60) < chips(6000), "more chips as the pot grows");
+  const lv = (pot, most) => +((A.pkPotPile(pot, most).match(/pk-pile l(\d)/) || [0, 0])[1]);
+  eq(A.pkPotPile(0), ""); eq([2, 30, 100, 1000].map(p => lv(p)), [1, 2, 3, 4], "one chip, then bigger piles as the pot grows");
+  eq(lv(1000, 2), 2, "a smaller pile on a crowded table");
 });
 test("poker: the leaderboard adds up every game each person played, best first, with friends who've played", () => {
   const data = {a:{p1_1:{n:300, t:1}, p2_1:{n:-100, t:2}}, b:{p1_1:{n:-300, t:1}}, c:{p9_1:{n:50, t:3}}, z:{bad:{n:"x"}}};

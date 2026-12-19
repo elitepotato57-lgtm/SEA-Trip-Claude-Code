@@ -18,23 +18,22 @@ const pkcPair = (a, b) => a < b ? a + "_" + b : b + "_" + a;
 const pkcCan = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof RTCPeerConnection !== "undefined");
 const pkcOn = () => !!(PKC && PK && PKC.pid === PK.pid);
 
-// the buttons in the table's top bar: Faces to start; once on, the microphone and stop
+// the camera button on the table's top bar (beside Hand, as in Dylan's mockups): Faces to start; once on, it mutes and unmutes
+// the microphone, and the ••• menu turns the camera off
 function pkCamBarHTML(){
   if (!pkcCan()) return "";
   if (!pkcOn()) return `<button class="pk-mb pk-cb" type="button" id="pkCam" aria-label="Faces: turn on your camera and microphone">${icon("video", "i s")}</button>`;
-  return `<button class="pk-mb pk-cb ${PKC.mic ? "" : "off"}" type="button" id="pkMic" aria-label="${PKC.mic ? "Mute your microphone" : "Unmute your microphone"}" aria-pressed="${!PKC.mic}">${icon(PKC.mic ? "mic" : "micoff", "i s")}</button>
-    <button class="pk-mb pk-cb on" type="button" id="pkCamOff" aria-label="Turn your camera and microphone off">${icon("videooff", "i s")}</button>`;
+  return `<button class="pk-mb pk-cb on ${PKC.mic ? "" : "off"}" type="button" id="pkMic" aria-label="${PKC.mic ? "Mute your microphone" : "Unmute your microphone"}" aria-pressed="${!PKC.mic}">${icon(PKC.mic ? "mic" : "micoff", "i s")}</button>`;
 }
 function pkCamBind(box){
   const on = (id, f) => { const el = $("#" + id, box); if (el) el.onclick = e => { e.stopPropagation(); f(); }; };
   on("pkCam", pkCamAsk);
-  on("pkCamOff", () => { pkCamStop(true); pkRender(); });
   on("pkMic", () => { PKC.mic = !PKC.mic; PKC.stream.getAudioTracks().forEach(t => t.enabled = PKC.mic); PK.viewKey = ""; pkRender(); });
   box.querySelectorAll(".pk-av.cam").forEach(el => el.onclick = e => { e.stopPropagation(); pkCamBig(el.dataset.cu); });
 }
 function pkCamAsk(){
   if (lsGet("pkc-ok", false)) return pkCamStart();
-  askConfirm("Turn on your front camera and microphone? Everyone at this table who has theirs on sees and hears you, phone to phone (not recorded, nothing saved). The red button turns it off.", "Turn on").then(y => { if (y){ lsSet("pkc-ok", true); pkCamStart(); } });
+  askConfirm("Turn on your front camera and microphone? Everyone at this table who has theirs on sees and hears you, phone to phone (not recorded, nothing saved). The ••• menu turns it off.", "Turn on").then(y => { if (y){ lsSet("pkc-ok", true); pkCamStart(); } });
 }
 async function pkCamStart(){
   if (PKC || !PK) return;

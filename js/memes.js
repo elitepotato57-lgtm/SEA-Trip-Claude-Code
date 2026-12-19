@@ -126,6 +126,7 @@ async function mmSend(ctx, id){
   mmLast = now;
   const p = $("#mmPick"); if (p) p.remove();
   mmPop(m, "You", ctx.me);
+  if (ctx.local) return;                                                        // practice against bots: on this phone only
   try { await frDb("PUT", `parties/${ctx.pid}/mm/${ctx.me}`, {m:id, t:{".sv":"timestamp"}}); }
   catch(e){ toast("That meme didn’t send: check your signal"); }
 }

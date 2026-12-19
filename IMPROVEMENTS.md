@@ -289,6 +289,29 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: the table built from Dylan's three mockups (19 Dec 2026)
+
+Dylan sent three mockups of the beach table and asked for it to look exactly like them, with the Chang. The table is now made from
+the mockups themselves: `tools/poker-art.py` cuts the jungle, the beam with the D, the title and buttons, the wooden table with its
+card slots and medallion, the tray with your cards' place and the stack plaque, the sand, the Chang, the ashtray (smoke drawn on top),
+the seat rings, discs and plates, the chips and pot pile, the FOLDED stamp, the four wooden buttons and the raise board out of them.
+Everything that changes sits on top in the mockups' own pixels, so it lines up with the pictures on any phone.
+- **As in the mockups**: the seats, plates (name and tokens; "Thinking…" while it's their turn; just the name once folded, darker,
+  with the FOLDED stamp), the teal CALL and other labels under the plates, bets on the felt, the pot pile and POT pill above the board,
+  the place engraved under the board with ♠ HOLD'EM ♥, YOUR TURN in cream letters glowing orange, the WINNER ribbon with the hand and its
+  cards in order, your two big cards, your face in the tray's medallion and your tokens on the plaque, Fold / Check or Call / Raise.
+- **Raise board** (mockup 1): Min, 2x, 3x and All in, − and + a big blind, and a slider along the board; the gold Raise makes the bet.
+  It replaces the upright slider and the chip tray.
+- **Changes from the mockups, on purpose**: play tokens (🪙) instead of baht; the country's animal dealer in the medallion instead of the
+  tiki face; plain line-and-diamond flourishes instead of the lotus (no Buddha imagery); the sound switch beside Hand in practice and in
+  the ••• menu with friends (the bar's slot is the camera, then the microphone); bets keep the mockup's dark pill with green or amber
+  numbers for matched or short. The 😂 memes now work in practice games too, on the phone only.
+- **More players**: a layout for each number of players (up to 8, plus watching a full table), with seats, bets and the pot smaller on a
+  crowded table, laid out and measured so nothing covers anything even with every seat betting 🪙1,000.
+- **Taller phones**: the table stays at the top and the tray at the bottom with sand between (the Chang and the ashtray stand on the
+  sand by the tray); the lobby shows the tray too.
+- **The Chang**: a real brand, fine for the trip, but it must come out before any App Store release.
+
 ## Poker against bots (19 Dec 2026)
 
 Dylan asked for a quick way to play poker against a bot to test himself. Friends › Play › **Poker against bots**: pick 1 to 5 bots and
