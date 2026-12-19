@@ -1154,6 +1154,22 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-raise{display:grid;gap:8px}
 .pk-quick{display:flex;gap:6px}
 .pk-quick .chip{flex:1;justify-content:center;padding:0 4px}
+/* the raise tray: casino chips with the table's money on them */
+.pk-tray{display:flex;justify-content:center;gap:8px}
+.pk-tok{position:relative;width:52px;height:52px;flex:none;padding:0;border-radius:50%;background:var(--cc);border:4.5px dashed var(--ce,rgba(255,255,255,.9));
+  box-shadow:0 2px 0 rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.pk-tok span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);background:var(--cc);
+  color:var(--ct,#FFF);font:800 11px/1 var(--font),system-ui,sans-serif;letter-spacing:-.03em;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.pk-tok[style*="--ct"] span{text-shadow:none;border-color:rgba(63,111,176,.5)}
+.pk-tok.long span{font-size:9px}
+.pk-tok:active{transform:scale(.9)}
+.pk-tok.pop{animation:pkPop .28s ease-out}
+@keyframes pkPop{40%{transform:translateY(-7px) scale(1.08)}}
+.pk-own{display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 12px;min-height:46px;border-radius:var(--r-m,12px);background:var(--surface);border:1px solid var(--line)}
+.pk-own b{font-size:calc(16px * var(--ts,1))}
+.pk-own input,.pk-own input:focus{flex:1;min-width:0;min-height:0;height:44px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:16px;font-weight:700;outline:none;-moz-appearance:textfield;appearance:textfield}
+.pk-own input::-webkit-inner-spin-button,.pk-own input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pk-own:focus-within{border-color:var(--accent)}
 .pk-slide{display:flex;align-items:center;gap:8px}
 .pk-slide input{flex:1;min-width:0;accent-color:var(--accent)}
 /* the end of the game, on the felt */
@@ -1289,3 +1305,41 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .lp-box{margin-top:10px}
 .lp-box:empty{display:none}
 .lp-btns{display:flex;gap:6px;flex:none}
+/* the dealer: the money's national animal at the bottom of the table, with a bow tie; it bobs, leans in to deal,
+   shuffles from side to side and cheers the winner. Cards and chips fly from it (timed from js, so a redraw carries on) */
+.pk-dl{position:absolute;transform:translate(-50%,-50%);z-index:4;padding:0;border:0;background:none;line-height:1;display:flex;flex-direction:column;align-items:center;
+  -webkit-tap-highlight-color:transparent;animation:pkBob 3.2s ease-in-out infinite;cursor:pointer}
+.pk-ani{display:block;font-size:37px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5));transform-origin:50% 90%}
+.pk-tie{display:block;width:18px;height:8px;margin-top:-3px;background:linear-gradient(90deg,#141414 0 42%,#B3262C 42% 58%,#141414 58%);clip-path:polygon(0 0,50% 40%,100% 0,100% 100%,50% 60%,0 100%)}
+.pk-dl.dealing .pk-ani{animation:pkDealer .45s ease-in-out infinite}
+.pk-dl.shuf .pk-ani{animation:pkShufA .7s ease-in-out infinite}
+.pk-dl.cheer .pk-ani{animation:pkCheer .6s ease-out 2}
+.pk-dl.hi .pk-ani{animation:pkCheer .6s ease-out}
+@keyframes pkBob{0%,100%{margin-top:0}50%{margin-top:-3px}}
+@keyframes pkDealer{0%,100%{transform:rotate(0)}40%{transform:rotate(-12deg) translateY(-3px)}70%{transform:rotate(9deg)}}
+@keyframes pkShufA{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-5px) rotate(-7deg)}75%{transform:translateX(5px) rotate(7deg)}}
+@keyframes pkCheer{30%{transform:translateY(-12px) scale(1.12)}60%{transform:translateY(0) scale(.96)}}
+.pk-fly{position:absolute;left:var(--x1);top:var(--y1);z-index:6;pointer-events:none;animation:pkFly .32s cubic-bezier(.3,.7,.4,1) both}
+.pk-fly.card{width:22px;height:31px;border-radius:3px;background:#9E2A2F repeating-linear-gradient(45deg,rgba(255,255,255,.14) 0 3px,transparent 3px 7px);border:1.5px solid #F7F3EA;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.pk-fly.chips{display:inline-flex;animation-duration:.7s;animation-timing-function:ease-in-out}
+@keyframes pkFly{0%{left:var(--x0);top:var(--y0);transform:translate(-50%,-50%) rotate(-35deg) scale(.6);opacity:1}
+  85%{opacity:1}100%{left:var(--x1);top:var(--y1);transform:translate(-50%,-50%) rotate(8deg) scale(1);opacity:0}}
+.pk-hole.in{animation:pkIn .15s ease-out both}
+@keyframes pkIn{from{opacity:0}}
+.pk-dlnote{display:flex;align-items:center;gap:6px;margin:6px 0 0}
+.pk-dlnote span{font-size:22px;line-height:1}
+@media (prefers-reduced-motion:reduce){.pk-fly{display:none}.pk-dl,.pk-dl .pk-ani{animation:none!important}}
+/* faces at the table (js/poker-cam.js): the camera buttons in the bar, each face in its seat's circle, a tapped face big */
+.pk{position:relative}
+.pk-mb.pk-cb{display:grid;place-items:center;letter-spacing:0}
+.pk-mb.pk-cb .i{width:18px;height:18px}
+.pk-mb.pk-cb.on{background:#C62828;border-color:transparent;color:#FFF}
+.pk-mb.pk-cb.off{color:#E5484D}
+.pk-av.cam{cursor:pointer}
+.pk-av.cam .pk-vid{position:absolute;left:2px;top:2px;width:calc(100% - 4px);height:calc(100% - 4px);border-radius:50%;object-fit:cover;z-index:1;background:#111;pointer-events:none}
+.pk-vid.me{transform:scaleX(-1)}
+.pk-aud{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pk-big{position:absolute;left:50%;top:44px;transform:translateX(-50%);z-index:20;width:min(62vw,230px);aspect-ratio:1;padding:0;border:3px solid #F7F3EA;border-radius:24px;overflow:hidden;background:#111;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.pk-big video{width:100%;height:100%;object-fit:cover;display:block}
+.pk-big.me video{transform:scaleX(-1)}
+.pk-big b{position:absolute;left:8px;bottom:8px;padding:2px 9px;border-radius:999px;background:rgba(0,0,0,.6);color:#FFF;font-size:13px}

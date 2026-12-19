@@ -289,6 +289,32 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: chips, a dealer, faces, your own buy-in, quicker (19 Dec 2026)
+Dylan's list, for everyone:
+- **Raise with chips**: Raise now shows a tray of casino chips in the table's money (1, 5, 25, 100 and 500 big blinds: ฿10, ฿50,
+  ฿250, ฿1,000, ฿5,000 at ฿5/฿10; ₫10k to ₫5M in dong). They're made-up chips, as at a real table. Each tap adds that chip to the
+  raise; the slider, −/+, Min, ½ pot, Pot and All in are still there.
+- **A dealer**: the national animal of the country whose money is on the table sits at the bottom of the felt in a bow tie
+  (Thailand and Laos an elephant, Vietnam a water buffalo, Cambodia a kouprey, Malaysia a tiger, Singapore and the UK a lion,
+  Indonesia a Komodo dragon, the US a bald eagle). It bobs, wiggles while the phones shuffle, leans in while cards fly from it to
+  every seat and to the middle, and hops when someone wins (the chips fly to them). Tap it for who it is. The lobby says who's dealing.
+- **Your own buy-in**: Your own amount in the lobby takes any amount in the money (from 10 to 1,000 big blinds; it says how many).
+  Late arrivals and buy-backs get the same amount.
+- **Smoother and faster**: the table is only redrawn when something on it changes (before, every update and every 3 seconds), so
+  nothing flickers and animations carry on; your own move shows straight away instead of after the round trip to the database;
+  the pause between hands is shorter (5.5 s after a showdown, 3.5 s otherwise, was 7 and 5); with a poor stream the phone checks
+  every second (was 1.5).
+- **Faces** (the camera button in the table's bar): front camera and microphone, phone to phone (WebRTC), so you see each other's
+  faces in the seats and hear each other; tap a face to see it big, the microphone button mutes you, the red one stops. Nothing is
+  recorded; only the hello goes through Firebase (new `rtc` rules: **publish the rules again**). There's no relay server (they cost
+  money), so on some mobile networks two phones can't reach each other: after 3 tries it says so; Wi-Fi usually works.
+
+Tested: unit tests (buy-in amounts, the chip tray in baht/dong/ringgit, a dealer for every money, the `rtc` rules), the phone-size
+run (typed buy-in, dealer, chips adding up on the slider, both phones seeing both faces and getting sound with a pretend camera,
+turning it off), and scratch runs with 2 to 8 phones (no overlaps with the dealer, all in with side pots, show cards, sit out, leave,
+out of time, end and play again; three phones' faces connected in about 4 s and kept playing through the moves).
+Not checked: real iPhones on 4G (the camera part especially), and the emoji drawings, which differ between phones.
+
 ## Poker and memes in Friends › Play (18 Dec 2026)
 **Poker** is first in Friends › Play, for everyone: Texas Hold'em, no limit, 2 to 8 players, with play money in the local currency.
 - The host picks the money (baht, dong, riel, kip, ringgit, Singapore dollars, rupiah, US dollars or pounds; it starts on the

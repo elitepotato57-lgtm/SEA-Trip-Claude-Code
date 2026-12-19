@@ -143,6 +143,34 @@
         }
       }
     },
+    "rtc": {
+      "$pid": {
+        ".read": "auth != null && root.child('parties').child($pid).child('m').child(auth.uid).exists()",
+        "on": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('parties').child($pid).child('m').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['s', 't']) && newData.child('s').isString() && newData.child('s').val().length <= 24 && newData.child('t').val() === now",
+            "s": {".validate": true},
+            "t": {".validate": true},
+            "$other": {".validate": false}
+          }
+        },
+        "x": {
+          "$pair": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && $pair.contains(auth.uid) && root.child('parties').child($pid).child('m').child(auth.uid).exists()",
+              ".validate": "newData.hasChildren(['y', 'd', 's', 'to', 'n']) && (newData.child('y').val() === 'o' || newData.child('y').val() === 'a') && newData.child('d').isString() && newData.child('d').val().length <= 16000 && newData.child('s').isString() && newData.child('s').val().length <= 24 && newData.child('to').isString() && newData.child('to').val().length <= 24 && newData.child('n').isNumber()",
+              "y": {".validate": true},
+              "d": {".validate": true},
+              "s": {".validate": true},
+              "to": {".validate": true},
+              "n": {".validate": true},
+              "$other": {".validate": false}
+            }
+          }
+        }
+      }
+    },
     "tally": {
       "$uid": {
         ".read": "auth != null",

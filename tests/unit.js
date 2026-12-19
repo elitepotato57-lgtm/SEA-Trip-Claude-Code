@@ -1031,6 +1031,21 @@ test("poker: amounts on the table are short (₫995k, ₫1.25M, RM103), in full 
     for (const p of A.PK_SPOTS[n]) ok(p.length === 4 && p.every(v => v >= 0 && v <= 100), JSON.stringify(p));
   }
 });
+test("poker: a buy-in typed in the money (10 to 1,000 big blinds), the raise chips in the table's money, a dealer for every money", () => {
+  eq(A.pkBuyChips("2500", 5), 500, "฿2,500 at ฿5/฿10 is 500 small blinds"); eq(A.pkBuyChips("2,500", 5), 500);
+  eq(A.pkBuyChips("", 5), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc", 5), 200);
+  eq(A.pkBuyChips("10", 5), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9", 5), 2000, "at most 1,000");
+  eq(A.pkBuyChips("1234567", 5000), 247, "dong rounded to a whole small blind");
+  ok(/250 big blinds/.test(A.pkBuyNote("2500", 5, "THB"))); ok(/least/.test(A.pkBuyNote("10", 5, "THB"))); ok(/most/.test(A.pkBuyNote("99999999", 5, "THB")));
+  ok(/from ฿100 to ฿10,000/.test(A.pkBuyNote("", 5, "THB")), A.pkBuyNote("", 5, "THB"));
+  const tray = (L, cfg) => [...A.pkTrayHTML(L, cfg).matchAll(/data-rc="(\d+)"[^>]*><span>([^<]+)</g)].map(m => [+m[1], m[2]]);
+  eq(tray({minTo:4, maxTo:2000}, {cur:"THB", sb:5}), [[2, "฿10"], [10, "฿50"], [50, "฿250"], [200, "฿1,000"], [1000, "฿5,000"]]);
+  eq(tray({minTo:4, maxTo:2000}, {cur:"VND", sb:5000}), [[2, "₫10k"], [10, "₫50k"], [50, "₫250k"], [200, "₫1M"], [1000, "₫5M"]]);
+  eq(tray({minTo:4, maxTo:60}, {cur:"MYR", sb:0.5}).map(x => x[1]), ["RM1", "RM5", "RM25"], "only chips that fit what's left");
+  eq(tray({minTo:4, maxTo:4}, {cur:"THB", sb:1}).length, 1, "always one chip");
+  for (const c of A.PK_CURS){ const d = A.PK_DEALERS[c]; ok(d && d.length === 4 && d[0] && d[1] && d[2], c); }
+  ok(!/buddha|temple/i.test(JSON.stringify(A.PK_DEALERS)));
+});
 test("Friends aren't on the map until you switch them on; funny mode is off for a new phone", () => {
   eq(A.ui.mapFriends, false); eq(A.frOnMap(), false); eq(A.S_DEFAULTS.funny, false); eq(A.S.funny, false);
   eq(A.funnyMapTap({lat:39.9, lng:116.4}, false), false, "funny mode off: tapping China does nothing");
@@ -1554,6 +1569,20 @@ test("transport: fares added 23 Nov 2026 are sourced; a flight's lowest-seen far
     test("games: a game is made with yourself in it; the friends invited can join and play; nobody else can see, join or change it", () => {
       eq([made, joined, moved], ["ok", "ok", "ok"]); eq(inv[me1.uid].p, pid); eq(seen2.s.b, st.b);
       eq([peekParty, peekState, cheat, joinIn, takeOver, forgeNew], [401, 401, 401, 401, 401, 401]); eq(ownNew, "ok");
+    });
+    // faces at the poker table (rtc/{pid}): only the people in the game see the hello; each writes only its own half
+    const camOn = await status(P1.frDb("PUT", `rtc/${pid}/on/${me1.uid}`, {s:"abc123", t:{".sv":"timestamp"}}));
+    const pairK = [me1.uid, me2.uid].sort().join("_");
+    const camX = await status(P2.frDb("PUT", `rtc/${pid}/x/${pairK}/${me2.uid}`, {y:"a", d:"v=0 sdp", s:"s2", to:"abc123", n:1}));
+    const camRead = await P2.frDb("GET", `rtc/${pid}`).then(v => JSON.parse(JSON.stringify(v)), () => null);        // a copy: the pretend database hands back its own object
+    const camPeek = await status(P3.frDb("GET", `rtc/${pid}`)), camForge = await status(P3.frDb("PUT", `rtc/${pid}/on/${me3.uid}`, {s:"x", t:{".sv":"timestamp"}}));
+    const camAsOther = await status(P2.frDb("PUT", `rtc/${pid}/x/${pairK}/${me1.uid}`, {y:"o", d:"v=0", s:"s2", to:"abc123", n:1}));
+    const camBig = await status(P2.frDb("PUT", `rtc/${pid}/x/${pairK}/${me2.uid}`, {y:"a", d:"x".repeat(17000), s:"s2", to:"abc123", n:1}));
+    const camOldClock = await status(P1.frDb("PUT", `rtc/${pid}/on/${me1.uid}`, {s:"abc123", t:5}));
+    const camOff = await status(P1.frDb("DELETE", `rtc/${pid}/on/${me1.uid}`));
+    test("poker faces: only the people in the game see who has a camera on; each phone writes only its own hello, sized and stamped", () => {
+      eq([camOn, camX, camOff], ["ok", "ok", "ok"]); eq(camRead.x[pairK][me2.uid].to, "abc123", JSON.stringify(camRead)); eq((camRead.on[me1.uid] || {}).s, "abc123", JSON.stringify(camRead));
+      eq([camPeek, camForge, camAsOther, camBig, camOldClock], [401, 401, 401, 401, 401]);
     });
     // the Trip tally: your own row only, but everyone signed in can read it; each finished game counts once, games alone don't
     const ctx = {pid, me:me1.uid, party:{g:"c4", k:1, s:st}};

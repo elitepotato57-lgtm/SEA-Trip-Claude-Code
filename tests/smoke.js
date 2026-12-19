@@ -38,7 +38,8 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
 
 (async () => {
   const server = process.env.BASE ? null : await start(PORT);
-  const browser = await chromium.launch(launchOpts);
+  // a pretend camera and microphone (poker's faces), allowed without asking
+  const browser = await chromium.launch(Object.assign({args:["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=WebRtcHideLocalIpsWithMdns"]}, launchOpts));
   // the real config.js holds Dylan's keys: tests never use it (no real Google or Firebase calls)
   const newCtx = browser.newContext.bind(browser);
   browser.newContext = async (...args) => { const c = await newCtx(...args); if (EXPON) await c.addInitScript(() => { try { localStorage.setItem("sea-exp-v1", JSON.stringify({"*":true})); } catch(e){} }); await c.route(/\/config\.js(\?|$)/, r => r.fulfill({status:200, contentType:"text/javascript", body:"/* config.js is blocked in tests */"})); return c; };
@@ -529,7 +530,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   {
     const {makeFake, DB_URL, API_KEY} = require("./fakefirebase"), fb = makeFake();
     const phone = async (geo, saved) => {
-      const c = await browser.newContext({viewport:{width:393, height:852}, geolocation:geo, permissions:["geolocation"]});
+      const c = await browser.newContext({viewport:{width:393, height:852}, geolocation:geo, permissions:["geolocation", "camera", "microphone"]});
       if (saved) await c.addInitScript(st => { if (!localStorage.getItem("sea-trip-app-v1")) localStorage.setItem("sea-trip-app-v1", JSON.stringify(st)); }, saved);
       await c.addInitScript(([k, u]) => { window.SEA_FIREBASE = {apiKey:k, databaseURL:u}; }, [API_KEY, DB_URL]);
       await c.route(/identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|firebasedatabase\.app/, async route => {
@@ -805,6 +806,10 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const lobby = await A.pg.evaluate(() => ({cur:(document.querySelector("#pkCur") || {}).value, deal:!!document.querySelector("#pkDeal:not([disabled])"), sam:/Waiting for the host/.test(document.querySelector("#gmBox").textContent)}));
     const lobbyB = await B.pg.evaluate(() => /Waiting for the host/.test((document.querySelector("#gmBox") || {}).textContent || ""));
     ok(lobby.cur === "THB" && lobby.deal && lobbyB, "Poker: the host picks the money (baht here) and deals; the others wait " + JSON.stringify({lobby, lobbyB}));
+    // the host types their own buy-in: ฿1,500 at ฿5/฿10 is 300 small blinds each
+    await A.pg.click("#pkOwn"); await A.pg.fill("#pkOwnV", "1500");
+    const own = await A.pg.evaluate(() => ({note:document.querySelector("#pkOwnN").textContent, sum:document.querySelector("#pkSum").textContent, dl:document.querySelector(".pk-dlnote").textContent}));
+    ok(/150 big blinds/.test(own.note) && /^฿1,500 of chips each/.test(own.sum) && /Chang the elephant/.test(own.dl), "Poker: your own buy-in amount, and the dealer is Thailand's elephant " + JSON.stringify(own));
     await A.pg.click("#pkDeal");
     const pkState = P => P.pg.evaluate(() => { const H = PK && PK.live, s = H && H.s; if (!s) return null;
       const other = s.parts.find(u => u !== PK.me);
@@ -815,6 +820,28 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     for (let i = 0; i < 60 && !dealt; i++){ await A.pg.waitForTimeout(500); const a = await pkState(A), b = await pkState(B); if (a && b && a.stage === "bet" && b.stage === "bet" && a.mine === 2 && b.mine === 2) dealt = {a, b}; }
     ok(dealt && dealt.a.backs === 2 && dealt.b.backs === 2 && dealt.a.theirs === false && dealt.b.theirs === false && dealt.a.w <= 393,
       "Poker: both phones shuffle and deal; each sees its own two cards and only the backs of the other's, and can't open them " + JSON.stringify(dealt));
+    // the dealer is on the table; whoever's turn it is opens Raise and adds chips from the tray (marked in baht)
+    const turn = (await pkState(A)).toAct ? A : B;
+    await turn.pg.click("#pkRaise"); await turn.pg.waitForTimeout(200);
+    const tray0 = await turn.pg.evaluate(() => ({chips:[...document.querySelectorAll("#pkAct [data-rc]")].map(b => b.textContent), v:PK.ui.v, dealer:(document.querySelector(".pk-dl") || {}).textContent || ""}));
+    await turn.pg.click("#pkAct [data-rc]:nth-child(2)"); await turn.pg.click("#pkAct [data-rc]:nth-child(2)");
+    const tray1 = await turn.pg.evaluate(() => ({v:PK.ui.v, go:document.querySelector("#pkGo").textContent, slider:+document.querySelector("#pkR").value}));
+    ok(tray0.chips.length >= 3 && tray0.chips.every(t => t.startsWith("฿")) && tray0.dealer.includes("🐘") && tray1.v === 2 + 10 + 10 && tray1.slider === tray1.v && /Raise to ฿110/.test(tray1.go),
+      "Poker: the elephant deals; raise chips in baht add up on the slider and the button " + JSON.stringify({tray0, tray1}));
+    await turn.pg.click("#pkBack");
+    // faces: both turn on the (pretend) camera and microphone; each sees the other's face in their seat and hears them
+    for (const P of [A, B]) await P.pg.evaluate(() => pkCamStart());
+    let faces = null;
+    for (let i = 0; i < 40 && !faces; i++){
+      await A.pg.waitForTimeout(500);
+      const f = await Promise.all([A, B].map(P => P.pg.evaluate(() => ({vids:[...document.querySelectorAll(".pk-av.cam video")].filter(v => v.videoWidth > 0 && !v.paused).length,
+        up:Object.values(PKC ? PKC.peers : {}).map(p => p.pc.connectionState), sound:[...document.querySelectorAll("audio.pk-aud")].filter(a => a.srcObject && a.srcObject.getAudioTracks().length).length}))));
+      if (f.every(x => x.vids === 2 && x.up.join() === "connected" && x.sound === 1)) faces = f;
+    }
+    ok(!!faces, "Poker: camera and microphone on both phones: each sees both faces at the table and gets the other's sound");
+    for (const P of [A, B]) await P.pg.evaluate(() => { pkCamStop(true); pkRender(); });
+    await A.pg.waitForTimeout(600);
+    ok(!Object.keys(((fb.root.rtc || {})[Object.keys(fb.root.rtc || {})[0]] || {}).on || {}).length && !(await A.pg.$(".pk-av.cam video")), "Poker: turning the camera off takes the faces away and tells the database");
     // the database holds only the entries the rules allow: no cards, only locked points and numbers
     const pkFields = new Set(["u", "a", "t", "d", "v", "Y", "R", "z", "x", "sd", "r", "m"]), hands = Object.values(fb.root.poker || {}).flatMap(g => Object.values(g)).flatMap(k => Object.values(k.h || {}));
     ok(hands.length && hands.every(h => Object.values(h).every(e => Object.keys(e).every(k => pkFields.has(k)))), "Poker: every entry in the database is one the rules allow");
@@ -826,7 +853,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       if (a && b && a.prev && b.prev) res = {a, b};
     }
     const sum = st => Object.values(st.stacks).reduce((x, y) => x + y, 0);
-    ok(res && /\bwins?\b|split/.test(res.a.msg) && /\bwins?\b|split/.test(res.b.msg) && sum(res.a) === 400 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
+    ok(res && /\bwins?\b|split/.test(res.a.msg) && /\bwins?\b|split/.test(res.b.msg) && sum(res.a) === 600 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
       "Poker: checked down to a showdown, both phones show who won and the same chips, none made or lost " + JSON.stringify(res && {a:res.a.msg, b:res.b.msg, sa:res.a.stacks, sb:res.b.stacks}));
     // memes: one sent from a game pops up on the other phone with the sender's name
     await A.pg.click("#gmMeme"); await A.pg.waitForTimeout(500);

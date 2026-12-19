@@ -105,6 +105,16 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   the lobby (money `PK_CURS`, `PK_STAKES`, buy-in `PK_BUYS`, rebuys), `pkListen` (stream + small `startAt` polls; `kick` after a post),
   buttons that grey out until a move comes back (`P.busy`), the final standings and Play again (the host's phone deletes the last game).
   The Firebase rules check every entry (`poker` in database.rules.json, mirrored in tests/fakefirebase.js).
+  Added 19 Dec 2026 (Dylan): the host can type **their own buy-in** (`pkBuyChips`, 10 to 1,000 big blinds); **raise chips** in the table's
+  money (`pkTrayHTML`: 1/5/25/100/500 big blinds, made-up casino chips like ฿250 or ₫5M) add to the slider; a **dealer** at the bottom of
+  the table, the money's national animal (`PK_DEALERS`: elephant, water buffalo, kouprey, tiger, lion, Komodo dragon…; emoji with a bow
+  tie), which deals cards that fly to each seat and the board and cheers the winner; animations are timed from when the phone first saw
+  the event (`fx` in `pkRender`), and the table is only redrawn when its HTML changes (`P.viewKey`, delays stripped), so nothing flickers
+  and faces keep playing. Your own move shows at once (`H.opt` replayed into `H.sv`, for the screen only; `pkAuto` and the timers use the
+  real log). **Faces** (`js/poker-cam.js`): front camera and microphone over WebRTC, phone to phone, free Google STUN only (no TURN, so some
+  mobile networks won't connect: it says so after 3 tries); signalling in `rtc/{pid}` (`on/{uid}` {s,t} every 30 s, `x/{a_b}/{uid}`
+  {y,d,s,to,n}: the lower id offers, whole SDP once gathered); faces go in the seat circles (`pkCamPlace` moves the same video elements),
+  sound plays from hidden audio elements, a tap shows a face big; leaving the table turns it off.
 - **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 30 public-domain paintings (Wikimedia Commons and the Met's open access), cropped square to 400 px in
   `img/memes/` (`MEMES`: id, label `n`, top/bottom caption `t`/`b` in meme letters drawn by CSS, painting `art`). The 😂 button in every
   game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s with the sender's name

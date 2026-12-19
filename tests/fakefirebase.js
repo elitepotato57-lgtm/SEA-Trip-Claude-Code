@@ -38,7 +38,7 @@ function makeFake(){
     if (top === "invites") return a === uid;
     if (top === "parties") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
     if (top === "tally") return p.length >= 2;
-    if (top === "poker") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
+    if (top === "poker" || top === "rtc") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
     return false;
   }
   // a poker hand's entry: written once, as yourself, with the database's clock, only the fields the game uses (and not too long)
@@ -101,6 +101,15 @@ function makeFake(){
       if (p.length === 3) return val == null && get(["parties", a, "h"]) === uid;
       if (p[3] === "h" && p.length === 6) return get(p) === undefined && pokerEntryOk(uid, val);
       if (p[3] === "t" && p.length === 5) return p[4] === uid && (val == null || (typeof val.n === "number" && typeof val.tab === "string" && val.tab.length < 20000));
+      return false;
+    }
+    if (top === "rtc"){
+      // rtc/{pid}: the camera's hello at a game. on/{uid} "my camera is on"; x/{a_b}/{uid} my half of a pair's connection details
+      if (get(["parties", a, "m", uid]) === undefined) return false;
+      const sh = (v, n) => typeof v === "string" && v.length <= n;
+      if (p[2] === "on" && p.length === 4) return p[3] === uid && (val == null || (Object.keys(val).every(k => ["s", "t"].includes(k)) && sh(val.s, 24) && val.t === now));
+      if (p[2] === "x" && p.length === 5) return p[4] === uid && p[3].includes(uid) && (val == null || (Object.keys(val).every(k => ["y", "d", "s", "to", "n"].includes(k))
+        && (val.y === "o" || val.y === "a") && sh(val.d, 16000) && sh(val.s, 24) && sh(val.to, 24) && typeof val.n === "number"));
       return false;
     }
     return false;
