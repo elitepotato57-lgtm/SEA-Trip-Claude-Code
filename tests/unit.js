@@ -1029,6 +1029,23 @@ test("poker: play tokens (Dylan, 19 Dec 2026): short on the table (🪙995k, �
     for (const p of A.PK_SPOTS[n]) ok(p.length === 4 && p.every(v => v >= 0 && v <= 100), JSON.stringify(p));
   }
 });
+test("poker: practice bots: hand strength, and every move they pick is a legal one", () => {
+  const C = t => "23456789TJQKA".indexOf(t[0]) * 4 + "cdhs".indexOf(t[1]);
+  ok(A.pkBotStrength([C("As"), C("Ad")], []) === 1, "aces are the best start");
+  ok(A.pkBotStrength([C("7c"), C("2d")], []) < 0.3, "seven-two is weak");
+  ok(A.pkBotStrength([C("Ks"), C("Qs")], []) > A.pkBotStrength([C("Kd"), C("Qc")], []), "suited is better");
+  ok(A.pkBotStrength([C("2c"), C("3d")], ["As", "Ah", "Ad", "Ac", "Kd"].map(C)) === 0.25, "four aces on the board isn't the bot's hand");
+  ok(A.pkBotStrength([C("Ks"), C("Kd")], ["Kc", "7h", "2d"].map(C)) > 0.75, "a set is strong");
+  const base = {curBet:4, minRaise:2, pot:6, put:{a:2, b:4}, bets:{a:2, b:4}, stacks:{a:198, b:196}, acted:{}, parts:["a", "b"], folded:{}, allin:{}, cards:[]};
+  for (let i = 0; i < 300; i++){
+    const hole = [Math.floor(Math.random() * 52), 0].map((c, j) => j ? (c === 0 ? 1 : 0) : c);
+    const [a, v] = A.pkBotPick(base, "a", hole);
+    ok(["f", "c", "r"].includes(a), a);
+    if (a === "r") ok(v >= 6 && v <= 200, "raise " + v);
+  }
+  const chk = Object.assign({}, base, {curBet:0, bets:{a:0, b:0}});
+  for (let i = 0; i < 100; i++) ok(A.pkBotPick(chk, "a", [C("7c"), C("2d")])[0] !== "f", "never folds when it can check");
+});
 test("poker: a buy-in typed in tokens (10 to 1,000 big blinds), raise chips in tokens, a dealer for every country, a pile that grows with the pot", () => {
   eq(A.pkBuyChips("2500"), 500, "🪙2,500 at 🪙5/🪙10 is 500 small blinds"); eq(A.pkBuyChips("2,500"), 500);
   eq(A.pkBuyChips(""), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc"), 200);

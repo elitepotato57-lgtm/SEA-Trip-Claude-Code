@@ -280,12 +280,12 @@ function gmLockSheet(){
 function gmAskLeave(){
   const sh = $("#sheetRoot .sheet"); if (!sh || sh.querySelector(".gm-leave")) return;
   // at the poker table: leaving folds your hand and sits you out (the others carry on)
-  const pk = typeof pkPlaying === "function" && pkPlaying();
-  sh.insertAdjacentHTML("beforeend", `<div class="gm-leave" role="alertdialog" aria-labelledby="gm-lv"><b id="gm-lv">${pk ? "Leave the table?" : "Leave the game?"}</b>
-    <p class="note">${pk ? "You fold this hand and sit out; the others carry on. Come back from Friends › Play and tap Sit back in." : "It carries on without you; come back to it from Friends › Play."}</p>
+  const pk = typeof pkPlaying === "function" && pkPlaying(), bots = !!(typeof PK !== "undefined" && PK && PK.local);
+  sh.insertAdjacentHTML("beforeend", `<div class="gm-leave" role="alertdialog" aria-labelledby="gm-lv"><b id="gm-lv">${bots ? "Stop practising?" : pk ? "Leave the table?" : "Leave the game?"}</b>
+    <p class="note">${bots ? "This practice game against the bots ends." : pk ? "You fold this hand and sit out; the others carry on. Come back from Friends › Play and tap Sit back in." : "It carries on without you; come back to it from Friends › Play."}</p>
     <div class="row"><button class="btn" type="button" id="gmStay">Keep playing</button><button class="btn danger" type="button" id="gmLeave">Leave</button></div></div>`);
   $("#gmStay").onclick = () => { const l = sh.querySelector(".gm-leave"); if (l) l.remove(); };
-  $("#gmLeave").onclick = () => { if (pk) pkLeaving(); closeDetail(); gmAfter(); };
+  $("#gmLeave").onclick = () => { if (pk && !bots) pkLeaving(); closeDetail(); gmAfter(); };
   $("#gmStay").focus();
 }
 // something arrived mid-game: a small note now, the popup once the game is closed
@@ -563,11 +563,14 @@ function gmInvited(uid, inv){
 }
 
 /* ---------- Friends › Play: the games, your recent games and the Trip tally ---------- */
+const GM_BOTS_TILE = `<div class="gm-list"><button class="gm-tile" type="button" id="gmBots"><span class="gm-tic">🤖</span><span><b>Poker against bots</b><small>Practise on your own · on this phone, works with no signal</small></span>${icon("chevr","i s")}</button></div>`;
 TOOL_PAGES["friends-play"] = root => {
   root.innerHTML = hero({title:"Play", sub:"Games with your mates, for the long bus rides", back:["#tools/friends", "Friends"]}) + `<div class="page friends">${frCfg() ? `<div id="fr-alerts"></div>
     <div class="gm-list">${GAME_ORDER.map(id => { const g = GAMES[id]; return `<button class="gm-tile" type="button" data-game="${id}"><span class="gm-tic">${g.ic}</span><span><b>${esc(g.n)}</b><small>${esc(g.d)} · ${g.max === 2 ? "2 players" : g.min === 1 ? `1–${g.max} players` : `${g.min}–${g.max} players`}</small></span>${icon("chevr","i s")}</button>`; }).join("")}</div>
+    ${GM_BOTS_TILE}
     <div id="gm-recent"></div>
-    <div class="block" id="gm-tally"><h2>Trip tally</h2><p class="note">Loading…</p></div>` : friendsSetupHTML()}</div>`;
+    <div class="block" id="gm-tally"><h2>Trip tally</h2><p class="note">Loading…</p></div>` : GM_BOTS_TILE + friendsSetupHTML()}</div>`;
+  const bt = $("#gmBots", root); if (bt) bt.onclick = () => openPokerBots();
   if (!frCfg()) return;
   root.querySelectorAll("[data-game]").forEach(b => b.onclick = () => openGameStart(b.dataset.game));
   const rec = (lsGet(GM_RECENT, []) || []).filter(r => GAMES[r.g] && frNow() - r.at < 3 * 864e5);

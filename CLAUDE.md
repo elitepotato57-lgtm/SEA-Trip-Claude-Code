@@ -127,6 +127,10 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   `pk-snd`; woken by the first tap). After a hand, **quick lines** (`MM_QUICK`: Yikes lad, Get fucked, Shit, gg, Neil deal) for 12 s, sent
   like memes (`q0`–`q4`). **Leaderboard**: `pkboard/{uid}/{pid_k}` `{n: tokens up or down in that game, t}`, each phone writes its own after
   every hand (`pkBoardSave`), read whole (`pkBoardLoad`, 30 s cache), in the lobby, the ••• menu and the final screen.
+  **Poker against bots** (Dylan, 19 Dec 2026): Friends › Play › Poker against bots (`openPokerBots`, shown even without Firebase): 1-5 bots
+  (`PK_BOT_NAMES`), the whole table on the phone (`ctx.local` → `PK.local`: hand logs in memory, `pkLocListen`/`pkLocAdd`; `pkSend`'s 4th
+  argument sends as a bot; secrets in memory). The bots run the real engine (`pkBots`: `pkMyMove` for their shuffles and shares, a turn
+  after ~1 s from `pkBotPick`/`pkBotStrength`) and keep the 15 s timer on you. No database, leaderboard, Trip tally, camera or quick lines.
 - **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 30 public-domain paintings (Wikimedia Commons and the Met's open access), cropped square to 400 px in
   `img/memes/` (`MEMES`: id, label `n`, top/bottom caption `t`/`b` in meme letters drawn by CSS, painting `art`). The 😂 button in every
   game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s, small, just above the sender's seat or picture (`mmSpot`; else under the header), with their name

@@ -289,6 +289,13 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker against bots (19 Dec 2026)
+
+Dylan asked for a quick way to play poker against a bot to test himself. Friends › Play › **Poker against bots**: pick 1 to 5 bots and
+the starting tokens, then deal. It all runs on the phone (no friends, signal or Firebase needed): the bots shuffle and deal with the same
+fair maths as real phones, bet with good hands, call when the price is right and bluff now and then. Practice games don't count on the
+leaderboard or the Trip tally.
+
 ## Poker on the beach: tokens, a leaderboard, timers, pre-moves, an upright slider, sounds (19 Dec 2026)
 Dylan's list, based on two Monopoly Poker recordings and two mockups of a beach table, for everyone:
 - **The look**: the whole game is on a jungle beach: jungle and leaves cut from Dylan's own mockups at the top, sand below, an

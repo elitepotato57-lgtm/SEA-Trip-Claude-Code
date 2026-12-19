@@ -722,7 +722,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     // Games (Friends › Play): Dylan starts Four in a row with Sam; Sam gets the invite on whatever screen he's on; both phones agree
     await A.pg.goto(BASE + "#tools/friends-play"); await A.pg.waitForTimeout(1500);
     const pl = await A.pg.evaluate(() => ({games:[...document.querySelectorAll(".gm-tile b")].map(b => b.textContent), tally:!!document.querySelector("#gm-tally"), w:document.documentElement.scrollWidth}));
-    ok(pl.games.join() === "Poker,Four in a row,Sink the fleet,Liar’s dice,Guess the price,Where in SEA" && pl.tally && pl.w <= 393, "Friends › Play: six games and the Trip tally " + JSON.stringify(pl));
+    ok(pl.games.join() === "Poker,Four in a row,Sink the fleet,Liar’s dice,Guess the price,Where in SEA,Poker against bots" && pl.tally && pl.w <= 393, "Friends › Play: six games, poker against bots and the Trip tally " + JSON.stringify(pl));
     // start a game with Sam from Dylan's phone; Sam says yes to the popup; both get past the rules card
     const startWith = async (id, title) => {
       fb.tick(1000);                                                         // a new invite is newer than the last
@@ -885,6 +885,21 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const mmAt = await B.pg.evaluate(() => { const e = document.querySelector("#mmPop .mm-pop"); return e ? {seat:e.classList.contains("seat"), w:Math.round(e.getBoundingClientRect().width)} : null; });
     ok(picker.n === 30 && picker.w <= 393 && /Dylan$/.test(mmB.trim()) && mmAt && mmAt.seat && mmAt.w <= 140, "Memes: 30 to pick from in any game; one Dylan sends pops up small over his seat on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60), mmAt, db:Object.values(fb.root.parties || {}).map(p => p.mm), toast:mmToast}));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
+    // Poker against bots: all on the phone, a hand plays through to the next one, nothing goes to the database
+    await A.pg.click("#gmBots"); await A.pg.waitForTimeout(400);
+    await A.pg.click("[data-pkn='1']"); await A.pg.click("#pkDeal");
+    let pkb = 0;
+    for (let i = 0; i < 120 && pkb < 2; i++){
+      await A.pg.waitForTimeout(400);
+      if (await A.pg.$("#gmRules")) await A.pg.click("#gmRulesOk");
+      const c = await A.pg.$("#pkCall:not([disabled])"); if (c) await c.click().catch(() => {});
+      pkb = await A.pg.evaluate(() => PK && PK.local ? PK.n : 0);
+    }
+    const pkBot = await A.pg.evaluate(() => ({n:PK.n, sum:Object.values(PK.tab.stacks).reduce((a, b) => a + b, 0), seats:PK.tab.seats.length, w:document.documentElement.scrollWidth,
+      seen:document.querySelectorAll("#gmBox .pk-seat").length, title:document.querySelector("#gm-t").textContent}));
+    const pkDb = Object.keys((fb.root.poker || {})).filter(k => /^local/.test(k)).length;
+    ok(pkBot.n >= 2 && pkBot.sum === 400 && pkBot.seats === 2 && pkBot.w <= 393 && /practice/.test(pkBot.title) && pkDb === 0, "Poker against bots: a hand plays through on the phone alone, tokens kept, nothing sent to the database " + JSON.stringify({pkBot, pkDb}));
+    await leave(A); await A.pg.waitForTimeout(500);
     // Guess the price, on your own: a researched price, your guess, the real one
     await A.pg.click('#pageview [data-game="price"]'); await A.pg.waitForTimeout(500);
     if (await A.pg.$("#gmRules")) await A.pg.click("#gmRulesOk");

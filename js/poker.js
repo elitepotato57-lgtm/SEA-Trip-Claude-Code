@@ -115,7 +115,9 @@ function pkListen(path, cb){
 /* ---------- this phone's secrets for a hand: kept on the phone, so a reopened app carries on where it was ---------- */
 const pkCtx = n => `${PK.pid}:${PK.k}:${n}`;
 const pkLsKey = (what, n) => `pk-${what}:${PK.pid}:${PK.k}${n != null ? ":" + n : ""}`;
-function pkSecrets(n, make){
+function pkSecrets(n, make, u){
+  const P = PK;
+  if (P.local){ const k = (u || P.me) + ":" + n; if (!P.secs[k] && make) P.secs[k] = pkKeygen(pkCtx(n) + ":" + (u || P.me)); return P.secs[k] || null; }
   const key = pkLsKey("sec", n), v = lsGet(key, null);
   if (v && v.x && v.sd && v.pub) try { return {x:pkScalarOf(v.x), sd:pkUnb64(v.sd), pub:v.pub}; } catch(e){}
   if (!make) return null;
@@ -136,7 +138,8 @@ function pkTidy(){
 }
 const pkSort = entries => Object.entries(entries || {}).filter(([, e]) => e && typeof e === "object").sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 function pkSave(n, tab){
-  const P = PK, tx = JSON.stringify(tab);
+  const P = PK; if (P.local) return;
+  const tx = JSON.stringify(tab);
   lsSet(pkLsKey("at"), {n, tab:tx, at:Date.now()});
   frDb("PUT", `poker/${P.pid}/${P.k}/t/${P.me}`, {n, tab:tx}).catch(() => {});
 }
@@ -156,6 +159,13 @@ function pkBoot(ctx, k, cfg){
     fx:new Map(), ui:{raise:false, v:0, menu:false, added:0}, busy:"", loading:true, msg:"", recorded:false, ticks:0, timer:0, warned:false};
   const P = PK;
   P.timer = setInterval(pkTick, 1000);
+  // practice against bots: the whole table is on this phone (no database), the bots are played by this phone
+  if (ctx.local){
+    Object.assign(P, {local:true, bots:Object.keys(ctx.party.m).filter(u => u !== ctx.me), secs:{}, logs:{}, subs:{}, seq:0, botAt:{}, boardAsked:true});
+    P.n = 1; P.tab = pkTab0(P.cfg); P.loading = false; P.live = pkHand(1, P.tab);
+    setTimeout(() => { if (PK === P) pkUpdate(); }, 0);
+    return;
+  }
   pkTidy();
   if (ctx.party.h === ctx.me && k > 1) frDb("DELETE", `poker/${ctx.pid}/${k - 1}`).catch(() => {});
   const go = () => pkCatchUp().catch(() => {
@@ -206,7 +216,7 @@ function pkHand(n, tab){
   ck.onDone = () => { if (PK === P) pkUpdate(); };
   H.s = pkReplay(tab, P.cfg, [], ck);
   // a finished game never changes again, so there's nothing to follow
-  if (!pkGameOver(tab, P.cfg)) H.stop = pkListen(`poker/${P.pid}/${P.k}/h/${n}`, (data, added, live) => {
+  if (!pkGameOver(tab, P.cfg)) H.stop = (P.local ? pkLocListen : pkListen)(`poker/${P.pid}/${P.k}/h/${n}`, (data, added, live) => {
     if (PK !== P) return;
     const now = Date.now();
     for (const k of added) pkClock(k, data[k], now, live);
@@ -243,8 +253,7 @@ function pkUpdate(){
     P.showUntil = Date.now() + (!shown ? 0 : s.res && s.res.showdown ? 5500 : 3500);
     const n = H.n + 1, next = s.next;
     pkSave(n, next);
-    if (pkGameOver(next, P.cfg)) pkRecord(next);
-    pkBoardSave(next);
+    if (!P.local){ if (pkGameOver(next, P.cfg)) pkRecord(next); pkBoardSave(next); }
     // a few seconds to say something to the table (Yikes lad, gg…)
     if (shown && s.parts.includes(P.me)){ P.quickUntil = Date.now() + 12e3; P.quickN = H.n; }
     P.n = n; P.tab = next; P.ui.raise = false; P.pre = null;
@@ -254,6 +263,7 @@ function pkUpdate(){
     return;
   }
   pkAuto();
+  if (P.local) pkBots();
   pkPre();
   pkRender();
 }
@@ -276,12 +286,13 @@ function pkAuto(){
   if (m) pkSend(m, "auto:" + m.a + (m.r || ""));
 }
 // add an entry to a hand's log (each kind once: again only if it didn't get through, or never turned up)
-async function pkSend(e, key, n){
+async function pkSend(e, key, n, u){
   const P = PK; if (!P) return;
   if (n == null) n = P.n;
-  const k = n + ":" + key, now = Date.now();
+  const k = n + ":" + (u ? u + ":" : "") + key, now = Date.now();
   if ((P.sent[k] || 0) > now) return;
   P.sent[k] = now + 60e3;
+  if (P.local){ pkLocAdd(n, Object.assign({}, e, {u:u || P.me, t:now})); P.sent[k] = now + (/^watch/.test(key) ? 20e3 : 30e3); return; }
   try {
     const t0 = Date.now(), r = await frDb("POST", `poker/${P.pid}/${P.k}/h/${n}`, Object.assign({}, e, {u:P.me, t:{".sv":"timestamp"}})), t1 = Date.now();
     if (r && r.name){
@@ -309,8 +320,109 @@ function pkTick(){
   const H = P.live; if (P.loading || !H || !H.s || !H.loaded) return;
   const s = H.s, w = pkWatch(s, pkNow(), P.me);
   if (w) pkSend(w, `watch:${s.stage}:${s.street}:${s.tLast}`);
+  // practice: a bot keeps the time on you, as the others' phones would
+  else if (P.local) for (const b of P.bots){ const wb = pkWatch(s, Date.now(), b); if (wb){ pkSend(wb, `watch:${s.stage}:${s.street}:${s.tLast}`, H.n, b); break; } }
   if (P.ticks % 3 === 0) pkRender();
 }
+/* ---------- practice against bots (Dylan, 19 Dec 2026): the table, the shuffles and the bots all on this phone ---------- */
+const PK_BOT_NAMES = ["Gecko", "Monkey", "Hornbill", "Turtle", "Parrot", "Crab", "Gibbon"];
+// a hand's log kept in memory; whoever follows it hears about new entries a moment later (like the database would)
+function pkLocListen(path, cb){
+  const P = PK, n = +path.split("/").pop(), log = P.logs[n] || (P.logs[n] = {}), subs = P.subs[n] || (P.subs[n] = []);
+  const sub = {cb, on:true}; subs.push(sub);
+  setTimeout(() => { if (sub.on) cb(log, Object.keys(log), false); }, 0);
+  const off = () => { sub.on = false; };
+  off.kick = () => {};
+  return off;
+}
+function pkLocAdd(n, e){
+  const P = PK, log = P.logs[n] || (P.logs[n] = {}), key = "-L" + String(P.seq++).padStart(8, "0");
+  log[key] = e;
+  setTimeout(() => { if (PK !== P) return; for (const sub of P.subs[n] || []) if (sub.on) sub.cb(log, [key], true); }, 0);
+}
+// how good a bot's hand is, 0 to 1: before the flop from its two cards, after it from the best five (a hand that's all on the board counts for little)
+function pkBotStrength(hole, board){
+  if (board.length < 3){
+    const [a, b] = hole.map(c => c >> 2).sort((x, y) => y - x), suited = (hole[0] & 3) === (hole[1] & 3);
+    return a === b ? 0.5 + a / 24 : Math.min(0.95, (a + b) / 24 + (suited ? 0.05 : 0) + (a - b === 1 ? 0.03 : 0));
+  }
+  const cat = pkBest(hole.concat(board)).cat;
+  if (board.length >= 5 && pkBest(board).cat >= cat) return 0.25;
+  return [0.2, 0.5, 0.68, 0.78, 0.83, 0.87, 0.93, 0.97, 1][cat];
+}
+// what a bot does on its turn: [a, raise to]; bets with good hands, calls when the price is right, bluffs now and then
+function pkBotPick(s, u, hole, rnd = Math.random){
+  const L = pkLegal(s, u), str = pkBotStrength(hole, s.cards || []), r = rnd();
+  const pot = s.pot || Object.values(s.put || {}).reduce((a, b) => a + b, 0);      // everything in the middle, this round's bets too
+  if (L.raise && ((str > 0.75 && r < 0.6) || (str > 0.55 && r < 0.18) || r < 0.04)){
+    if (str > 0.95 && rnd() < 0.3) return ["r", L.maxTo];
+    const to = s.curBet + Math.max(s.minRaise || PK_BB, Math.round(pot * (0.5 + rnd() * 0.5) / PK_BB) * PK_BB);
+    return ["r", Math.max(L.minTo, Math.min(L.maxTo, to))];
+  }
+  if (L.check) return ["x"];
+  const odds = L.call / (pot + L.call);
+  if (str >= odds + 0.15 || (L.call <= PK_BB && str > 0.3) || rnd() < 0.08) return ["c"];
+  return ["f"];
+}
+// every update: each bot does what its phone would do by itself, and takes its turn after a second or so
+function pkBots(){
+  const P = PK, H = P.live, s = H.s, n = H.n;
+  if (!H.loaded || !s || s.over || pkGameOver(H.tab, P.cfg)) return;
+  for (const b of P.bots){
+    if (!(s.dealIn.includes(b) || s.parts.includes(b))) continue;
+    if ((s.stage === "shuffle" || s.stage === "deal") && (P.sent[`${n}:${b}:auto:${s.stage === "shuffle" ? "s" : "d"}`] || 0) > Date.now()) continue;
+    const sec = pkSecrets(n, true, b);
+    let m = null;
+    try { m = pkMyMove(s, b, sec, H.ck); } catch(e){ console.error(e); }
+    if (m){ pkSend(m, "auto:" + m.a + (m.r || ""), n, b); continue; }
+    const at = `${n}:${s.street}:${s.log.length}`;
+    if (s.stage === "bet" && s.toAct === b && P.botAt[b] !== at){
+      P.botAt[b] = at;
+      setTimeout(() => {
+        const H2 = PK === P && P.live; if (!H2 || H2.n !== n) return;
+        const s2 = H2.s; if (!s2 || s2.stage !== "bet" || s2.toAct !== b || `${n}:${s2.street}:${s2.log.length}` !== at) return;
+        const hole = H2.ck.mine(s2, b, sec.x); if (!hole) return;
+        const [a, v] = pkBotPick(s2, b, hole), e = pkDecide(s2, b, a, v, sec) || pkDecide(s2, b, pkLegal(s2, b).check ? "x" : "f", 0, sec);
+        if (e) pkSend(e, `act:${s2.street}:${s2.log.length}`, n, b);
+      }, 700 + Math.random() * 900);
+    }
+  }
+}
+// Friends › Play › Practise against bots: pick how many, then deal (no friends, no signal and no Firebase needed)
+function openPokerBots(){
+  const c = lsGet("pk-bots", null) || {bots:3, buy:100};
+  const head = `<div class="sheet-head"><div><h2 id="gm-t">🤖 Poker practice</h2><div class="note">Against bots, on this phone only</div></div>
+      <div class="row gm-headbtns"><button class="icon-btn gm-help" type="button" id="gmHelp" aria-label="How to play">?</button><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div></div>`;
+  gmEnd(); gmCache = {};
+  const pid = "local" + Date.now().toString(36);
+  openSheet(`${head}<div class="gm" id="gmBox" data-pid="${pid}"></div>`, "gm-t");
+  const box = $("#gmBox"), cfg = {sb:PK_SB};
+  pkBeach(box);
+  $("#gmHelp").onclick = () => gmShowRules("poker", $("#sheetRoot .sheet"));
+  const setup = () => {
+    box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-set pk-panel">
+      <div class="field"><span>How many bots</span><div class="flags">${[1, 2, 3, 4, 5].map(b => `<button class="chip" type="button" data-pkn="${b}" aria-pressed="${b === c.bots}">${b}</button>`).join("")}</div></div>
+      <div class="field"><span>Everyone starts with (blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${b === c.buy}">${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}</div></div>
+      <p class="note">The bots bet with good hands, call when the price is right and bluff now and then. Practice games don’t count on the leaderboard.</p></div>
+      <button class="btn primary wide pk-wood go" type="button" id="pkDeal">Deal (${c.bots + 1} players)</button></div>`;
+    box.querySelectorAll("[data-pkn]").forEach(b => b.onclick = () => { c.bots = +b.dataset.pkn; setup(); });
+    box.querySelectorAll("[data-pkb]").forEach(b => b.onclick = () => { c.buy = +b.dataset.pkb; setup(); });
+    $("#pkDeal").onclick = () => { lsSet("pk-bots", c); deal(); };
+  };
+  const deal = () => {
+    const me = (typeof frMyId === "function" && frMyId()) || "me", m = {[me]:frState().name || "Me"};
+    PK_BOT_NAMES.slice(0, c.bots).forEach((n, i) => m["bot" + (i + 1)] = n);
+    const seats = gmShuffle(Object.keys(m));
+    let party = {g:"poker", h:me, m, k:1, s:{p:seats, c:{host:me, cur:"TOK", sb:PK_SB, dl:PK_DEALERS[S.country] ? S.country : "TH", buy:c.buy * PK_BB, rb:true, seats, b0:gmRand(seats.length), t:Date.now(), pv:PK_PV}}};
+    const ctx = {pid, me, local:true, get party(){ return party; }, put:() => {}, set:() => {},
+      patch:obj => { for (const [k, v] of Object.entries(obj)) party = frSetIn(party, k, v); paint(); }};
+    const paint = () => { const b = $("#gmBox"); if (b && b.dataset.pid === pid) paintPoker(b, ctx, party.s); };
+    gmLockSheet();
+    paint();
+  };
+  setup();
+}
+
 // leaving the table (the X, then Leave): fold now if in a hand, and sit out
 const pkPlaying = () => !!(PK && !PK.loading && PK.live && PK.live.s && PK.live.s.tab.seats.includes(PK.me) && !pkGameOver(PK.live.s.tab, PK.cfg));
 function pkLeaving(){
@@ -486,7 +598,7 @@ function pkRender(){
   pkSounds(H, s, over, winners, order, board, myTurn, fxAge);
   const bar = `<div class="pk-bar"><span>${esc(pkAmt(1, cfg))} / ${esc(pkAmt(2, cfg))} blinds · play tokens</span><span>Hand ${H.n}</span>
       <button class="pk-mb pk-snd" type="button" id="pkSnd" aria-pressed="${pkSndOn()}" aria-label="Sounds ${pkSndOn() ? "on" : "off"}">${pkSndOn() ? "🔊" : "🔇"}</button>
-      ${typeof pkCamBarHTML === "function" ? pkCamBarHTML() : ""}<button class="pk-mb" type="button" id="pkMenu" aria-label="Table menu" aria-haspopup="menu" aria-expanded="${P.ui.menu}">•••</button>${P.ui.menu ? pkMenuHTML(view) : ""}</div>`;
+      ${typeof pkCamBarHTML === "function" && !P.local ? pkCamBarHTML() : ""}<button class="pk-mb" type="button" id="pkMenu" aria-label="Table menu" aria-haspopup="menu" aria-expanded="${P.ui.menu}">•••</button>${P.ui.menu ? pkMenuHTML(view) : ""}</div>`;
   // the game is over: who's up and who's down instead of the table
   if (!over && pkGameOver(view, cfg)){
     $("#pkView", box).innerHTML = bar + pkFinalHTML(view); P.viewKey = "";
@@ -591,7 +703,7 @@ function pkResultText(s, cfg, nameOf){
   return list.length === 1 ? line(list[0], "") : list.map((p, i) => line(p, i ? "Side pot: " : "Main pot: ")).join("<br>");
 }
 // what decides the buttons (anything else changing doesn't redraw them)
-const pkQuickOn = () => { const P = PK; return !!(P && Date.now() < (P.quickUntil || 0) && P.quickSent !== P.quickN); };
+const pkQuickOn = () => { const P = PK; return !!(P && !P.local && Date.now() < (P.quickUntil || 0) && P.quickSent !== P.quickN); };
 function pkActSig(s, H, view, over){
   const P = PK, me = P.me, L = !over && s.stage === "bet" && s.toAct === me ? pkLegal(s, me) : null;
   const pre = !over && pkPreOn(s);
@@ -616,7 +728,7 @@ function pkPre(){
 const pkQuickHTML = () => `<div class="pk-qrow" role="group" aria-label="Say something">${MM_QUICK.map((t, i) => `<button type="button" class="pk-q" data-q="${i}">${esc(t)}</button>`).join("")}</div>`;
 function pkActHTML(s, H, view, over){
   const P = PK, me = P.me, cfg = P.cfg, seated = view.seats.includes(me), quick = seated && pkQuickOn() ? pkQuickHTML() : "";
-  if (!over && pkGameOver(view, cfg)) return `<div class="row pk-row pk-btns"><button class="btn primary pk-wood go" type="button" id="pkAgain">Play again</button><a class="btn pk-wood" href="#tools/friends-play" id="pkTally">Trip tally</a></div>`;
+  if (!over && pkGameOver(view, cfg)) return `<div class="row pk-row pk-btns"><button class="btn primary pk-wood go" type="button" id="pkAgain">Play again</button>${P.local ? "" : `<a class="btn pk-wood" href="#tools/friends-play" id="pkTally">Trip tally</a>`}</div>`;
   if (over){
     const mine = s.stage === "done" && s.parts.includes(me) && !s.shown[me] && !(s.res && s.res.showdown && !s.folded[me]) && !!H.mine;
     const wonByFolds = mine && !(s.res && s.res.showdown) && !s.folded[me];
@@ -665,7 +777,7 @@ function pkMenuHTML(view){
   const P = PK, me = P.me, seated = view.seats.includes(me), host = P.cfg.host === me;
   return `<div class="pk-menu" role="menu">
     ${seated && !view.end ? (view.out[me] ? `<button type="button" role="menuitem" data-pkm="in">Sit back in</button>` : `<button type="button" role="menuitem" data-pkm="out">Sit out from the next hand</button>`) : ""}
-    <button type="button" role="menuitem" data-pkm="board">Leaderboard</button>
+    ${P.local ? "" : `<button type="button" role="menuitem" data-pkm="board">Leaderboard</button>`}
     <button type="button" role="menuitem" data-pkm="ranks">What beats what</button>
     <button type="button" role="menuitem" data-pkm="fair">How the dealing stays fair</button>
     ${host && !pkGameOver(view, P.cfg) ? `<button type="button" role="menuitem" data-pkm="end">End the game after this hand</button>` : ""}</div>`;
@@ -678,8 +790,8 @@ function pkFinalHTML(tab){
   return `<div class="pk-final"><div class="pk-trophy" aria-hidden="true">🏆</div><b>Game over</b>
     <p>${rows.length} players · started with ${esc(pkAmt(cfg.buy, cfg))} each</p>
     <ol>${rows.map((r, i) => `<li class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${frAvatar(r.u, 28, (P.ctx.party.m || {})[r.u])}<span>${i === 0 && r.net > 0 ? "👑 " : ""}${gmName(P.ctx, r.u)}</span><span>${esc(pkSigned(r.net, cfg))}${r.buys > 1 ? ` <small>(${r.buys} buy-ins)</small>` : ""}</span></li>`).join("")}</ol>
-    <p class="note">Play tokens: nobody owes anybody anything.</p></div>
-    <div class="pk-panel" id="pkBoard">${pkBoardHTML(uids, P.ctx)}</div>`;
+    <p class="note">${P.local ? "Practice against bots: it doesn’t count on the leaderboard." : "Play tokens: nobody owes anybody anything."}</p></div>
+    ${P.local ? "" : `<div class="pk-panel" id="pkBoard">${pkBoardHTML(uids, P.ctx)}</div>`}`;
 }
 const pkTable = a => pkSend({a}, `table:${a}:${Date.now()}`);
 function pkBindTable(){
@@ -794,7 +906,7 @@ function pkAgain(){
   let seats = tab.seats.filter(u => !tab.out[u]); if (seats.length < 2) seats = tab.seats.slice();
   seats = gmShuffle(seats).slice(0, PK_SEATS);
   pkStop(); gmCache = {};
-  ctx.patch({k:k + 1, s:{p:seats, c:Object.assign({}, cfg, {seats, b0:gmRand(seats.length), t:{".sv":"timestamp"}})}});
+  ctx.patch({k:k + 1, s:{p:seats, c:Object.assign({}, cfg, {seats, b0:gmRand(seats.length), t:ctx.local ? Date.now() : {".sv":"timestamp"}})}});
 }
 
 /* ---------- help: what beats what, and how the dealing stays fair ---------- */
