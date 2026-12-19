@@ -308,6 +308,9 @@ Everything that changes sits on top in the mockups' own pixels, so it lines up w
   numbers for matched or short. The 😂 memes now work in practice games too, on the phone only.
 - **More players**: a layout for each number of players (up to 8, plus watching a full table), with seats, bets and the pot smaller on a
   crowded table, laid out and measured so nothing covers anything even with every seat betting 🪙1,000.
+- **The end of a hand**: the cards players turn over fan out over their own circle, so they never cover the board or the next seat.
+  The WINNER ribbon hangs at the top of the table as in the mockup when it covers nobody but the winner; when it would hide someone
+  else's name and tokens (a bigger table, or a winner at the side), it hangs lower down the felt instead, where no seat reaches.
 - **Taller phones**: the table stays at the top and the tray at the bottom with sand between (the Chang and the ashtray stand on the
   sand by the tray); the lobby shows the tray too.
 - **The Chang**: a real brand, fine for the trip, but it must come out before any App Store release.

@@ -133,7 +133,9 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   if the bet changes). Raise: the mockup's **raise board**: Min / 2x / 3x / All in (`pkRaiseQ`: 2x and 3x of the bet, or of the big
   blind), − and + a big blind, and a slider along it (`#pkR` role=slider, pointer drag, square-root scale, snaps to the big blind; the first
   tab that matches lights up). Bets green when matched, amber when short; chips fly seat → bet → pot (`swept`) → winner, with the WINNER
-  ribbon (the hand's cards in the order you'd say them, `pkFiveOrder`) and sparks; the pot is a pile that grows (`pkPotPile`); a fold
+  ribbon (the hand's cards in the order you'd say them, `pkFiveOrder`; at the top as in the mockup only where it covers nobody but
+  the winners, else lower down the felt: `pkWinY`, `PK_WIN_Y`) and sparks; cards shown at the end fan out over the player's own circle
+  (never over the board or a neighbour); the pot is a pile that grows (`pkPotPile`); a fold
   winner gets **Show / Hide** with a bar running down. Sounds made on the phone (`pkSnd`, Web Audio; 🔊 beside Hand in practice, in the
   ••• menu with friends, where the bar's slot is the camera, then the microphone mute; `pk-snd`; woken by the first tap). The lobby shows
   the empty tray, the Chang and the ashtray too (`:has(.pk-lobby)`). After a hand, **quick lines** (`MM_QUICK`: Yikes lad, Get fucked, Shit, gg, Neil deal) for 12 s, sent

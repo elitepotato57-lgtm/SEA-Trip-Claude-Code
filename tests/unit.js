@@ -1034,6 +1034,18 @@ test("poker: play tokens (Dylan, 19 Dec 2026): short on the table (🪙995k, �
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) ok(Math.hypot(sp[i][0] - sp[j][0], sp[i][1] - sp[j][1]) >= 110 * sc, `${n} others: seats ${i} and ${j}`);
   }
 });
+test("poker: the WINNER ribbon hangs at the top only where it covers nobody but the winners, else lower down where no seat reaches", () => {
+  const [TOP, LOW] = A.PK_WIN_Y, at = (n, won) => A.pkWinY(A.PK_SPOTS[n], A.PK_SEAT_SCALE[n], won);
+  // lower down it never touches a seat, at any table you can sit at (the widest ribbon, and every seat showing its cards)
+  for (let n = 1; n < A.PK_SEATS; n++) A.PK_SPOTS[n].forEach((p, i) => ok(!A.pkSeatHit(p, A.PK_SEAT_SCALE[n], A.pkWinRects(LOW, 400)), `${n} others: seat ${i}`));
+  eq(at(2, () => false), TOP, "two others sit at the sides: the top is free");
+  eq(at(3, i => i === 1), TOP, "the mockup: the player at the top wins, the ribbon covers their own plate");
+  eq(at(3, () => false), LOW, "you win: it would cover the player at the top");
+  eq(at(3, i => i === 0), LOW, "a side player wins");
+  eq(at(1, i => i === 0), TOP); eq(at(1, () => false), LOW);
+  eq(at(4, i => i === 1), LOW, "two at the top: one winning isn't enough"); eq(at(4, i => i === 1 || i === 2), TOP, "a split pot between the two at the top");
+  for (let n = 5; n < A.PK_SEATS; n++) eq(at(n, () => false), LOW, n + " others");
+});
 test("poker: the winner's cards in the order you'd say them (pair first, then high to low; 5 4 3 2 A)", () => {
   const C = t => "23456789TJQKA".indexOf(t[0]) * 4 + "cdhs".indexOf(t[1]), T = cs => cs.map(A.pkCardTxt).join(" ");
   eq(T(A.pkFiveOrder(["4s", "Ks", "4d", "6d", "6c"].map(C), 2)), "6♣ 6♦ 4♦ 4♠ K♠", "two pair: the higher pair, the lower, then the kicker");

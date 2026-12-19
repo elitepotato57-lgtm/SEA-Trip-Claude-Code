@@ -464,6 +464,19 @@ const PK_SPOTS = [[],
   [[88, 745, 206, 804], [112, 545, 185, 672], [215, 390, 230, 515], [378, 322, 378, 445], [541, 390, 526, 515], [644, 545, 571, 672], [668, 745, 550, 804]],
   [[88, 745, 206, 804], [112, 545, 185, 672], [215, 390, 230, 515], [378, 322, 378, 445], [541, 390, 526, 515], [644, 545, 571, 672], [668, 745, 550, 804], [378, 845, 378, 765]]];
 const PK_SEAT_SCALE = [1, 1, 1, 1, .88, .8, .74, .7, .7];
+// where the WINNER ribbon hangs: at the top of the table as in the mockups, where it may cover only the winners' own seats;
+// if it would cover anyone else's, lower down the felt (where "Your turn" goes), which no seat reaches with 7 others or fewer.
+// The ribbon is its board (with the WINNER tab on top) and a tail each side; a seat is its circle, plate and label.
+const PK_WIN_Y = [436, 790];
+function pkWinRects(y, w){ return [[378 - w / 2, y - 68, 378 + w / 2, y + 48], [378 - w / 2 - 40, y - 18, 378 + w / 2 + 40, y + 42]]; }
+function pkSeatHit([x, y], ss, rects){
+  const a = [x - 66 * ss, y - 66 * ss, x + 66 * ss, y + 136 * ss];
+  return rects.some(r => a[0] < r[2] && a[2] > r[0] && a[1] < r[3] && a[3] > r[1]);
+}
+function pkWinY(spots, ss, won){
+  const top = pkWinRects(PK_WIN_Y[0], 420);
+  return spots.every((p, i) => won(i) || !pkSeatHit(p, ss, top)) ? PK_WIN_Y[0] : PK_WIN_Y[1];
+}
 const pkSuitRed = c => (c & 3) === 1 || (c & 3) === 2;
 const pkCardHTML = (c, cls = "", st = "") => c == null || c < 0 ? `<span class="pk-c back ${cls}"${st ? ` style="${st}"` : ""} role="img" aria-label="A card, face down"></span>`
   : `<span class="pk-c ${pkSuitRed(c) ? "red" : ""} ${cls}"${st ? ` style="${st}"` : ""} role="img" aria-label="${esc(pkCardName(c))}" data-r="${pkRankTxt(c)}" data-s="${PK_SUIT[c & 3]}\uFE0E"><b>${pkRankTxt(c)}</b><i>${PK_SUIT[c & 3]}\uFE0E</i></span>`;
@@ -640,11 +653,12 @@ function pkRender(){
     return;
   }
   const win = over ? pkWinInfo(s, cfg, nameOf) : null, msg = pkStatus(s, H, view, over);
+  const winY = win ? pkWinY(others.map(spotOf), ss, i => winners.has(others[i])) : 0;
   const html = `${bar}
     <div class="pk-place${place.length > 11 ? " long" : ""}" style="${pkAt(378, 692)}"><b>${esc(place)}</b><small><i class="pk-orn" aria-hidden="true"></i>♠\uFE0E Hold’em <span>♥\uFE0E</span><i class="pk-orn r" aria-hidden="true"></i></small></div>
     ${pot ? `<div class="pk-pot" style="${pkAt(...PK_POT)}${others.length > 4 ? `;--bs:${ss}` : ""}">${pkPotPile(pot, others.length > 4 ? 2 : others.length === 2 ? 4 : 3)}<b>Pot: ${esc(pkAmtS(pot, cfg))}</b></div>` : ""}
     <div class="pk-board">${shuffling ? `<div class="pk-shufw" style="${pkAt(378, PK_BOARD_Y)}">${pkDeckAnim()}</div>` : board.map((c, i) => c == null ? "" : (st => pkCardHTML(c, (winFive.has(c) ? "hl" : "") + (st ? " new" : ""), `${pkAt(PK_SLOTS[i], PK_BOARD_Y)}${st ? ";" + st : ""}`))(fx("b" + i, boardK(i) + FLY - 0.08, 0.4))).join("")}</div>
-    ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, 436)};${fx("win", 0.7, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
+    ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${winY === PK_WIN_Y[1] ? " low" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, winY)};${fx("win", 0.7, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
       : myTurn ? `<div class="pk-msg pk-yt" style="${pkAt(378, 784)};${fx("yt" + s.street + ":" + s.log.length, 0, 0.5)}" aria-live="polite">Your turn</div>`
       : `<div class="pk-msg${over && winners.has(me) ? " good" : ""}" style="${pkAt(378, 784)}" aria-live="polite">${msg}${waiting}</div>`}
     ${others.map((u, i) => seatHTML(u, spots[i] || [378, 640])).join("")}

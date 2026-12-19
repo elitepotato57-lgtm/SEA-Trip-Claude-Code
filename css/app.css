@@ -1306,11 +1306,11 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-seat.r .pk-hole{left:auto;right:calc(32 * var(--u));flex-direction:row-reverse}
 .pk-seat.r .pk-hole .pk-c:first-child{rotate:-4deg}
 .pk-seat.r .pk-hole .pk-c+.pk-c{margin:0 calc(-34 * var(--u)) 0 0;rotate:-14deg}
-.pk-hole.open{z-index:6;top:calc(-34 * var(--u))}
-.pk-hole.open .pk-c{width:calc(54 * var(--u));height:calc(66 * var(--u))}
-.pk-hole.open .pk-c:first-child{rotate:-5deg}
-.pk-hole.open .pk-c+.pk-c{margin-left:calc(-10 * var(--u));rotate:6deg;translate:0 0}
-.pk-seat.r .pk-hole.open .pk-c+.pk-c{margin:0 calc(-10 * var(--u)) 0 0;rotate:-6deg}
+/* cards turned over at the end of a hand fan out over the player's own circle, so they never cover the board or a neighbour */
+.pk-hole.open,.pk-seat.r .pk-hole.open{z-index:6;left:calc(-45 * var(--u));right:auto;top:calc(-58 * var(--u));flex-direction:row}
+.pk-hole.open .pk-c{width:calc(50 * var(--u));height:calc(70 * var(--u))}
+.pk-hole.open .pk-c:first-child,.pk-seat.r .pk-hole.open .pk-c:first-child{rotate:-6deg}
+.pk-hole.open .pk-c+.pk-c,.pk-seat.r .pk-hole.open .pk-c+.pk-c{margin:0 0 0 calc(-10 * var(--u));rotate:6deg;translate:0 0}
 /* bets and the pot: the mockups' chips with the amount on a dark pill (green once a bet matches the biggest, amber while short) */
 .pk-bet,.pk-pot{position:absolute;z-index:3;display:flex;align-items:center;transform:translate(-50%,-50%) scale(var(--bs,1));pointer-events:none}
 .pk-chip1,.pk-stack i,.pk-pile.l1{display:block;flex:none;width:calc(44 * var(--u));height:calc(51 * var(--u));background:url(../img/poker/chip.webp) center/100% 100% no-repeat}
@@ -1383,6 +1383,7 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-win small{position:absolute;left:50%;top:calc(-22 * var(--u));transform:translateX(-50%);margin:0;padding:calc(5 * var(--u)) calc(18 * var(--u));border-radius:calc(8 * var(--u));
   background:linear-gradient(180deg,#80532F,#5A3818);border:calc(2.5 * var(--u)) solid #3E2511;font:900 calc(20 * var(--u))/1.1 var(--pk-round);letter-spacing:.06em;text-transform:uppercase;color:#FFE6A8;white-space:nowrap}
 .pk-win b{display:block;font:900 calc(30 * var(--u))/1.15 var(--pk-round);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
+.pk-msg.pk-win.low{max-width:calc(400 * var(--u))}
 .pk-win.long b{font-size:calc(26 * var(--u))}
 .pk-win.xl b{font-size:calc(22 * var(--u))}
 .pk-win span{display:block;margin-top:calc(4 * var(--u));font:800 calc(18 * var(--u))/1.25 var(--font),system-ui,sans-serif;text-transform:uppercase;color:#FFE2B0}
