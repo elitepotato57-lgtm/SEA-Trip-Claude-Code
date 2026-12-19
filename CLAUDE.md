@@ -90,24 +90,24 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   only uses rounds with a photo (`gpPhoto`; journeys show the destination's photo and the distance) and keeps a half-typed guess across
   redraws; every photo is loaded at the start (`gmPreload`). "Where in SEA". The Trip tally is for the people in a split-costs group,
   with the group's shared forfeit (`groups/{gid}/ff`).
-- **Poker** (Dylan, 18 Dec 2026; first in Friends › Play, for everyone): Texas Hold'em, no limit, 2-8 players (`PK_SEATS`), play money in the
-  local currency. `js/poker-core.js` is the engine (pure, tested by `tests/poker.js`, which unit.js runs in its first pass): rules, side pots,
+- **Poker** (Dylan, 18 Dec 2026; first in Friends › Play, for everyone): Texas Hold'em, no limit, 2-8 players (`PK_SEATS`), **play tokens** (🪙,
+  blinds 5/10, `PK_TOKEN`/`PK_SB`; Dylan scrapped the local money on 19 Dec 2026). `js/poker-core.js` is the engine (pure, tested by `tests/poker.js`, which unit.js runs in its first pass): rules, side pots,
   hand ranking (`pkBest`), and **fair dealing with no dealer** (mental poker): every phone shuffles once from its own seed and the cards are
   EC ElGamal on secp256k1 under the joint key of all phones (card c = (c+1)·G, Schnorr key proofs); your two cards open only on your phone,
   the board for everyone at once; afterwards secrets are revealed and every phone checks every shuffle and share (`pkChecker`, a step at a
   time). Folded cards are never shown. A hand is an add-only log `poker/{pid}/{k}/h/{n}/{pushId}` `{u,a,t: server time,…}` replayed by
   `pkReplay` on every phone (a finished game is frozen); `poker/{pid}/{k}/t/{uid}` `{n,tab}` notes let a phone catch up; the host's choice
-  is the party's `s.c` `{host,cur,sb,buy,rb,seats,b0,t,pv}` (`PK_PV` must match). Stalls: a minute per turn (`pkTurnMs`: 15 s for someone
-  already timed out that hand), then checked or folded and sat out; quiet phones lose what they put in; a cheat is named and forfeits.
-  `js/poker.js` is the table (felt, wood rail, seats round it from `PK_SPOTS` anchored on the picture, each with where its bet goes,
-  measured so nothing covers anything with every seat betting; `many` = smaller board cards at 4+; the pot under the board; amounts on
-  the table are short, `pkAmtS`: ₫995k, ₫1.25M, RM103, in full on the buttons, your own stack and the results),
-  the lobby (money `PK_CURS`, `PK_STAKES`, buy-in `PK_BUYS`, rebuys), `pkListen` (stream + small `startAt` polls; `kick` after a post),
+  is the party's `s.c` `{host,cur:"TOK",sb,dl,buy,rb,seats,b0,t,pv}` (`PK_PV` must match, now 2). Stalls: 15 s a turn (`PK_TURN_MS`, as in the
+  apps Dylan sent; `pkTurnMs`), then checked or folded and sat out; quiet phones lose what they put in; a cheat is named and forfeits.
+  `js/poker.js` is the table (seats round it from `PK_SPOTS` anchored on the picture, each with where its bet goes, measured with
+  the scratch geometry check so little covers anything with every seat betting; `many` = 3+ others (smaller board, 48 px faces), `lots` = 5+
+  (44 px, bets without chip icons, bubbles without amounts); amounts on the table are short, `pkAmtS`: 🪙995k, 🪙1.25M, in full on the
+  buttons, your own stack and the results), the lobby (buy-in `PK_BUYS` or typed, rebuys, the leaderboard), `pkListen` (stream + small `startAt` polls; `kick` after a post),
   buttons that grey out until a move comes back (`P.busy`), the final standings and Play again (the host's phone deletes the last game).
   The Firebase rules check every entry (`poker` in database.rules.json, mirrored in tests/fakefirebase.js).
   Added 19 Dec 2026 (Dylan): the host can type **their own buy-in** (`pkBuyChips`, 10 to 1,000 big blinds); **raise chips** in the table's
-  money (`pkTrayHTML`: 1/5/25/100/500 big blinds, made-up casino chips like ฿250 or ₫5M) add to the slider; a **dealer** at the bottom of
-  the table, the money's national animal (`PK_DEALERS`: elephant, water buffalo, kouprey, tiger, lion, Komodo dragon…; emoji with a bow
+  tokens (`pkTrayHTML`: 1/5/25/100/500 big blinds) add to the slider; a **dealer** at the bottom of
+  the table, the national animal of the country the host is in (`PK_DEALERS` by country, `cfg.dl`, `pkDealer`: elephant, water buffalo, kouprey, tiger, lion, Komodo dragon…; emoji with a bow
   tie), which deals cards that fly to each seat and the board and cheers the winner; animations are timed from when the phone first saw
   the event (`fx` in `pkRender`), and the table is only redrawn when its HTML changes (`P.viewKey`, delays stripped), so nothing flickers
   and faces keep playing. Your own move shows at once (`H.opt` replayed into `H.sv`, for the screen only; `pkAuto` and the timers use the
@@ -115,9 +115,21 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   mobile networks won't connect: it says so after 3 tries); signalling in `rtc/{pid}` (`on/{uid}` {s,t} every 30 s, `x/{a_b}/{uid}`
   {y,d,s,to,n}: the lower id offers, whole SDP once gathered); faces go in the seat circles (`pkCamPlace` moves the same video elements),
   sound plays from hidden audio elements, a tap shows a face big; leaving the table turns it off.
+  **Beach round** (Dylan, 19 Dec 2026, from two Monopoly Poker recordings and two mockups): the game sheet gets `.pk-beach` (`pkBeach`):
+  jungle and leaves cut from Dylan's mockups (`img/poker/`, precached), sand, an eight-sided wooden table with a rope and a linen top
+  (`.pk-railw`/`.pk-rail`/`.pk-rope`/`.pk-felt`, clip-path), the dealer in a wooden medallion with crossed oars, wooden Fold (red) /
+  Check-Call (orange) / Raise (gold) buttons; Fold is always offered on your turn (blinds too). Whose turn: the seat grows and glows, a ring
+  green → yellow → red and the seconds (`pkSecs`, every tick without a redraw). Not your turn: **pre-moves** Check/Fold, Call x, Call any
+  (`P.pre`, `pkPre` after each update; Call x drops if the bet changes). Raise: an **upright slider** (`#pkR` role=slider, pointer drag,
+  square-root scale, snaps to the big blind) with All in / Pot / ½ Pot / Min and the chips. Bets green when matched, amber when short; folded
+  seats grey with a stamp; chips fly seat → bet → pot (`swept`) → winner, with a WINNER ribbon and sparks; the pot is a pile that grows
+  (`pkPotPile`); a fold winner gets **Show / Hide** with a bar running down. Sounds made on the phone (`pkSnd`, Web Audio; 🔊 in the bar,
+  `pk-snd`; woken by the first tap). After a hand, **quick lines** (`MM_QUICK`: Yikes lad, Get fucked, Shit, gg, Neil deal) for 12 s, sent
+  like memes (`q0`–`q4`). **Leaderboard**: `pkboard/{uid}/{pid_k}` `{n: tokens up or down in that game, t}`, each phone writes its own after
+  every hand (`pkBoardSave`), read whole (`pkBoardLoad`, 30 s cache), in the lobby, the ••• menu and the final screen.
 - **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 30 public-domain paintings (Wikimedia Commons and the Met's open access), cropped square to 400 px in
   `img/memes/` (`MEMES`: id, label `n`, top/bottom caption `t`/`b` in meme letters drawn by CSS, painting `art`). The 😂 button in every
-  game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s with the sender's name
+  game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s, small, just above the sender's seat or picture (`mmSpot`; else under the header), with their name
   (`mmCheck` from the party listener, `mmFresh`: only newer than seen, never your own, nothing old when a game opens). One per 3 s.
   The pictures are cache-first in `sea-trip-media-v1` (kept across updates) and fetched one by one when a game opens (`mmPreload`).
 - Activities on the map open a row of sections like Essentials (`ui.doKinds`, `CHIPS.cool` with `kinds`), including **Boozas** (id `boozer`, no explainer toast): bars,

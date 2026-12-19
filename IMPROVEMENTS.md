@@ -289,6 +289,31 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker on the beach: tokens, a leaderboard, timers, pre-moves, an upright slider, sounds (19 Dec 2026)
+Dylan's list, based on two Monopoly Poker recordings and two mockups of a beach table, for everyone:
+- **The look**: the whole game is on a jungle beach: jungle and leaves cut from Dylan's own mockups at the top, sand below, an
+  eight-sided wooden table with a rope and a linen top, wooden name plates, the dealer animal in a wooden medallion with crossed oars,
+  and wooden buttons (Fold red, Check/Call orange, Raise gold). Bigger numbers everywhere.
+- **Play tokens, not money**: 🪙, blinds of 5 and 10; buy-ins of 500, 1,000 or 2,000 tokens, or any amount typed. Nothing is owed.
+  The dealer is still the national animal of the country the host is in.
+- **Leaderboard**: everyone's running total up or down over every game they've played (`pkboard/` in Firebase: each phone writes
+  only its own line). In the lobby, the ••• menu and at the end of a game. **Re-publish the Firebase rules.**
+- **Turns**: 15 seconds, like the apps in the videos. Whose turn it is: their picture grows and glows, with a ring running from
+  green to yellow to red and the seconds left. YOUR TURN pops up on your own phone.
+- **Fold on the blinds**: Fold is always there on your turn, even when you could check.
+- **Before your turn**: Check/Fold, Call (this amount) and Call any, ticked ahead and played as soon as it's your go.
+- **Raise**: an upright slider over the side of the table (drag up; slow at the bottom, quicker to all in at the top), All in, Pot,
+  ½ Pot and Min beside it, the amount above, the chips below, then Raise to.
+- **What happened**: a bubble pops for each move; chips slide from a player to their bet, into the pot at the end of each round and
+  across to the winner, with a WINNER ribbon and sparks; bets are green once they match the biggest bet and amber while they're short;
+  folded players go grey with a FOLDED stamp; the pot is a pile of chips that grows with it.
+- **Show / Hide**: win because everyone else folded and you can show your cards or keep them hidden (a bar runs down to the next hand).
+- **Sounds**, made on the phone (no downloads): cards dealt, chips, a knock for check, a swish for fold, a ding for your turn,
+  ticks for the last five seconds, a fanfare for a win. The 🔊 button turns them off.
+- **After each hand**: Yikes lad, Get fucked, Shit, gg or Neil deal, shown over your seat on everyone's phone.
+- **Memes** now pop up small, just above the picture of whoever sent them (at the top of the game in the other games).
+- Bigger faces in the seats (54 px, 48 px at 4-5 players, 44 px at 6-8), with the seat layout measured again for 2 to 8 players.
+
 ## Poker: chips, a dealer, faces, your own buy-in, quicker (19 Dec 2026)
 Dylan's list, for everyone:
 - **Raise with chips**: Raise now shows a tray of casino chips in the table's money (1, 5, 25, 100 and 500 big blinds: ฿10, ฿50,

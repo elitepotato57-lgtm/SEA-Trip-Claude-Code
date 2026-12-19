@@ -801,15 +801,15 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const shot = await target.pg.evaluate(() => ({mine:document.querySelectorAll("#gmBox .sf-grid.small .hit, #gmBox .sf-grid.small .miss").length, myTurn:!!document.querySelector("#gmBox .sf-grid.go")}));
     ok(shot.mine === 1 && shot.myTurn, "the shot lands on the other phone's fleet, and it's their turn " + JSON.stringify(shot));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
-    // Poker: Dylan picks the money and deals; each phone sees only its own two cards; they check it down; both phones agree
+    // Poker: Dylan picks the buy-in in play tokens and deals; each phone sees only its own two cards; they check it down; both phones agree
     await startWith("poker");
-    const lobby = await A.pg.evaluate(() => ({cur:(document.querySelector("#pkCur") || {}).value, deal:!!document.querySelector("#pkDeal:not([disabled])"), sam:/Waiting for the host/.test(document.querySelector("#gmBox").textContent)}));
+    const lobby = await A.pg.evaluate(() => ({beach:!!document.querySelector(".sheet.pk-beach"), board:/Leaderboard/.test((document.querySelector("#pkBoard") || {}).textContent || ""), deal:!!document.querySelector("#pkDeal:not([disabled])"), sam:/Waiting for the host/.test(document.querySelector("#gmBox").textContent)}));
     const lobbyB = await B.pg.evaluate(() => /Waiting for the host/.test((document.querySelector("#gmBox") || {}).textContent || ""));
-    ok(lobby.cur === "THB" && lobby.deal && lobbyB, "Poker: the host picks the money (baht here) and deals; the others wait " + JSON.stringify({lobby, lobbyB}));
-    // the host types their own buy-in: ฿1,500 at ฿5/฿10 is 300 small blinds each
+    ok(lobby.beach && lobby.board && lobby.deal && lobbyB, "Poker: on the beach; the host deals, the others wait; the leaderboard is in the lobby " + JSON.stringify({lobby, lobbyB}));
+    // the host types their own buy-in: 🪙1,500 at 🪙5/🪙10 is 300 small blinds each
     await A.pg.click("#pkOwn"); await A.pg.fill("#pkOwnV", "1500");
     const own = await A.pg.evaluate(() => ({note:document.querySelector("#pkOwnN").textContent, sum:document.querySelector("#pkSum").textContent, dl:document.querySelector(".pk-dlnote").textContent}));
-    ok(/150 big blinds/.test(own.note) && /^฿1,500 of chips each/.test(own.sum) && /Chang the elephant/.test(own.dl), "Poker: your own buy-in amount, and the dealer is Thailand's elephant " + JSON.stringify(own));
+    ok(/150 big blinds/.test(own.note) && /^🪙1,500 of tokens each/.test(own.sum) && /Chang the elephant/.test(own.dl), "Poker: your own buy-in in tokens, and the dealer is Thailand's elephant " + JSON.stringify(own));
     await A.pg.click("#pkDeal");
     const pkState = P => P.pg.evaluate(() => { const H = PK && PK.live, s = H && H.s; if (!s) return null;
       const other = s.parts.find(u => u !== PK.me);
@@ -820,14 +820,23 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     for (let i = 0; i < 60 && !dealt; i++){ await A.pg.waitForTimeout(500); const a = await pkState(A), b = await pkState(B); if (a && b && a.stage === "bet" && b.stage === "bet" && a.mine === 2 && b.mine === 2) dealt = {a, b}; }
     ok(dealt && dealt.a.backs === 2 && dealt.b.backs === 2 && dealt.a.theirs === false && dealt.b.theirs === false && dealt.a.w <= 393,
       "Poker: both phones shuffle and deal; each sees its own two cards and only the backs of the other's, and can't open them " + JSON.stringify(dealt));
-    // the dealer is on the table; whoever's turn it is opens Raise and adds chips from the tray (marked in baht)
-    const turn = (await pkState(A)).toAct ? A : B;
+    // whoever's turn it is can fold (even on a blind), sees the timer, opens Raise and adds chips from the tray; the other has moves to pick ahead
+    const turn = (await pkState(A)).toAct ? A : B, waiter = turn === A ? B : A;
+    const turnUI = await turn.pg.evaluate(() => ({fold:!!document.querySelector("#pkFold"), call:(document.querySelector("#pkCall") || {}).textContent || "", secs:+((document.querySelector(".pk-mine .pk-secs") || {}).textContent || 0), ring:!!document.querySelector(".pk-mine .pk-ring")}));
+    const preUI = await waiter.pg.evaluate(() => [...document.querySelectorAll("#pkAct [data-pre]")].map(b => b.dataset.pre).join());
+    ok(turnUI.fold && /Call 🪙5|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
+      "Poker: your turn has Fold, Check or Call and a 15-second timer; waiting, you can pick Check/Fold, Call or Call any ahead " + JSON.stringify({turnUI, preUI}));
     await turn.pg.click("#pkRaise"); await turn.pg.waitForTimeout(200);
     const tray0 = await turn.pg.evaluate(() => ({chips:[...document.querySelectorAll("#pkAct [data-rc]")].map(b => b.textContent), v:PK.ui.v, dealer:(document.querySelector(".pk-dl") || {}).textContent || ""}));
     await turn.pg.click("#pkAct [data-rc]:nth-child(2)"); await turn.pg.click("#pkAct [data-rc]:nth-child(2)");
-    const tray1 = await turn.pg.evaluate(() => ({v:PK.ui.v, go:document.querySelector("#pkGo").textContent, slider:+document.querySelector("#pkR").value}));
-    ok(tray0.chips.length >= 3 && tray0.chips.every(t => t.startsWith("฿")) && tray0.dealer.includes("🐘") && tray1.v === 2 + 10 + 10 && tray1.slider === tray1.v && /Raise to ฿110/.test(tray1.go),
-      "Poker: the elephant deals; raise chips in baht add up on the slider and the button " + JSON.stringify({tray0, tray1}));
+    const tray1 = await turn.pg.evaluate(() => ({v:PK.ui.v, go:document.querySelector("#pkGo").textContent, slider:+document.querySelector("#pkR").getAttribute("aria-valuenow"), amt:document.querySelector("#pkRamt").textContent}));
+    // the slider stands upright: dragged to the top it's all in
+    const vt = await (await turn.pg.$("#pkR")).boundingBox();
+    await turn.pg.mouse.move(vt.x + vt.width / 2, vt.y + vt.height - 3); await turn.pg.mouse.down(); await turn.pg.mouse.move(vt.x + vt.width / 2, vt.y - 10, {steps:6}); await turn.pg.mouse.up();
+    const tray2 = await turn.pg.evaluate(() => ({v:PK.ui.v, max:pkLegal(PK.live.s, PK.me).maxTo, go:document.querySelector("#pkGo").textContent, tall:document.querySelector("#pkR").getBoundingClientRect().height, w:document.documentElement.scrollWidth}));
+    ok(tray0.chips.length >= 3 && tray0.chips.every(t => t.startsWith("🪙")) && tray0.dealer.includes("🐘") && tray1.v === 2 + 10 + 10 && tray1.slider === tray1.v && /Raise to 🪙110/.test(tray1.go) && tray1.amt === "🪙110"
+      && tray2.v === tray2.max && /all in/.test(tray2.go) && tray2.tall > 120 && tray2.w <= 393,
+      "Poker: the elephant deals; raise chips in tokens add up; the upright slider goes to all in at the top " + JSON.stringify({tray0, tray1, tray2}));
     await turn.pg.click("#pkBack");
     // faces: both turn on the (pretend) camera and microphone; each sees the other's face in their seat and hears them
     for (const P of [A, B]) await P.pg.evaluate(() => pkCamStart());
@@ -855,13 +864,26 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const sum = st => Object.values(st.stacks).reduce((x, y) => x + y, 0);
     ok(res && /\bwins?\b|split/.test(res.a.msg) && /\bwins?\b|split/.test(res.b.msg) && sum(res.a) === 600 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
       "Poker: checked down to a showdown, both phones show who won and the same chips, none made or lost " + JSON.stringify(res && {a:res.a.msg, b:res.b.msg, sa:res.a.stacks, sb:res.b.stacks}));
+    // the leaderboard: each phone has written its own line for this game, and they add up to nothing
+    await A.pg.waitForTimeout(800);
+    const pkLb = Object.values(fb.root.pkboard || {}).map(g => Object.values(g)[0].n);
+    ok(pkLb.length === 2 && pkLb[0] + pkLb[1] === 0 && pkLb.every(n => n % 5 === 0), "Poker: both phones' lines on the leaderboard, in tokens, adding up to nothing " + JSON.stringify(fb.root.pkboard));
+    // after the hand: a quick line from Dylan pops up over his seat on Sam's phone
+    const qa = await A.pg.evaluate(() => { const b = document.querySelector('#pkAct [data-q="3"]'); if (!b) return false; b.click(); return true; });
+    let qB = null;
+    for (let i = 0; i < 20 && !qB; i++){ await B.pg.waitForTimeout(300); qB = await B.pg.evaluate(() => { const e = document.querySelector("#mmPop .mm-pop.quick"); return e ? {t:e.textContent, seat:e.classList.contains("seat")} : null; }); }
+    ok(qa && qB && /^gg/.test(qB.t) && /Dylan/.test(qB.t) && qB.seat, "Poker: after a hand, a quick line (gg) shows over the sender's seat on the other phone " + JSON.stringify({qa, qB}));
+    await B.pg.waitForTimeout(3200);
+    fb.tick(4000);                                                             // the database's clock moves on: the meme is newer than the quick line
     // memes: one sent from a game pops up on the other phone with the sender's name
     await A.pg.click("#gmMeme"); await A.pg.waitForTimeout(500);
     const picker = await A.pg.evaluate(() => ({n:document.querySelectorAll("#mmPick [data-mm]").length, w:document.documentElement.scrollWidth}));
     await A.pg.click("#mmPick [data-mm]");
+    const mmToast = await A.pg.evaluate(() => [...document.querySelectorAll(".toast, #toast")].map(e => e.textContent).join("|"));
     let mmB = "";
     for (let i = 0; i < 20 && !mmB; i++){ await B.pg.waitForTimeout(300); mmB = await B.pg.evaluate(() => (document.querySelector("#mmPop .mm-pop") || {}).textContent || ""); }
-    ok(picker.n === 30 && picker.w <= 393 && /^Dylan sent/.test(mmB.trim()), "Memes: 30 to pick from in any game; one Dylan sends pops up on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60)}));
+    const mmAt = await B.pg.evaluate(() => { const e = document.querySelector("#mmPop .mm-pop"); return e ? {seat:e.classList.contains("seat"), w:Math.round(e.getBoundingClientRect().width)} : null; });
+    ok(picker.n === 30 && picker.w <= 393 && /Dylan$/.test(mmB.trim()) && mmAt && mmAt.seat && mmAt.w <= 140, "Memes: 30 to pick from in any game; one Dylan sends pops up small over his seat on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60), mmAt, db:Object.values(fb.root.parties || {}).map(p => p.mm), toast:mmToast}));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
     // Guess the price, on your own: a researched price, your guess, the real one
     await A.pg.click('#pageview [data-game="price"]'); await A.pg.waitForTimeout(500);

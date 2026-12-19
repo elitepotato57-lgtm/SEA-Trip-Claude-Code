@@ -38,12 +38,14 @@ const MEMES = [
   {id:"nightwatch", n:"The squad", t:"The lads", b:"turning up for game night", art:"The Night Watch · Rembrandt, 1642"},
   {id:"merry", n:"GG", t:"Good game", b:"lads", art:"Merry Company on a Terrace · Jan Steen, about 1670"}
 ];
-const mmById = id => MEMES.find(m => m.id === id);
+// the quick lines after a poker hand (Dylan, 19 Dec 2026) go the same way as a meme, with ids q0 to q4
+const MM_QUICK = ["Yikes lad", "Get fucked", "Shit", "gg", "Neil deal"];
+const mmById = id => /^q\d$/.test(id) && MM_QUICK[+id[1]] ? {id, q:MM_QUICK[+id[1]]} : MEMES.find(m => m.id === id);
 const mmSrc = m => `img/memes/${m.id}.jpg`;
 const memeHTML = (m, cls = "") => `<figure class="mm ${cls}"><img src="${mmSrc(m)}" alt="${esc(m.art)}" decoding="async">${m.t ? `<b class="t">${esc(m.t)}</b>` : ""}${m.b ? `<b class="b">${esc(m.b)}</b>` : ""}</figure>`;
 
 /* ---------- arriving: what's newer than this phone has seen pops up ---------- */
-let mmSeen = {pid:"", at:{}}, mmQueue = [], mmShowing = false, mmLast = 0, mmLoaded = false;
+let mmSeen = {pid:"", at:{}}, mmLast = 0, mmLoaded = false;
 // a game was opened: what's there already doesn't pop up again
 const mmReset = () => { mmSeen = {pid:"", at:{}}; };
 // the memes newer than the ones seen ({uid: time}, updated): [{u, m}], not counting your own (it popped up when you sent it)
@@ -61,7 +63,7 @@ function mmFresh(seen, mm, me){
 function mmCheck(ctx){
   const mm = (ctx.party && ctx.party.mm) || {};
   if (mmSeen.pid !== ctx.pid){ mmSeen = {pid:ctx.pid, at:{}}; mmFresh(mmSeen.at, mm, ctx.me); mmPreload(); return; }
-  for (const x of mmFresh(mmSeen.at, mm, ctx.me)) mmPop(x.m, gmName(ctx, x.u));
+  for (const x of mmFresh(mmSeen.at, mm, ctx.me)) mmPop(x.m, gmName(ctx, x.u), x.u);
 }
 // the pictures, one after another in the background, so a meme pops up at once (and works with poor signal later)
 function mmPreload(){
@@ -70,24 +72,38 @@ function mmPreload(){
   const next = () => { const m = list.shift(); if (!m) return; const im = new Image(); im.decoding = "async"; im.onload = im.onerror = () => setTimeout(next, 120); im.src = mmSrc(m); };
   setTimeout(next, 2500);
 }
-// one at a time; if several arrive together they follow each other (only the latest three are kept)
-function mmPop(m, who){
-  mmQueue.push({m, who});
-  if (mmQueue.length > 3) mmQueue.shift();
-  if (!mmShowing) mmNext();
+// a meme shows small, just above the picture of whoever sent it (their seat at the poker table, Dylan 19 Dec 2026), or
+// small at the top of the game; one at a time per person, and several people's can show together
+const mmBusy = {};
+function mmPop(m, who, u){
+  const k = u || "?", q = mmBusy[k] || (mmBusy[k] = {list:[], on:false});
+  q.list.push({m, who, u});
+  if (q.list.length > 3) q.list.shift();
+  if (!q.on) mmNext(k);
 }
-function mmNext(){
-  const x = mmQueue.shift(); if (!x){ mmShowing = false; return; }
-  mmShowing = true;
+// where it goes: over the sender's seat if it's on screen, else under the game's header
+function mmSpot(u){
+  const sel = u ? `.sheet [data-cu="${CSS.escape(u)}"]` : "";
+  const av = sel ? document.querySelector(sel) : null, r = av && av.getBoundingClientRect();
+  if (r && r.width && r.bottom > 0 && r.top < innerHeight) return {x:r.left + r.width / 2, y:r.top, seat:true};
+  const h = document.querySelector(".sheet .gm-head, .sheet .sheet-head");
+  return {x:innerWidth / 2, y:h ? h.getBoundingClientRect().bottom + 128 : 150, seat:false};
+}
+function mmNext(k){
+  const q = mmBusy[k], x = q && q.list.shift(); if (!x){ if (q) q.on = false; return; }
+  q.on = true;
   let root = document.getElementById("mmPop");
   if (!root){ root = document.createElement("div"); root.id = "mmPop"; document.body.appendChild(root); }
-  root.innerHTML = `<div class="mm-pop" role="status" aria-live="polite"><div class="mm-who">${x.who === "You" ? "You sent" : `${x.who} sent`}</div>${memeHTML(x.m, "big")}<div class="mm-art">${esc(x.m.art)}</div></div>`;
-  const el = root.firstElementChild; if (!el){ mmShowing = false; return; }
+  const sp = mmSpot(x.u), half = x.m.q ? 70 : 64, left = Math.max(8 + half, Math.min(innerWidth - 8 - half, sp.x));
+  const inner = x.m.q ? `<div class="mm-q">${esc(x.m.q)}</div>` : memeHTML(x.m, "small");
+  root.insertAdjacentHTML("beforeend", `<div class="mm-pop ${x.m.q ? "quick" : ""} ${sp.seat ? "seat" : ""}" role="status" aria-live="polite" style="left:${left}px;top:${Math.max(8, sp.y - 6)}px;--tail:${(sp.x - left).toFixed(0)}px">${inner}<div class="mm-who">${x.who === "You" ? "You" : x.who}</div></div>`);
+  const el = root.lastElementChild; if (!el){ q.on = false; return; }
+  if (x.u && typeof pkSnd === "function" && document.querySelector(".pk")) pkSnd(x.m.q ? "chip" : "turn");
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
   let done = false;
-  const close = () => { if (done) return; done = true; el.classList.remove("on"); setTimeout(() => { el.remove(); mmNext(); }, 260); };
+  const close = () => { if (done) return; done = true; el.classList.remove("on"); setTimeout(() => { el.remove(); mmNext(k); }, 260); };
   el.onclick = close;
-  setTimeout(close, 4200);
+  setTimeout(close, x.m.q ? 3500 : 4200);
 }
 
 /* ---------- sending: the picker over the game ---------- */
@@ -109,7 +125,7 @@ async function mmSend(ctx, id){
   if (now - mmLast < 3000){ toast("Give it a few seconds between memes"); return; }
   mmLast = now;
   const p = $("#mmPick"); if (p) p.remove();
-  mmPop(m, "You");
+  mmPop(m, "You", ctx.me);
   try { await frDb("PUT", `parties/${ctx.pid}/mm/${ctx.me}`, {m:id, t:{".sv":"timestamp"}}); }
   catch(e){ toast("That meme didn’t send: check your signal"); }
 }

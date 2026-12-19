@@ -399,9 +399,9 @@ const pkTruth = (deck, x, c) => { const B = deck[c][1]; return pkCardOf(ecAddA(e
    hand); a hand stuck on phones that went quiet is
    called off, and the quiet players lose what they'd put in (so going quiet never saves a losing hand); the rest share it out by
    their cards if every card is known, else equally. A phone caught cheating (or sending broken data) loses what it put in. */
-const PK_PV = 1;              // the dealing protocol's version: phones only play with the same one
+const PK_PV = 2;              // the dealing protocol's version: phones only play with the same one
 const PK_BB = 2;
-const PK_TURN_MS = 60e3;
+const PK_TURN_MS = 15e3;              // 15 s a turn, as in the poker apps Dylan sent (19 Dec 2026)
 const PK_QUIET_MS = 90e3;
 const PK_KEYS_MS = 45e3;
 const PK_GONE_MS = 15e3;

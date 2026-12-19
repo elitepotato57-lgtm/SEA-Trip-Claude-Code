@@ -38,6 +38,7 @@ function makeFake(){
     if (top === "invites") return a === uid;
     if (top === "parties") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
     if (top === "tally") return p.length >= 2;
+    if (top === "pkboard") return true;
     if (top === "poker" || top === "rtc") return p.length >= 2 && get(["parties", a, "m", uid]) !== undefined;
     return false;
   }
@@ -94,6 +95,8 @@ function makeFake(){
       if (get(["parties", a, "m", uid]) !== undefined) return true;
       return p.length === 2 && get(["parties", a]) === undefined && !!val && !!val.m && val.m[uid] !== undefined && !!val.g && !!val.h;
     }
+    // pkboard/{uid}/{pid_k}: the poker leaderboard, each phone's own tokens up or down in each game
+    if (top === "pkboard") return a === uid && p.length === 3 && p[2].length <= 60 && (val == null || (typeof val === "object" && Object.keys(val).sort().join() === "n,t" && typeof val.n === "number" && Math.abs(val.n) <= 1e9 && val.t === now));
     if (top === "tally") return a === uid && p.length >= 2 && (p.length !== 3 || val == null || (typeof val.w === "number" && typeof val.p === "number"));
     if (top === "poker"){
       // poker/{pid}/{k}: only the game's host may clear a finished game; hands are added to, never changed; t/{uid} is each phone's own note

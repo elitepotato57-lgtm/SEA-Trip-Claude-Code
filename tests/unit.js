@@ -1019,32 +1019,43 @@ test("every game has a name, rules and a player range; the order on the Play pag
   A.GAME_ORDER.forEach(id => { const g = A.GAMES[id]; ok(g.n && g.rules.length >= 2 && g.min >= 1 && g.max >= g.min && typeof g.init === "function", id); });
   const s = A.GAMES.dice.init(["a", "b"]); eq(Object.values(s.n), [5, 5]); ok(s.p.includes(s.t));
 });
-test("poker: amounts on the table are short (₫995k, ₫1.25M, RM103), in full elsewhere; every seat has a spot and a spot for its bet", () => {
-  const c = (cur, sb = 1) => ({cur, sb});
-  eq(A.pkAmtS(995000, c("VND")), "₫995k"); eq(A.pkAmtS(2985000, c("VND")), "₫2.99M"); eq(A.pkAmtS(1e6, c("VND")), "₫1M");
-  eq(A.pkAmtS(999900, c("KHR")), "៛1M", "999.9k rounds up to a million"); eq(A.pkAmtS(80e6, c("VND")), "₫80M");
-  eq(A.pkAmtS(9950, c("THB")), "฿9,950"); eq(A.pkAmtS(12500, c("THB")), "฿12.5k"); eq(A.pkAmtS(5, c("THB")), "฿5");
-  eq(A.pkAmtS(205, c("MYR", 0.5)), "RM103"); eq(A.pkAmtS(1, c("MYR", 0.5)), "RM0.50"); eq(A.pkAmtS(398, c("IDR", 2500)), "Rp995k");
-  eq(A.pkAmt(205, c("MYR", 0.5)), "RM 103"); eq(A.pkAmt(597, c("VND", 5000)), "₫2,985,000");
+test("poker: play tokens (Dylan, 19 Dec 2026): short on the table (🪙995k, 🪙1.25M), in full elsewhere; every seat has a spot and a spot for its bet", () => {
+  const c = (sb = 5) => ({cur:"TOK", sb});
+  eq(A.pkAmtS(199000, c()), "🪙995k"); eq(A.pkAmtS(250000, c()), "🪙1.25M"); eq(A.pkAmtS(1990, c()), "🪙9,950"); eq(A.pkAmtS(2500, c()), "🪙12.5k");
+  eq(A.pkAmtS(1, c()), "🪙5"); eq(A.pkAmt(2, c()), "🪙10"); eq(A.pkAmt(200000, c()), "🪙1,000,000");
+  eq(A.pkSigned(39), "+🪙39"); eq(A.pkSigned(-189, c()), "−🪙945"); eq(A.pkSigned(0), "🪙0");
   for (let n = 1; n < A.PK_SEATS; n++){
     eq(A.PK_SPOTS[n].length, n, n + " others");
     for (const p of A.PK_SPOTS[n]) ok(p.length === 4 && p.every(v => v >= 0 && v <= 100), JSON.stringify(p));
   }
 });
-test("poker: a buy-in typed in the money (10 to 1,000 big blinds), the raise chips in the table's money, a dealer for every money", () => {
-  eq(A.pkBuyChips("2500", 5), 500, "฿2,500 at ฿5/฿10 is 500 small blinds"); eq(A.pkBuyChips("2,500", 5), 500);
-  eq(A.pkBuyChips("", 5), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc", 5), 200);
-  eq(A.pkBuyChips("10", 5), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9", 5), 2000, "at most 1,000");
-  eq(A.pkBuyChips("1234567", 5000), 247, "dong rounded to a whole small blind");
-  ok(/250 big blinds/.test(A.pkBuyNote("2500", 5, "THB"))); ok(/least/.test(A.pkBuyNote("10", 5, "THB"))); ok(/most/.test(A.pkBuyNote("99999999", 5, "THB")));
-  ok(/from ฿100 to ฿10,000/.test(A.pkBuyNote("", 5, "THB")), A.pkBuyNote("", 5, "THB"));
+test("poker: a buy-in typed in tokens (10 to 1,000 big blinds), raise chips in tokens, a dealer for every country, a pile that grows with the pot", () => {
+  eq(A.pkBuyChips("2500"), 500, "🪙2,500 at 🪙5/🪙10 is 500 small blinds"); eq(A.pkBuyChips("2,500"), 500);
+  eq(A.pkBuyChips(""), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc"), 200);
+  eq(A.pkBuyChips("10"), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9"), 2000, "at most 1,000"); eq(A.pkBuyChips("1234"), 247, "rounded to a whole small blind");
+  ok(/250 big blinds/.test(A.pkBuyNote("2500"))); ok(/least/.test(A.pkBuyNote("10"))); ok(/most/.test(A.pkBuyNote("99999999")));
+  ok(/from 🪙100 to 🪙10,000/.test(A.pkBuyNote("")), A.pkBuyNote(""));
   const tray = (L, cfg) => [...A.pkTrayHTML(L, cfg).matchAll(/data-rc="(\d+)"[^>]*><span>([^<]+)</g)].map(m => [+m[1], m[2]]);
-  eq(tray({minTo:4, maxTo:2000}, {cur:"THB", sb:5}), [[2, "฿10"], [10, "฿50"], [50, "฿250"], [200, "฿1,000"], [1000, "฿5,000"]]);
-  eq(tray({minTo:4, maxTo:2000}, {cur:"VND", sb:5000}), [[2, "₫10k"], [10, "₫50k"], [50, "₫250k"], [200, "₫1M"], [1000, "₫5M"]]);
-  eq(tray({minTo:4, maxTo:60}, {cur:"MYR", sb:0.5}).map(x => x[1]), ["RM1", "RM5", "RM25"], "only chips that fit what's left");
-  eq(tray({minTo:4, maxTo:4}, {cur:"THB", sb:1}).length, 1, "always one chip");
-  for (const c of A.PK_CURS){ const d = A.PK_DEALERS[c]; ok(d && d.length === 4 && d[0] && d[1] && d[2], c); }
+  eq(tray({minTo:4, maxTo:2000}, {sb:5}), [[2, "🪙10"], [10, "🪙50"], [50, "🪙250"], [200, "🪙1,000"], [1000, "🪙5,000"]]);
+  eq(tray({minTo:4, maxTo:60}, {sb:5}).map(x => x[1]), ["🪙10", "🪙50", "🪙250"], "only chips that fit what's left");
+  eq(tray({minTo:4, maxTo:4}, {sb:5}).length, 1, "always one chip");
+  for (const cc of ["TH", "LA", "VN", "KH", "MY", "SG", "ID"]){ const d = A.PK_DEALERS[cc]; ok(d && d.length === 4 && d[0] && d[1] && d[2], cc); }
+  eq(A.pkDealer({dl:"VN"})[2], "water buffalo"); eq(A.pkDealer({dl:"XX"})[1], "Chang", "anywhere else: Thailand's elephant"); eq(A.pkDealer(null)[1], "Chang");
   ok(!/buddha|temple/i.test(JSON.stringify(A.PK_DEALERS)));
+  const cols = pot => (A.pkPotPile(pot).match(/pk-col/g) || []).length, chips = pot => (A.pkPotPile(pot).match(/<i /g) || []).length;
+  eq(A.pkPotPile(0), ""); ok(cols(2) >= 1 && cols(2000) === 5, "1 to 5 stacks"); ok(chips(3) < chips(60) && chips(60) < chips(6000), "more chips as the pot grows");
+});
+test("poker: the leaderboard adds up every game each person played, best first, with friends who've played", () => {
+  const data = {a:{p1_1:{n:300, t:1}, p2_1:{n:-100, t:2}}, b:{p1_1:{n:-300, t:1}}, c:{p9_1:{n:50, t:3}}, z:{bad:{n:"x"}}};
+  eq(A.pkBoardTotals(data), {a:{n:200, g:2}, b:{n:-300, g:1}, c:{n:50, g:1}, z:{n:0, g:0}});
+  const html = A.pkBoardHTML(["a", "b", "d"], {me:"a", party:{m:{a:"Al", b:"Bo", d:"Di"}}}, data);
+  const rows = [...html.matchAll(/<li class="(\w*)">.*?<span>(.*?)<\/span><small>(.*?)<\/small><b>(.*?)<\/b>/g)].map(m => [m[1], m[2], m[3], m[4]]);
+  eq(rows, [["up", "👑 You", "2 games", "+🪙200"], ["", "Di", "0 games", "🪙0"], ["down", "Bo", "1 game", "−🪙300"]]);
+});
+test("poker: memes and the quick lines after a hand (Yikes lad, gg…) go the same way, ids q0 to q4", () => {
+  eq(A.MM_QUICK, ["Yikes lad", "Get fucked", "Shit", "gg", "Neil deal"]);
+  eq(A.mmById("q4").q, "Neil deal"); eq(A.mmById("q9"), undefined); eq(A.mmById(A.MEMES[0].id).id, A.MEMES[0].id);
+  const seen = {}; eq(A.mmFresh(seen, {a:{m:"q3", t:5}}, "me").map(x => x.m.q), ["gg"]);
 });
 test("Friends aren't on the map until you switch them on; funny mode is off for a new phone", () => {
   eq(A.ui.mapFriends, false); eq(A.frOnMap(), false); eq(A.S_DEFAULTS.funny, false); eq(A.S.funny, false);
@@ -1583,6 +1594,18 @@ test("transport: fares added 23 Nov 2026 are sourced; a flight's lowest-seen far
     test("poker faces: only the people in the game see who has a camera on; each phone writes only its own hello, sized and stamped", () => {
       eq([camOn, camX, camOff], ["ok", "ok", "ok"]); eq(camRead.x[pairK][me2.uid].to, "abc123", JSON.stringify(camRead)); eq((camRead.on[me1.uid] || {}).s, "abc123", JSON.stringify(camRead));
       eq([camPeek, camForge, camAsOther, camBig, camOldClock], [401, 401, 401, 401, 401]);
+    });
+    // the poker leaderboard (pkboard/{uid}/{pid_k}): anyone signed in reads it; each phone writes only its own line, a number, stamped
+    const lbOk = await status(P1.frDb("PUT", `pkboard/${me1.uid}/${pid}_1`, {n:-450, t:{".sv":"timestamp"}}));
+    const lbRead = await P3.frDb("GET", "pkboard").then(v => JSON.parse(JSON.stringify(v)), () => null);
+    const lbForge = await status(P3.frDb("PUT", `pkboard/${me1.uid}/${pid}_1`, {n:99999, t:{".sv":"timestamp"}}));
+    const lbBad = await status(P1.frDb("PUT", `pkboard/${me1.uid}/${pid}_2`, {n:"lots", t:{".sv":"timestamp"}}));
+    const lbExtra = await status(P1.frDb("PUT", `pkboard/${me1.uid}/${pid}_2`, {n:5, t:{".sv":"timestamp"}, x:1}));
+    const lbClock = await status(P1.frDb("PUT", `pkboard/${me1.uid}/${pid}_2`, {n:5, t:5}));
+    const lbHuge = await status(P1.frDb("PUT", `pkboard/${me1.uid}/${pid}_2`, {n:5e9, t:{".sv":"timestamp"}}));
+    test("poker leaderboard: everyone signed in can read it; each phone writes only its own line (a number, stamped by the database)", () => {
+      eq(lbOk, "ok"); eq(lbRead[me1.uid][pid + "_1"].n, -450, JSON.stringify(lbRead));
+      eq([lbForge, lbBad, lbExtra, lbClock, lbHuge], [401, 401, 401, 401, 401]);
     });
     // the Trip tally: your own row only, but everyone signed in can read it; each finished game counts once, games alone don't
     const ctx = {pid, me:me1.uid, party:{g:"c4", k:1, s:st}};

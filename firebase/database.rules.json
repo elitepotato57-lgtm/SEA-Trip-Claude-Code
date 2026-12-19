@@ -171,6 +171,18 @@
         }
       }
     },
+    "pkboard": {
+      ".read": "auth != null",
+      "$uid": {
+        "$g": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['n', 't']) && newData.child('n').isNumber() && newData.child('n').val() >= -1000000000 && newData.child('n').val() <= 1000000000 && newData.child('t').val() === now && $g.length <= 60",
+          "n": {".validate": true},
+          "t": {".validate": true},
+          "$other": {".validate": false}
+        }
+      }
+    },
     "tally": {
       "$uid": {
         ".read": "auth != null",

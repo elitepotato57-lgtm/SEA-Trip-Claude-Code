@@ -220,7 +220,7 @@ async function run(test, ok, eq){
     const cfg = cfgOf(["a", "b"]), tab = A.pkTab0(cfg);
     const d = dealOf([["Kc", "Kd"], ["2c", "7d"]], ["3h", "8s", "Jd", "4c", "9h"]);
     // too early: ignored; after a minute: a (facing the big blind) is folded
-    const s = scripted(tab, cfg, d, [["@", (s, post, wait) => { wait(30e3); post("b", {a:"to"}); }], ["@", (s, post, wait) => { wait(31e3); post("b", {a:"to"}); }],
+    const s = scripted(tab, cfg, d, [["@", (s, post, wait) => { wait(10e3); post("b", {a:"to"}); }], ["@", (s, post, wait) => { wait(6e3); post("b", {a:"to"}); }],
       ["@", (s, post, wait) => { eq(s.waitFor.join(), "b,a"); post("b", {a:"z", x:"1", sd:"1"}); }, "reveal"],
       ["@", (s, post, wait) => { eq(s.waitFor.join(), "a"); wait(5e3); post("b", {a:"v"}); }, "reveal"],
       ["@", (s, post, wait) => { ok(!s.over, "too soon to call it off"); wait(11e3); post("b", {a:"v"}); }, "reveal"]]);
@@ -239,7 +239,7 @@ async function run(test, ok, eq){
       ["c", "x"], ["a", "x"],
       ["@", (s, post, wait) => { eq(s.toAct, "b"); wait(16e3); post("a", {a:"to"}); }],
       ["c", "x"], ["a", "x"]]);
-    eq(left.join(), "60000,15000");
+    eq(left.join(), [A.PK_TURN_MS, 15000].join(), "a turn is 15 s (Dylan, 19 Dec 2026), and 15 s again once timed out");
     eq(s.stage, "done"); ok(s.res.showdown, "b was checked each time, so still in at the end");
     eq(s.log.filter(x => x.a === "to").map(x => x.u + x.st).join(), "b1,b2,b3");
     ok(s.next.out.b, "and sits out the next hand");
