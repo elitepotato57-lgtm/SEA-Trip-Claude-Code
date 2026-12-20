@@ -118,7 +118,9 @@ def field(r, axes=(0, 1)):
 specks = np.clip((field(1) - 1.55) / 0.5, 0, 1) * 0.55
 patches = np.clip((field(4) - 1.1) / 0.8, 0, 1) * 0.18
 streaks = np.clip((blur(rng.normal(0, 1, (CARD_H, CARD_W, 1)).astype(np.float32), 9, (0,))[..., 0] * 3 - 1.2) / 1.2, 0, 1) * 0.2
-wear = np.clip(1 - (1 - specks) * (1 - patches) * (1 - streaks), 0, 0.75)
+# a medium amount (Dylan, 20 Dec 2026: "slightly used" but easy to read): about 40% of the first version's wear
+WEAR = 0.4
+wear = np.clip(1 - (1 - specks) * (1 - patches) * (1 - streaks), 0, 0.75) * WEAR
 save(BLANK, "card-wear.webp", alpha=wear, q=80)
 
 # ---------- the court pictures: Kennard's, in the old colours of the mockup's king, on the worn card ----------

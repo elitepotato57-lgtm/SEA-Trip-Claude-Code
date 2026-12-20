@@ -289,6 +289,12 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: Changs on ice, lighter wear on the cards (20 Dec 2026)
+
+- The two Changs at the bottom left are now **five in an ice bucket at the top left**, level with the dealer's necklace (a
+  galvanised bucket, ice and drops drawn by `tools/poker-ice.py` round the mockup's bottle).
+- The cards' wear is turned down to a medium (40% of before): still slightly used, but every card is easy to read.
+
 ## Poker: the dealer girl, wooden chips, worn cards, Cinzel, sounds, no sitting out (20 Dec 2026)
 
 Dylan's list of eleven, with his pictures (the dealer's ten poses, a wooden chip flipping, the mockup's cards) and a recording:

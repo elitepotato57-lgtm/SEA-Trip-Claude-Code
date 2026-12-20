@@ -123,7 +123,8 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   `python3 tools/poker-art.py` cuts every picture out of them into `img/poker/*.webp` (precached): `jungle` (the beam, jungle, title, the
   😂 ? ✕ boards and the bar's boards), `table` (its own picture with a shadow; its far end rebuilt wider and straight on 20 Dec 2026 so
   the dealer can lean on it; the tiki face is back in the bottom medallion), `tray` (your cards' tray, the medallion and the stack plaque),
-  `sand`, the Chang and the ashtray (its smoke drawn in CSS), the seat ring, disc, plate and D badge, the FOLDED stamp, the wooden buttons
+  `sand`, the Chang (since 20 Dec 2026 only the source for `ice.webp`: five in an ice bucket top left at the dealer's necklace, `.pk-ice`,
+  drawn by `python3 tools/poker-ice.py`) and the ashtray (its smoke drawn in CSS), the seat ring, disc, plate and D badge, the FOLDED stamp, the wooden buttons
   (`btn-fold` walnut, `btn-check` teak, `btn-raise` light oak, `btn-gold`), the raise board and its knob. **20 Dec 2026 (Dylan's list):**
   the table sits much further down (`--dy`: the tray's top minus 994 mockup pixels, at least 150; `pkY` for table points, `pkTA` in the
   tray) with the **dealer** opposite you, leaning on the far rail: a girl in ten poses from Dylan's sheet (`python3 tools/poker-dealer.py`
@@ -134,7 +135,7 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   wooden chip with gold ornament (`python3 tools/poker-chips.py` → `chips.webp` face on, `chips-lie.webp` lying down; picture 0 blank,
   1-14 worth `PK_DENOMS`, the value in gold Cinzel), a stack per bet (`pkStackHTML`, biggest on top), up to three for the pot (`pkPotPile`,
   adds up to it), and each chip that moves flips over in 3D (`pkCoinHTML`). **Cards**: the mockups' worn cream card (`python3
-  tools/poker-cards.py` → `card.webp`, `card-wear.webp` over the ink, `courts.webp`: Adrian Kennard's public-domain J Q K, aged),
+  tools/poker-cards.py` → `card.webp`, `card-wear.webp` over the ink, `WEAR` 0.4: slightly used but easy to read, `courts.webp`: Adrian Kennard's public-domain J Q K, aged),
   board cards filling the felt's five holes (63 x 75 mockup pixels, each leaning like its hole: `pkSlotSkew`, `PK_SLOT_K`; a skew, as a
   3D tilt drew blurry), rank and suit drawn in CSS, turned over as they land (`.pk-cbk`; `.pk-cb`
   is the camera button). The whole game is in **Cinzel** (`fonts/`, SIL OFL; only the poker sheet: `--pk-font` on `.sheet.pk-beach`; the

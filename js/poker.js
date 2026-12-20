@@ -626,10 +626,11 @@ function pkRender(){
   const box = P.box;
   if (P.loading || !P.live || !P.live.s){ box.innerHTML = `<div class="pk-load">${pkDeckAnim()}<p class="note">${esc(P.msg || "Sitting down at the table…")}</p></div>`; P.built = false; return; }
   if (!P.built || !box.querySelector("#pkView")){
-    // the pictures behind (the tray, the table, the Chang and the ashtray, the dealer) stay put; only the stage and the tray's
+    // the pictures behind (the tray, the table, the Changs on ice and the ashtray, the dealer) stay put; only the stage and the tray's
     // contents are redrawn
     box.innerHTML = `<div class="pk"><div class="pk-tray0" aria-hidden="true"></div><div class="pk-table" aria-hidden="true"></div>
-      <div class="pk-props" aria-hidden="true"><i class="pk-chang"></i><i class="pk-ash"><b></b><b></b><b></b></i></div>
+      <i class="pk-ice" aria-hidden="true"></i>
+      <div class="pk-props" aria-hidden="true"><i class="pk-ash"><b></b><b></b><b></b></i></div>
       ${pkDlrHTML()}<div class="pk-stage" id="pkView"></div>
       <div class="pk-trayw"><div class="pk-mine" id="pkMine"></div><div class="pk-act" id="pkAct"></div></div></div>`;
     P.built = true; P.actSig = ""; P.viewKey = "";

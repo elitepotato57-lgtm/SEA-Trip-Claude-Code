@@ -1201,7 +1201,7 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--jf),#000 calc(100% - var(--jf)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--jf),#000 calc(100% - var(--jf)),transparent)}
 /* before the game and while the table loads: the table, the dealer waiting, the tray, the Chang and the ashtray */
 .sheet.pk-beach:has(.pk-lobby)::before,.sheet.pk-beach:has(.pk-load)::before{
-  background:url(../img/poker/chang.webp) calc(var(--x0) + 18 * var(--u)) calc(var(--tray) - 160 * var(--u))/calc(126 * var(--u)) calc(194 * var(--u)) no-repeat,
+  background:url(../img/poker/ice.webp) calc(var(--x0) + 8 * var(--u)) calc(var(--dy) + 138 * var(--u))/calc(192.5 * var(--u)) calc(181.5 * var(--u)) no-repeat,
     url(../img/poker/ashtray.webp) calc(var(--x0) + 600 * var(--u)) calc(var(--tray) - 90 * var(--u))/calc(142 * var(--u)) calc(110 * var(--u)) no-repeat,
     url(../img/poker/dealer/idle.webp) calc(var(--x0) + 240.9 * var(--u)) calc(var(--dy) + 70.9 * var(--u))/calc(274.6 * var(--u)) calc(299.5 * var(--u)) no-repeat,
     url(../img/poker/table.webp) calc(var(--x0) - 24 * var(--u)) calc(var(--dy) + 320 * var(--u))/calc(804 * var(--u)) calc(726 * var(--u)) no-repeat,
@@ -1238,7 +1238,9 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-trayw{position:absolute;left:0;right:0;bottom:0;z-index:10;height:calc(350 * var(--u) + var(--lift));pointer-events:none}
 /* the Chang and the ashtray (its smoke drawn here) stand on the sand at the tray's edge, under the seats */
 .pk-props{position:absolute;z-index:3;left:0;right:0;top:var(--tray);height:0;pointer-events:none}
-.pk-chang{position:absolute;left:calc(18 * var(--u));top:calc(-160 * var(--u));width:calc(126 * var(--u));height:calc(194 * var(--u));background:url(../img/poker/chang.webp) 0 0/100% 100% no-repeat}
+/* five Changs in an ice bucket, top left at the height of the dealer's necklace (Dylan, 20 Dec 2026; tools/poker-ice.py), behind her */
+.pk-ice{position:absolute;z-index:2;left:calc(8 * var(--u));top:calc(138 * var(--u) + var(--dy));width:calc(192.5 * var(--u));height:calc(181.5 * var(--u));pointer-events:none;
+  background:url(../img/poker/ice.webp) 0 0/100% 100% no-repeat;filter:drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) rgba(60,40,20,.25))}
 .pk-ash{position:absolute;left:calc(600 * var(--u));top:calc(-90 * var(--u));width:calc(142 * var(--u));height:calc(110 * var(--u));background:url(../img/poker/ashtray.webp) 0 0/100% 100% no-repeat}
 .pk-ash b{position:absolute;left:calc(44 * var(--u));top:calc(22 * var(--u));width:calc(22 * var(--u));height:calc(28 * var(--u));border-radius:50%;opacity:0;
   background:radial-gradient(closest-side,rgba(255,255,255,.75),rgba(255,255,255,0));animation:pkSmoke 4.5s linear infinite}
