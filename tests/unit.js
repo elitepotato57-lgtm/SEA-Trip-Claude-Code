@@ -1096,8 +1096,8 @@ test("poker: a buy-in typed in tokens (10 to 25,000 big blinds: up to 250,000), 
   eq(pose({dealing:2}, {deal:1}), "deal", "dealing"); eq(pose({dealing:2}, {deal:3}), "idle");
   eq(pose({boardEnds:[["b0", 1]]}, {b0:0.4}), "flop", "turning the board over"); eq(pose({sweep:"sw"}, {sw:0.2}), "collect", "pulling the bets in");
   eq(pose({turnId:"t"}, {t:2}), "idle"); eq(pose({turnId:"t"}, {t:6}), "think", "someone's taking their time");
-  eq([0.2, 1, 2, 3.2, 5].map(a => pose({over:true, won:true}, {win:a})), ["count", "collect", "win", "clear", "shuffle"], "counting the pot, pushing it over, cheering, clearing up, shuffling for the next hand");
-  eq([0.2, 0.9, 2, 2.4, 3].map(a => pose({over:true, won:true, fast:true}, {win:a})), ["count", "collect", "win", "clear", "shuffle"], "quicker when everyone else folded (that hand is on screen for less time)");
+  eq([0.3, 1.5, 3, 4.5, 6].map(a => pose({over:true, won:true}, {win:a})), ["count", "collect", "win", "clear", "shuffle"], "counting the pot, pushing it over, cheering, clearing up, shuffling for the next hand");
+  eq([0.3, 1.2, 2.5, 3.3, 4].map(a => pose({over:true, won:true, fast:true}, {win:a})), ["count", "collect", "win", "clear", "shuffle"], "quicker when everyone else folded (that hand is on screen for less time)");
   eq(A.pkDlrPose(Object.assign({}, o0, {turnId:"t", age:() => 2})).wake, 3, "she's redrawn when the next pose is due");
   // the chips: a stack for a bet (the biggest on top), a pile for the pot that adds up to it (up to three stacks, the biggest in the middle)
   const val = h => [...h.matchAll(/--c:(\d+)/g)].reduce((a, m) => a + A.PK_DENOMS[m[1] - 1], 0), n = (h, re) => (h.match(re) || []).length;
@@ -1108,6 +1108,16 @@ test("poker: a buy-in typed in tokens (10 to 25,000 big blinds: up to 250,000), 
   eq(A.pkTopChip(20), 2); eq(A.pkTopChip(250000), 13);
   // the board cards lean like the felt's holes (drawn in perspective): the middle one straight, the outer ones out, the same each side
   eq(A.PK_SLOTS.map((x, i) => A.pkSlotSkew(i)), [-8.98, -4.52, 0, 4.52, 8.98]);
+  // the dealer shuffles a different way each hand, every way in turn, and each has its sound
+  eq([0, 1, 2, 3, 4, 5, 6, -1].map(A.pkShufOf), ["riffle", "bridge", "overhand", "fan", "cut", "spring", "riffle", "spring"]);
+  ok(A.PK_SHUFS.every(w => A.PK_SHUF_SND[w] && A.PK_SHUF_SND[w].length), "every shuffle has a sound");
+  ok(/s-fan/.test(A.pkShufHTML("fan", "")) && (A.pkShufHTML("fan", "").match(/<i /g) || []).length === 8, "eight cards in the shuffle");
+});
+test("poker: the running tally counts the game on the table as it stands, by tokens", () => {
+  const tab = {seats:["a", "b", "c"], stacks:{a:250, b:50, c:0}, buys:{a:1, b:1, c:2}};
+  eq(A.pkLiveNets(tab, {buy:100, sb:5}), {a:750, b:-250, c:-1000});
+  // practice games are kept by name (the bots keep theirs from game to game) and you're "me"
+  eq(A.pkTallyRow({a:750, b:-250, c:-1000}, "a", {a:"Dyl", b:"Gecko", c:"Monkey"}), {me:750, Gecko:-250, Monkey:-1000});
 });
 test("poker: the leaderboard adds up every game each person played, best first, with friends who've played", () => {
   const data = {a:{p1_1:{n:300, t:1}, p2_1:{n:-100, t:2}}, b:{p1_1:{n:-300, t:1}}, c:{p9_1:{n:50, t:3}}, z:{bad:{n:"x"}}};

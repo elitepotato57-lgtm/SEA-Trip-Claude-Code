@@ -289,6 +289,28 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: new cards, no jitter, a bigger table, the dealer's shuffles, Changs and a smoke, a running tally (20 Dec 2026)
+
+Dylan's next list, with his card sheet:
+- **No jitter**: every move used to rebuild the whole table. Now only what changed is updated in place, so nothing jumps or restarts.
+  (It couldn't be seen on a desktop browser; checked by counting what changes on screen: about a tenth as much as before.)
+- **New cards** from the "Tropical Driftwood & Tattoo" sheet: linen paper, the carved suits in the middle, the king, queen and jack
+  figures (one picture for all four suits, the sheet's own suit marks painted out), and the carved teak back. The lotus on the back
+  and in the heart (and the lotus ace) were left out: the back's medallion has a sea turtle swimming over the waves instead (Koh Tao
+  is Turtle Island), the heart a leaf sprig from the club, and the ace the sheet's plain spade. Checked against the five holes at
+  3x: each card fills its hole to within about a pixel.
+- **A bigger table** on tall phones (up to 10% taller and 4% wider), with the dealer and the Changs moved up with it.
+- **Slower, clearer animations**: cards and chips fly about twice as slowly, each card is turned over more slowly, the dealer's
+  end-of-hand takes longer, the winner is on screen longer, and a line above the message says what just happened ("Gecko raised to 40").
+- **Smoother dealer**: each pose fades in over the last and is held at least half a second. She **shuffles a different way each
+  hand**: riffle, bridge, overhand, fan and gather, three-pile cut, spring, each with its own sound.
+- **Three Changs lying in the sand** where the bucket was. **Tap them** and you drink one (as if through your own eyes), then the screen
+  sways for a few seconds. **Tap the spliff** in the ashtray: a drag, the smoke breathed out, everything goes a little red and your
+  eyelids droop at the top and bottom of the screen (with a blink). **Tap the cigarette**: a drag, then warm light and slow breathing.
+  On your phone only.
+- **Running tally**: a wooden sign on the sand shows your tokens up or down over every game, this one included as it stands; tap it
+  for everyone's. Against bots there's a practice tally on the phone, in the bots lobby and at the end of each game.
+
 ## Poker: Changs on ice, lighter wear on the cards (20 Dec 2026)
 
 - The two Changs at the bottom left are now **five in an ice bucket at the top left**, level with the dealer's necklace (a

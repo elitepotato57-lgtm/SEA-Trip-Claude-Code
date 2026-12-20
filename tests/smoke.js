@@ -827,8 +827,10 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const preUI = await waiter.pg.evaluate(() => [...document.querySelectorAll("#pkAct [data-pre]")].map(b => b.dataset.pre).join());
     ok(turnUI.fold && /Call 5|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
       "Poker: your turn has Fold, Check or Call and a 15-second timer; waiting, you can pick Check/Fold, Call or Call any ahead " + JSON.stringify({turnUI, preUI}));
+    // the cards turn over as they land, a moment before the dealer finishes dealing: let her finish
+    for (let i = 0; i < 20 && !/^(idle|think)$/.test(await turn.pg.evaluate(() => document.querySelector("#pkDealer").dataset.pose)); i++) await turn.pg.waitForTimeout(200);
     await turn.pg.click("#pkRaise"); await turn.pg.waitForTimeout(200);
-    const rz0 = await turn.pg.evaluate(() => { const s = PK.live.s, L = pkLegal(s, PK.me); return {tabs:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.textContent).join(), v:PK.ui.v, min:L.minTo,
+    const rz0 =await turn.pg.evaluate(() => { const s = PK.live.s, L = pkLegal(s, PK.me); return {tabs:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.textContent).join(), v:PK.ui.v, min:L.minTo,
       q3:pkRaiseQ(s.curBet, L)[2][1], amt:document.querySelector("#pkRamt").textContent, want:pkAmt(L.minTo, PK.cfg), dealer:document.querySelectorAll("#pkDealer img").length, pose:document.querySelector("#pkDealer").dataset.pose}; });
     await turn.pg.click("#pkAct .pk-rq.q2");
     const rz1 = await turn.pg.evaluate(() => ({v:PK.ui.v, amt:document.querySelector("#pkRamt").textContent, want:pkAmt(PK.ui.v, PK.cfg), go:document.querySelector("#pkGo").getAttribute("aria-label"),
