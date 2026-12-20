@@ -1174,32 +1174,47 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .lp-box{margin-top:10px}
 .lp-box:empty{display:none}
 .lp-btns{display:flex;gap:6px;flex:none}
-/* ---------- Poker (js/poker.js) on the beach, as in Dylan's three mockups (19 Dec 2026). The pictures cut from them (img/poker/, made
-   by tools/poker-art.py) are the background, and everything that changes sits on top in the mockups' own pixels: --u is one mockup
-   pixel (756 across) on this phone. The scene (beam, jungle, table) is fixed to the top of the screen and the tray (your cards and
-   the buttons) to the bottom, with sand between them when the phone is taller than the mockups. The game sheet gets .pk-beach
-   (pkBeach) only while poker is open, and the table keeps these colours in every look. ---------- */
-.sheet.pk-beach{--u:min(calc(100cqw / 756),calc(100cqh / 1350));--x0:calc((100cqw - 756 * var(--u)) / 2);
-  --lift:max(0px,calc(env(safe-area-inset-bottom,0px) - 24px));--tray:calc(100cqh - var(--lift) - 350 * var(--u));
-  --pk-round:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",var(--font),system-ui,sans-serif;--pk-serif:Georgia,"Times New Roman",serif;
+/* ---------- Poker (js/poker.js) on the beach, as in Dylan's three mockups (19 Dec 2026), the table moved down with the dealer girl
+   at the far end (20 Dec 2026). The pictures (img/poker/, made by tools/poker-art.py, poker-dealer.py, poker-chips.py and
+   poker-cards.py) are the background and everything that changes sits on top in the mockups' own pixels: --u is one mockup pixel
+   (756 across) on this phone. The jungle and the bar are fixed to the top of the screen and the tray (your cards and the buttons)
+   to the bottom; the table is --dy lower than in the mockups (at least 150), just above the tray, with sand between. Everything in
+   the game is in Cinzel (fonts/, SIL Open Font License; the memes keep their own letters). The game sheet gets .pk-beach (pkBeach)
+   only while poker is open, and keeps these colours in every look. ---------- */
+@font-face{font-family:Cinzel;font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/cinzel-ext.woff2) format("woff2");
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Cinzel;font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/cinzel.woff2) format("woff2");
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+.sheet.pk-beach{--lift:max(0px,calc(env(safe-area-inset-bottom,0px) - 24px));--u:min(calc(100cqw / 756),calc((100cqh - var(--lift)) / 1494));
+  --x0:calc((100cqw - 756 * var(--u)) / 2);--tray:calc(100cqh - var(--lift) - 350 * var(--u));--dy:calc(var(--tray) - 994 * var(--u));
+  --jf:min(calc(2 * var(--x0)),calc(40 * var(--u)));
+  --pk-font:Cinzel,"Trajan Pro",Georgia,"Times New Roman",serif;--font:var(--pk-font);--font-head:var(--pk-font);--serif:var(--pk-font);
   --ink:#3B2412;--muted:#6B4A2E;--surface:#FFF8E8;--raised:#FFF3DA;--line:#C9A26B;--bg:#E6D0A2;
-  container-type:size;isolation:isolate;height:100%;max-height:100%;border-radius:0;border:0;padding:0;overflow:hidden;color:var(--ink);background:#D3B585}
-/* the sand under everything, then the scene over it, fading into the sand at its foot so there's no line */
-.sheet.pk-beach::before,.sheet.pk-beach::after{content:"";position:absolute;z-index:-3;top:0;left:var(--x0);width:calc(756 * var(--u));pointer-events:none}
-.sheet.pk-beach::before{bottom:0;background:url(../img/poker/sand.webp) 0 0/100% auto repeat-y}
-.sheet.pk-beach::after{z-index:-2;height:calc(1016 * var(--u));background:url(../img/poker/scene.webp) 0 0/100% 100% no-repeat;
-  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 70 * var(--u)),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 70 * var(--u)),transparent)}
-/* before the game: the empty tray at the foot of the screen with the Chang and the ashtray on the sand, as at the table */
-.sheet.pk-beach:has(.pk-lobby)::before{background:url(../img/poker/chang.webp) left calc(18 * var(--u)) bottom calc(var(--lift) + 316 * var(--u))/calc(126 * var(--u)) calc(194 * var(--u)) no-repeat,
-  url(../img/poker/ashtray.webp) left calc(600 * var(--u)) bottom calc(var(--lift) + 330 * var(--u))/calc(142 * var(--u)) calc(110 * var(--u)) no-repeat,
-  url(../img/poker/tray.webp) left 0 bottom var(--lift)/100% calc(350 * var(--u)) no-repeat,linear-gradient(#563D27,#563D27) left 0 bottom 0/100% var(--lift) no-repeat,
-  url(../img/poker/sand.webp) 0 0/100% auto repeat-y}
+  container-type:size;isolation:isolate;height:100%;max-height:100%;border-radius:0;border:0;padding:0;overflow:hidden;color:var(--ink);background:#D3B585;font-family:var(--pk-font)}
+/* the sand under everything (lighter towards the jungle, dark wood under the tray), and the jungle at the top fading into it */
+.sheet.pk-beach::before{content:"";position:absolute;z-index:-3;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,230,178,.32) calc(330 * var(--u)),rgba(255,230,178,0) calc(800 * var(--u))),
+    linear-gradient(#563D27,#563D27) 0 calc(var(--tray) + 45 * var(--u))/100% 100% no-repeat,
+    url(../img/poker/sand.webp) var(--x0) 0/calc(756 * var(--u)) auto repeat}
+.sheet.pk-beach::after{content:"";position:absolute;z-index:-2;top:0;left:var(--x0);width:calc(756 * var(--u));height:calc(640 * var(--u));pointer-events:none;
+  background:url(../img/poker/jungle.webp) 0 0/100% 100% no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--jf),#000 calc(100% - var(--jf)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--jf),#000 calc(100% - var(--jf)),transparent)}
+/* before the game and while the table loads: the table, the dealer waiting, the tray, the Chang and the ashtray */
+.sheet.pk-beach:has(.pk-lobby)::before,.sheet.pk-beach:has(.pk-load)::before{
+  background:url(../img/poker/chang.webp) calc(var(--x0) + 18 * var(--u)) calc(var(--tray) - 160 * var(--u))/calc(126 * var(--u)) calc(194 * var(--u)) no-repeat,
+    url(../img/poker/ashtray.webp) calc(var(--x0) + 600 * var(--u)) calc(var(--tray) - 90 * var(--u))/calc(142 * var(--u)) calc(110 * var(--u)) no-repeat,
+    url(../img/poker/dealer/idle.webp) calc(var(--x0) + 240.9 * var(--u)) calc(var(--dy) + 70.9 * var(--u))/calc(274.6 * var(--u)) calc(299.5 * var(--u)) no-repeat,
+    url(../img/poker/table.webp) calc(var(--x0) - 24 * var(--u)) calc(var(--dy) + 320 * var(--u))/calc(804 * var(--u)) calc(726 * var(--u)) no-repeat,
+    url(../img/poker/tray.webp) var(--x0) var(--tray)/calc(756 * var(--u)) calc(350 * var(--u)) no-repeat,
+    linear-gradient(180deg,rgba(255,230,178,.32) calc(330 * var(--u)),rgba(255,230,178,0) calc(800 * var(--u))),
+    linear-gradient(#563D27,#563D27) 0 calc(var(--tray) + 45 * var(--u))/100% 100% no-repeat,
+    url(../img/poker/sand.webp) var(--x0) 0/calc(756 * var(--u)) auto repeat}
 .sheet.pk-beach .grab{display:none}
 /* the header is part of the picture (the beam, the title, the 😂 ? ✕ boards): the real buttons sit over their pictures */
 .sheet.pk-beach .sheet-head{position:absolute;z-index:30;left:var(--x0);top:0;width:calc(756 * var(--u));height:0;display:block;margin:0}
 .sheet.pk-beach .sheet-head h2{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sheet.pk-beach .sheet-head .note{position:absolute;left:calc(36 * var(--u));top:calc(183 * var(--u));width:calc(412 * var(--u));margin:0;
-  font:500 calc(25 * var(--u))/calc(34 * var(--u)) var(--font),system-ui,sans-serif;color:#FFF7E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font:600 calc(22 * var(--u))/calc(34 * var(--u)) var(--pk-font);color:#FFF7E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 calc(8 * var(--u)) rgba(0,0,0,.5)}
 .sheet.pk-beach .gm-headbtns .icon-btn{position:absolute;top:calc(135 * var(--u));width:calc(72 * var(--u));height:calc(70 * var(--u));padding:0;border:0;
   border-radius:calc(14 * var(--u));background:none;box-shadow:none;color:transparent;font-size:0;-webkit-tap-highlight-color:transparent}
@@ -1210,14 +1225,19 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .sheet.pk-beach .gm-headbtns .icon-btn:active,.pk-mb:active{background:rgba(30,15,5,.28)}
 .sheet.pk-beach .gm{padding:0}
 .sheet.pk-beach .gm-leave{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:60;margin:0}
-/* the table, the tray and what's on them */
-.pk{position:absolute;top:0;bottom:0;left:var(--x0);width:calc(756 * var(--u));display:block;font-family:var(--font),system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-.pk-stage{position:absolute;left:0;top:0;width:100%;height:calc(1016 * var(--u))}
-.pk-trayw{position:absolute;left:0;right:0;bottom:0;z-index:10;height:calc(350 * var(--u) + var(--lift))}
-.pk-trayw::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url(../img/poker/tray.webp) 0 0/100% calc(350 * var(--u)) no-repeat,linear-gradient(transparent calc(300 * var(--u)),#563D27 0);
+/* the layers: the tray's picture, the table, the Chang and the ashtray, the dealer, then everything drawn (the stage), then the
+   tray's cards and buttons. The stage lets taps through to the dealer except where something on it can be tapped */
+.pk{position:absolute;top:0;bottom:0;left:var(--x0);width:calc(756 * var(--u));display:block;font-family:var(--pk-font);-webkit-user-select:none;user-select:none}
+.pk-tray0{position:absolute;z-index:1;left:0;right:0;top:var(--tray);height:calc(350 * var(--u) + var(--lift));pointer-events:none;
+  background:url(../img/poker/tray.webp) 0 0/100% calc(350 * var(--u)) no-repeat,linear-gradient(transparent calc(300 * var(--u)),#563D27 0);
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 calc(40 * var(--u)));mask-image:linear-gradient(180deg,transparent,#000 calc(40 * var(--u)))}
-/* the Chang and the ashtray (its smoke drawn here) stand on the sand just above the tray, and move with it */
-.pk-props{position:absolute;inset:0;pointer-events:none}
+.pk-table{position:absolute;z-index:2;left:calc(-24 * var(--u));top:calc(320 * var(--u) + var(--dy));width:calc(804 * var(--u));height:calc(726 * var(--u));pointer-events:none;
+  background:url(../img/poker/table.webp) 0 0/100% 100% no-repeat}
+.pk-stage{position:absolute;z-index:4;inset:0;pointer-events:none}
+.pk-stage>.pk-bar,.pk-stage>.pk-over,.pk-stage .pk-av{pointer-events:auto}
+.pk-trayw{position:absolute;left:0;right:0;bottom:0;z-index:10;height:calc(350 * var(--u) + var(--lift));pointer-events:none}
+/* the Chang and the ashtray (its smoke drawn here) stand on the sand at the tray's edge, under the seats */
+.pk-props{position:absolute;z-index:3;left:0;right:0;top:var(--tray);height:0;pointer-events:none}
 .pk-chang{position:absolute;left:calc(18 * var(--u));top:calc(-160 * var(--u));width:calc(126 * var(--u));height:calc(194 * var(--u));background:url(../img/poker/chang.webp) 0 0/100% 100% no-repeat}
 .pk-ash{position:absolute;left:calc(600 * var(--u));top:calc(-90 * var(--u));width:calc(142 * var(--u));height:calc(110 * var(--u));background:url(../img/poker/ashtray.webp) 0 0/100% 100% no-repeat}
 .pk-ash b{position:absolute;left:calc(44 * var(--u));top:calc(22 * var(--u));width:calc(22 * var(--u));height:calc(28 * var(--u));border-radius:50%;opacity:0;
@@ -1225,12 +1245,41 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-ash b:nth-child(2){animation-delay:-1.5s}
 .pk-ash b:nth-child(3){animation-delay:-3s}
 @keyframes pkSmoke{0%{opacity:0;translate:0 0;scale:.5}12%{opacity:.7}50%{translate:calc(-10 * var(--u)) calc(-55 * var(--u));scale:1.7}100%{opacity:0;translate:calc(6 * var(--u)) calc(-118 * var(--u));scale:2.8}}
+/* the dealer: every pose is on the page; the one for what she's doing shows (data-pose, from pkDlrPose), and she breathes */
+.pk-dlr{position:absolute;z-index:3;left:calc(152 * var(--u));top:calc(66 * var(--u) + var(--dy));width:calc(452 * var(--u));height:calc(336 * var(--u));padding:0;margin:0;
+  border:0;border-radius:0;background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:50% 92%;animation:pkBreath 4.8s ease-in-out infinite}
+.pk-dlr img{position:absolute;display:block;max-width:none;opacity:0;transition:opacity .16s linear;pointer-events:none;-webkit-user-drag:none;user-select:none;transform-origin:50% 90%}
+.pk-dlr[data-pose="idle"] .p-idle,.pk-dlr[data-pose="shuffle"] .p-shuffle,.pk-dlr[data-pose="deal"] .p-deal,.pk-dlr[data-pose="flop"] .p-flop,.pk-dlr[data-pose="win"] .p-win,
+.pk-dlr[data-pose="collect"] .p-collect,.pk-dlr[data-pose="count"] .p-count,.pk-dlr[data-pose="think"] .p-think,.pk-dlr[data-pose="clear"] .p-clear,.pk-dlr[data-pose="luck"] .p-luck{opacity:1}
+.pk-dlr[data-pose="shuffle"] .p-shuffle{animation:pkDlrShuf .45s ease-in-out infinite}
+.pk-dlr[data-pose="deal"] .p-deal{animation:pkDlrDeal .24s ease-in-out infinite alternate}
+.pk-dlr[data-pose="win"] .p-win{animation:pkDlrWin .7s ease-in-out infinite alternate}
+.pk-dlr[data-pose="collect"] .p-collect,.pk-dlr[data-pose="clear"] .p-clear{animation:pkDlrPush .5s ease-in-out infinite alternate}
+.pk-dlr[data-pose="think"] .p-think{animation:pkDlrThink 2.6s ease-in-out infinite alternate}
+.pk-dlr[data-pose="luck"] .p-luck{animation:pkDlrBow .8s ease-in-out both}
+@keyframes pkBreath{0%,100%{transform:none}50%{transform:translateY(calc(-1.4 * var(--u))) scale(1.004)}}
+@keyframes pkDlrShuf{50%{transform:translateY(calc(-2.5 * var(--u))) rotate(-.6deg)}}
+@keyframes pkDlrDeal{to{transform:translateY(calc(2 * var(--u))) scale(1.012)}}
+@keyframes pkDlrWin{to{transform:translateY(calc(-5 * var(--u))) scale(1.01)}}
+@keyframes pkDlrPush{to{transform:translateY(calc(2.5 * var(--u))) scale(1.008)}}
+@keyframes pkDlrThink{to{transform:rotate(1.2deg)}}
+@keyframes pkDlrBow{40%{transform:translateY(calc(5 * var(--u))) rotate(-1deg)}}
+/* she riffles the deck on the felt in front of her while the phones shuffle */
+.pk-riffle{position:absolute;z-index:3;width:0;height:0;pointer-events:none}
+.pk-riffle i{position:absolute;left:calc(-21 * var(--u));top:calc(-29 * var(--u));width:calc(42 * var(--u));height:calc(58 * var(--u));box-sizing:border-box;border-radius:calc(4 * var(--u));
+  background:#A9272C repeating-linear-gradient(45deg,rgba(255,236,210,.18) 0 calc(1.2 * var(--u)),transparent calc(1.2 * var(--u)) calc(5.5 * var(--u)));
+  box-shadow:inset 0 0 0 calc(2.5 * var(--u)) #F1E3C6,0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(40,20,5,.45);animation:pkRifL .9s ease-in-out infinite}
+.pk-riffle i:nth-child(n+4){animation-name:pkRifR}
+.pk-riffle i:nth-child(2),.pk-riffle i:nth-child(5){animation-delay:-.07s}
+.pk-riffle i:nth-child(3),.pk-riffle i:nth-child(6){animation-delay:-.14s}
+@keyframes pkRifL{0%,100%{transform:translate(calc(-3 * var(--u)),0) rotate(-2deg)}40%{transform:translate(calc(-30 * var(--u)),calc(-3 * var(--u))) rotate(-16deg)}70%{transform:translate(calc(-9 * var(--u)),calc(-11 * var(--u))) rotate(-5deg)}}
+@keyframes pkRifR{0%,100%{transform:translate(calc(3 * var(--u)),0) rotate(2deg)}40%{transform:translate(calc(30 * var(--u)),calc(-3 * var(--u))) rotate(16deg)}70%{transform:translate(calc(9 * var(--u)),calc(-11 * var(--u))) rotate(5deg)}}
 /* the top bar: blinds, Hand, the camera (or sound) and ••• on the mockup's boards */
 .pk-bar{position:absolute;left:0;top:0;width:100%;height:0;z-index:25}
-.pk-blinds{position:absolute;left:calc(36 * var(--u));top:calc(230 * var(--u));width:calc(410 * var(--u));font:500 calc(24 * var(--u))/calc(34 * var(--u)) var(--font),system-ui,sans-serif;
+.pk-blinds{position:absolute;left:calc(36 * var(--u));top:calc(230 * var(--u));width:calc(410 * var(--u));font:600 calc(20 * var(--u))/calc(34 * var(--u)) var(--pk-font);
   color:#FFF7E8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 calc(8 * var(--u)) rgba(0,0,0,.5)}
 .pk-hand{position:absolute;left:calc(458 * var(--u));top:calc(227 * var(--u));width:calc(104 * var(--u));height:calc(36 * var(--u));display:grid;place-items:center;
-  font:500 calc(23 * var(--u))/1 var(--font),system-ui,sans-serif;color:#F6E8D0;white-space:nowrap;overflow:hidden}
+  font:700 calc(19 * var(--u))/1 var(--pk-font);color:#F6E8D0;white-space:nowrap;overflow:hidden}
 .pk-camslot{position:absolute;left:calc(562 * var(--u));top:calc(224 * var(--u));width:calc(69 * var(--u));height:calc(44 * var(--u))}
 .pk-mb{display:grid;place-items:center;width:100%;height:100%;padding:0;border:0;border-radius:calc(12 * var(--u));background:none;color:#FBEBD2;
   font-size:calc(26 * var(--u));line-height:1;letter-spacing:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -1250,7 +1299,7 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-av.ph,.pk-av.cam{background:none}
 .pk-av.ph::after,.pk-av.cam::after{content:"";position:absolute;inset:0;z-index:2;border-radius:50%;background:url(../img/poker/ring.webp) center/100% 100% no-repeat;pointer-events:none}
 .pk-ph,.pk-av.cam .pk-vid{position:absolute;left:calc(17 * var(--u));top:calc(17 * var(--u));width:calc(76 * var(--u));height:calc(76 * var(--u));border-radius:50%;object-fit:cover;z-index:1;background:#2A1A0E;pointer-events:none}
-.pk-in{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:calc(3 * var(--u));font:700 calc(56 * var(--u))/1 var(--pk-serif);color:#F7E9CF;
+.pk-in{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:calc(3 * var(--u));font:700 calc(54 * var(--u))/1 var(--pk-font);color:#F7E9CF;
   text-shadow:0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.55)}
 .pk-av.cam{cursor:pointer}
 .pk-vid.me{transform:scaleX(-1)}
@@ -1260,8 +1309,8 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-ring{position:absolute;left:calc(-10 * var(--u));top:calc(-10 * var(--u));width:calc(130 * var(--u));height:calc(130 * var(--u));z-index:3;transform:rotate(-90deg);pointer-events:none;overflow:visible}
 .pk-ring circle{fill:none;stroke:#3FBF5A;stroke-width:3.4;stroke-linecap:round;stroke-dasharray:138.3;animation:pkTime 15s linear forwards}
 @keyframes pkTime{0%{stroke:#3FBF5A}55%{stroke:#F5C542}100%{stroke-dashoffset:138.3;stroke:#E5484D}}
-.pk-secs{position:absolute;left:calc(76 * var(--u));top:calc(68 * var(--u));z-index:6;min-width:calc(38 * var(--u));height:calc(38 * var(--u));padding:0 calc(5 * var(--u));box-sizing:border-box;
-  border-radius:calc(19 * var(--u));background:#2E7D32;border:calc(3 * var(--u)) solid #FFF3D6;color:#FFF;font:900 calc(21 * var(--u))/calc(32 * var(--u)) var(--pk-round);text-align:center;
+.pk-secs{position:absolute;left:calc(76 * var(--u));top:calc(68 * var(--u));z-index:6;min-width:calc(40 * var(--u));height:calc(40 * var(--u));padding:0 calc(5 * var(--u));box-sizing:border-box;
+  border-radius:calc(20 * var(--u));background:#2E7D32;border:calc(3 * var(--u)) solid #FFF3D6;color:#FFF;font:900 calc(21 * var(--u))/calc(34 * var(--u)) var(--pk-font);text-align:center;
   box-shadow:0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.45)}
 .pk-secs:empty{display:none}
 .pk-secs.low{background:#C62828;animation:pkPulse .5s ease-in-out infinite alternate}
@@ -1278,197 +1327,229 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-seat.fold .pk-plate{filter:brightness(.82) drop-shadow(0 calc(3 * var(--u)) calc(3 * var(--u)) rgba(30,15,5,.4))}
 .pk-plate{position:absolute;left:calc(-65.5 * var(--u));top:calc(39 * var(--u));z-index:2;width:calc(131 * var(--u));height:calc(76 * var(--u));text-align:center;
   background:url(../img/poker/plate.webp) 0 0/100% 100% no-repeat;filter:drop-shadow(0 calc(3 * var(--u)) calc(3 * var(--u)) rgba(30,15,5,.4))}
-.pk-nm,.pk-st{position:absolute;left:calc(7 * var(--u));right:calc(7 * var(--u));font:700 calc(25 * var(--u))/calc(30 * var(--u)) var(--pk-round);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.pk-nm,.pk-st{position:absolute;left:calc(6 * var(--u));right:calc(6 * var(--u));font:700 calc(21 * var(--u))/calc(30 * var(--u)) var(--pk-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   text-shadow:0 1px 1px rgba(0,0,0,.6)}
 .pk-nm{top:calc(7 * var(--u));color:#FFF4E0}
-.pk-st{top:calc(37 * var(--u));color:#FFF4E0}
+.pk-st{top:calc(36 * var(--u));color:#FFE9BE;font-size:calc(24 * var(--u))}
+.pk-st .pk-tk{width:.78em;height:.78em;margin-right:.1em}
 .pk-plate.solo .pk-nm{top:calc(22 * var(--u))}
-.pk-st.think{font:800 calc(16 * var(--u))/calc(30 * var(--u)) var(--font),system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#FFE7B8;
-  animation:pkThink 1s ease-in-out infinite alternate}
-.pk-st.out{font:800 calc(16 * var(--u))/calc(30 * var(--u)) var(--font),system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#F4A08C}
-.pk-say{position:absolute;left:0;top:calc(111 * var(--u));z-index:3;transform:translateX(-50%);min-width:calc(80 * var(--u));max-width:calc(160 * var(--u));box-sizing:border-box;
-  height:calc(30 * var(--u));padding:0 calc(12 * var(--u));border-radius:calc(15 * var(--u));border:calc(2 * var(--u)) solid #0F4A47;background:linear-gradient(180deg,#36A39C,#1C716C);
-  color:#F1FFFD;font:800 calc(18 * var(--u))/calc(26 * var(--u)) var(--font),system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;text-align:center;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(0,0,0,.35)}
+.pk-st.think{font:800 calc(16 * var(--u))/calc(30 * var(--u)) var(--pk-font);letter-spacing:.04em;text-transform:uppercase;color:#FFE7B8;animation:pkThink 1s ease-in-out infinite alternate}
+.pk-st.out{font:800 calc(17 * var(--u))/calc(30 * var(--u)) var(--pk-font);letter-spacing:.04em;text-transform:uppercase;color:#F4A08C}
+@keyframes pkThink{to{opacity:.65}}
+/* what they did, in big letters on a pill overlapping the bottom of the plate */
+.pk-say{position:absolute;left:0;top:calc(104 * var(--u));z-index:3;translate:-50% 0;min-width:calc(100 * var(--u));max-width:calc(156 * var(--u));box-sizing:border-box;
+  height:calc(40 * var(--u));padding:0 calc(10 * var(--u));border-radius:calc(20 * var(--u));border:calc(2.5 * var(--u)) solid #0F4A47;background:linear-gradient(180deg,#36A39C,#1C716C);
+  color:#F1FFFD;font:800 calc(26 * var(--u))/calc(35 * var(--u)) var(--pk-font);letter-spacing:.02em;text-transform:uppercase;text-align:center;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.4)}
+.pk-say.s{font-size:calc(18 * var(--u));letter-spacing:0}
 .pk-say.r{background:linear-gradient(180deg,#F09A45,#BE5F18);border-color:#7A3A0C}
 .pk-say.all{background:linear-gradient(180deg,#E0524A,#A1231F);border-color:#5E1010}
 .pk-say.b{background:linear-gradient(180deg,#7B5434,#56361C);border-color:#2E1A0A;color:#FFE9C2}
 .pk-say.f{background:#5B5B5B;border-color:#333;color:#EEE}
-.pk-say.hand{max-width:calc(210 * var(--u));padding:0 calc(9 * var(--u));background:linear-gradient(180deg,#FFD866,#E1A72C);border-color:#7A5410;color:#3B2412;font-size:calc(16 * var(--u));letter-spacing:.03em}
-@keyframes pkThink{to{opacity:.65}}
+.pk-say.hand{max-width:calc(184 * var(--u));padding:0 calc(8 * var(--u));background:linear-gradient(180deg,#FFD866,#E1A72C);border-color:#7A5410;color:#3B2412;font-size:calc(18 * var(--u));letter-spacing:0}
 .pk-say.pop[style*="animation-delay"]{animation:pkSayPop .45s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes pkSayPop{from{scale:.3;opacity:0}}
-/* their two cards, face down behind the face on the side towards the middle (face up at a showdown) */
+/* their two cards, face down behind the face on the side towards the middle; turned over at a showdown, over their own circle */
 .pk-hole{position:absolute;left:calc(32 * var(--u));top:calc(-4 * var(--u));z-index:0;display:flex}
-.pk-hole .pk-c{width:calc(46 * var(--u));height:calc(66 * var(--u));border-radius:calc(5 * var(--u))}
 .pk-hole .pk-c:first-child{rotate:4deg}
 .pk-hole .pk-c+.pk-c{margin-left:calc(-34 * var(--u));rotate:14deg;translate:0 calc(4 * var(--u))}
 .pk-seat.r .pk-hole{left:auto;right:calc(32 * var(--u));flex-direction:row-reverse}
 .pk-seat.r .pk-hole .pk-c:first-child{rotate:-4deg}
 .pk-seat.r .pk-hole .pk-c+.pk-c{margin:0 calc(-34 * var(--u)) 0 0;rotate:-14deg}
-/* cards turned over at the end of a hand fan out over the player's own circle, so they never cover the board or a neighbour */
-.pk-hole.open,.pk-seat.r .pk-hole.open{z-index:6;left:calc(-45 * var(--u));right:auto;top:calc(-58 * var(--u));flex-direction:row}
+.pk-hole.open,.pk-seat.r .pk-hole.open{z-index:6;left:calc(-47 * var(--u));right:auto;top:calc(-60 * var(--u));flex-direction:row}
 .pk-hole.open .pk-c{width:calc(50 * var(--u));height:calc(70 * var(--u))}
 .pk-hole.open .pk-c:first-child,.pk-seat.r .pk-hole.open .pk-c:first-child{rotate:-6deg}
-.pk-hole.open .pk-c+.pk-c,.pk-seat.r .pk-hole.open .pk-c+.pk-c{margin:0 0 0 calc(-10 * var(--u));rotate:6deg;translate:0 0}
-/* bets and the pot: the mockups' chips with the amount on a dark pill (green once a bet matches the biggest, amber while short) */
-.pk-bet,.pk-pot{position:absolute;z-index:3;display:flex;align-items:center;transform:translate(-50%,-50%) scale(var(--bs,1));pointer-events:none}
-.pk-chip1,.pk-stack i,.pk-pile.l1{display:block;flex:none;width:calc(44 * var(--u));height:calc(51 * var(--u));background:url(../img/poker/chip.webp) center/100% 100% no-repeat}
-.pk-chip1{position:relative;z-index:1;margin-right:calc(-20 * var(--u))}
-.pk-bet span,.pk-pot b{display:block;height:calc(34 * var(--u));padding:0 calc(14 * var(--u)) 0 calc(26 * var(--u));border-radius:calc(17 * var(--u));background:rgba(56,38,24,.86);
-  color:#F8E9CC;font:700 calc(25 * var(--u))/calc(34 * var(--u)) var(--font),system-ui,sans-serif;white-space:nowrap}
-.pk-bet.even span{color:#BDF5C5;box-shadow:inset 0 0 0 calc(2 * var(--u)) rgba(120,220,140,.5)}
-.pk-bet.short span{color:#FFD27A;box-shadow:inset 0 0 0 calc(2 * var(--u)) rgba(255,190,80,.55)}
-.pk-pile{position:relative;z-index:1;flex:none;margin-right:calc(-28 * var(--u));background:url(../img/poker/pot.webp) center bottom/100% 100% no-repeat}
-.pk-pile.l1{margin-right:calc(-20 * var(--u))}
-.pk-pile.l2{width:calc(72 * var(--u));height:calc(43 * var(--u))}
-.pk-pile.l3{width:calc(96 * var(--u));height:calc(57 * var(--u))}
-.pk-pile.l4{width:calc(122 * var(--u));height:calc(72 * var(--u));margin-top:calc(-22 * var(--u))}
-.pk-pot b{padding:0 calc(18 * var(--u)) 0 calc(36 * var(--u));font-weight:800;text-transform:uppercase}
-/* cards: cream with the rank and suit in the corners, red for diamonds and hearts; backs red with a cream edge */
-.pk-c{position:relative;display:block;flex:none;width:calc(68 * var(--u));height:calc(76 * var(--u));box-sizing:border-box;border-radius:calc(7 * var(--u));
-  background:linear-gradient(160deg,#FFFDF7,#F1E8D6);color:#1F1F1F;font-family:var(--pk-serif);line-height:1;
-  box-shadow:0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(60,35,15,.45),inset 0 0 0 1px rgba(90,60,30,.22)}
-.pk-c b{position:absolute;left:calc(6 * var(--u));top:calc(5 * var(--u));font-size:calc(24 * var(--u));font-weight:700;letter-spacing:-.06em}
-.pk-c::before{content:attr(data-s);position:absolute;left:calc(7 * var(--u));top:calc(30 * var(--u));font-size:calc(15 * var(--u))}
-.pk-c i{position:absolute;right:calc(6 * var(--u));bottom:calc(4 * var(--u));font-style:normal;font-size:calc(36 * var(--u))}
-.pk-c.red{color:#C8302C}
-.pk-c.back{background:#B3272D repeating-linear-gradient(45deg,rgba(255,255,255,.11) 0 calc(3 * var(--u)),transparent calc(3 * var(--u)) calc(8 * var(--u)));
-  box-shadow:inset 0 0 0 calc(3 * var(--u)) #F4E6CC,inset 0 0 0 calc(5.5 * var(--u)) #8E1C21,0 calc(2 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.4)}
-.pk-c.back::before,.pk-c.back::after{content:none}
-.pk-c.sm{width:calc(46 * var(--u));height:calc(62 * var(--u));border-radius:calc(5 * var(--u))}
-.pk-c.sm b{left:calc(4 * var(--u));top:calc(4 * var(--u));font-size:calc(21 * var(--u))}
-.pk-c.sm::before{content:none}
-.pk-c.sm i{right:calc(4 * var(--u));bottom:calc(3 * var(--u));font-size:calc(28 * var(--u))}
-.pk-c.big{width:calc(122 * var(--u));height:calc(168 * var(--u));border-radius:calc(11 * var(--u))}
-.pk-c.big b{left:calc(10 * var(--u));top:calc(9 * var(--u));font-size:calc(40 * var(--u))}
-.pk-c.big::before{left:calc(12 * var(--u));top:calc(52 * var(--u));font-size:calc(25 * var(--u))}
-.pk-c.big i{left:0;right:0;top:calc(52 * var(--u));bottom:auto;text-align:center;font-size:calc(68 * var(--u))}
-.pk-c.big::after{content:attr(data-r);position:absolute;right:calc(10 * var(--u));bottom:calc(9 * var(--u));font-size:calc(34 * var(--u));font-weight:700;letter-spacing:-.06em;rotate:180deg}
-.pk-c.hl{box-shadow:0 0 0 calc(3 * var(--u)) #F5C542,0 0 calc(14 * var(--u)) rgba(245,197,66,.9)}
-.pk-c.new{animation:pkDeal .4s ease-out both}
-@keyframes pkDeal{from{opacity:0;translate:0 calc(-26 * var(--u));scale:.6;rotate:-10deg}}
-.pk-board .pk-c,.pk-shufw{position:absolute;transform:translate(-50%,-50%)}
+.pk-hole.open .pk-c+.pk-c,.pk-seat.r .pk-hole.open .pk-c+.pk-c{margin:0 0 0 calc(-6 * var(--u));rotate:6deg;translate:0 0}
+.pk-c.in{animation:pkIn .15s ease-out both}
+@keyframes pkIn{from{opacity:0}}
+/* bets and the pot: the wooden chips (a stack for a bet, up to three for the pot) and the amount, big, on a dark pill: a bet is
+   green once it matches the biggest, amber while it's short. A bet lands with the chip flying to it */
+.pk-bet{position:absolute;z-index:3;display:flex;align-items:center;translate:-50% -50%;scale:var(--bs,1);pointer-events:none}
+.pk-bet .pk-stks{position:relative;z-index:1;margin-right:calc(-24 * var(--u))}
+.pk-bet>span:not(.pk-stks){display:block;height:calc(46 * var(--u));padding:0 calc(13 * var(--u)) 0 calc(30 * var(--u));border-radius:calc(23 * var(--u));box-sizing:border-box;
+  background:rgba(46,30,18,.9);color:#FFF1D6;font:700 calc(34 * var(--u))/calc(46 * var(--u)) var(--pk-font);white-space:nowrap}
+.pk-bet.even>span:not(.pk-stks){color:#C9F7CF;box-shadow:inset 0 0 0 calc(2.5 * var(--u)) rgba(120,220,140,.55)}
+.pk-bet.short>span:not(.pk-stks){color:#FFD98A;box-shadow:inset 0 0 0 calc(2.5 * var(--u)) rgba(255,190,80,.6)}
+.pk-bet.new{animation:pkBetIn .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes pkBetIn{from{opacity:0;transform:scale(.5)}}
+.pk-pot{position:absolute;z-index:3;height:calc(52 * var(--u));padding:0 calc(18 * var(--u));border-radius:calc(26 * var(--u));box-sizing:border-box;translate:-50% -50%;scale:var(--bs,1);
+  background:rgba(46,30,18,.9);color:#FFF1D6;font:700 calc(38 * var(--u))/calc(52 * var(--u)) var(--pk-font);white-space:nowrap;pointer-events:none;
+  box-shadow:inset 0 0 0 calc(2.5 * var(--u)) rgba(255,214,120,.45),0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(40,20,5,.35)}
+.pk-pot small{font-size:calc(23 * var(--u));font-weight:700;letter-spacing:.06em;margin-right:calc(10 * var(--u));color:#E9C98C}
+.pk-pot.gone{animation:pkGone .3s ease-in both}
+@keyframes pkGone{to{opacity:0;transform:scale(.8)}}
+.pk-pile{position:absolute;left:50%;bottom:calc(100% - 6 * var(--u));translate:-50% 0;display:flex;align-items:flex-end;gap:calc(1 * var(--u));
+  filter:drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(30,15,5,.45))}
+.pk-stks{display:flex;align-items:flex-end;filter:drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(30,15,5,.45))}
+.pk-stk{position:relative;display:block;flex:none;width:calc(40 * var(--u))}
+.pk-stk i{position:absolute;left:0;width:100%;height:calc(23.1 * var(--u));background:url(../img/poker/chips-lie.webp) calc(var(--c) / 14 * 100%) 0/1500% 100% no-repeat}
+/* the blank wooden chip as the token sign beside an amount */
+.pk-tk{display:inline-block;flex:none;width:.9em;height:.9em;margin-right:.14em;vertical-align:-.1em;border-radius:50%;
+  background:url(../img/poker/chips.webp) 0 0/1500% 100% no-repeat;filter:drop-shadow(0 .03em .04em rgba(0,0,0,.4))}
+/* things flying across the table (only transform and opacity, so it stays smooth): from --fx0 --fy0 to where it sits */
+.pk-fly{position:absolute;left:var(--fx1);top:var(--fy1);z-index:40;pointer-events:none;will-change:transform,opacity;
+  --fdx:calc(var(--fx0) - var(--fx1));--fdy:calc(var(--fy0) - var(--fy1));animation:pkFlyT .36s cubic-bezier(.25,.75,.35,1) both}
+@keyframes pkFlyT{0%{transform:translate(-50%,-50%) translate(var(--fdx),var(--fdy)) rotate(var(--r0,0deg)) scale(var(--s0,1));opacity:1}
+  88%{opacity:1}100%{transform:translate(-50%,-50%) rotate(var(--r1,0deg)) scale(var(--s1,1));opacity:0}}
+.pk-fly.card{width:calc(50 * var(--u));height:calc(68 * var(--u));box-sizing:border-box;border-radius:calc(5 * var(--u));--s0:.6;--r0:-28deg;
+  background:#A9272C repeating-linear-gradient(45deg,rgba(255,236,210,.18) 0 calc(1.3 * var(--u)),transparent calc(1.3 * var(--u)) calc(6 * var(--u)));
+  box-shadow:inset 0 0 0 calc(2.5 * var(--u)) #F1E3C6,0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(30,15,5,.45)}
+.pk-fly.coin{width:calc(34 * var(--u));height:calc(34 * var(--u));--s0:.9;animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.6,.4,1);perspective:calc(300 * var(--u))}
+.pk-fly.coin.win{animation-duration:.6s}
+.pk-coin{position:absolute;inset:0;transform-style:preserve-3d;animation:pkTumble .42s linear both;animation-delay:inherit}
+.pk-fly.coin.win .pk-coin{animation-duration:.6s}
+.pk-coin::before,.pk-coin::after,.pk-coin s{content:"";position:absolute;inset:0;border-radius:50%}
+.pk-coin::before,.pk-coin::after{background:url(../img/poker/chips.webp) calc(var(--c) / 14 * 100%) 0/1500% 100% no-repeat;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.pk-coin::before{transform:translateZ(calc(1.8 * var(--u)))}
+.pk-coin::after{transform:rotateX(180deg) translateZ(calc(1.8 * var(--u)))}
+.pk-coin s{background:#6A4419;box-shadow:inset 0 0 0 calc(1.2 * var(--u)) #3B240C}
+.pk-coin s:first-child{transform:translateZ(calc(.6 * var(--u)))}
+.pk-coin s+s{transform:translateZ(calc(-.6 * var(--u)))}
+@keyframes pkTumble{from{transform:rotateX(0) rotateZ(0)}to{transform:rotateX(720deg) rotateZ(40deg)}}
+.pk-fly.spark{color:#FFD54A;font-size:calc(50 * var(--u));letter-spacing:calc(-6 * var(--u));text-shadow:0 0 calc(12 * var(--u)) rgba(255,190,40,.9);animation:pkSpark 1.1s ease-out both}
+@keyframes pkSpark{0%{transform:translate(-50%,-60%) scale(.3);opacity:0}35%{transform:translate(-50%,-90%) scale(1.3);opacity:1}100%{transform:translate(-50%,-120%) scale(1.5);opacity:0}}
+/* cards: Dylan's worn cream cards (the rank in Cinzel and a small suit in the top corner, the same upside down at the bottom, a big
+   suit in the middle; jacks, queens and kings are figures), sized to the holes in the sand; red backs. A card being turned over
+   shows its back, narrows to nothing and opens out as its face (.flip, timed by the animation-delay on .pk-cw) */
+.pk-c{position:relative;display:block;flex:none;width:calc(62 * var(--u));height:calc(75 * var(--u));box-sizing:border-box;border-radius:calc(6 * var(--u));
+  color:#2A2420;font:700 calc(24 * var(--u))/1 var(--pk-font);filter:drop-shadow(0 calc(1.5 * var(--u)) calc(2 * var(--u)) rgba(50,28,10,.5))}
+.pk-c.red{color:#B3302B}
+.pk-cw{position:absolute;inset:0}
+.pk-cf,.pk-cbk{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
+.pk-cf{background:url(../img/poker/card.webp) 0 0/100% 100%}
+.pk-cf::after{content:"";position:absolute;inset:0;z-index:2;background:url(../img/poker/card-wear.webp) 0 0/100% 100%;pointer-events:none}
+.pk-ix{position:absolute;z-index:1;left:.2em;top:.16em;display:flex;flex-direction:column;align-items:center;min-width:.8em;letter-spacing:-.08em;line-height:.9}
+.pk-ix.bt{left:auto;top:auto;right:.2em;bottom:.16em;transform:rotate(180deg)}
+.pk-su,.pk-pip{display:block;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.pk-su{width:.52em;height:.52em;margin-top:.1em}
+.pk-pip{position:absolute;z-index:1;left:50%;top:50%;width:1em;height:1em;translate:-50% -50%}
+.pk-c .h{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 93C22 68 4 52 4 31 4 15 16 5 29 5c10 0 17 6 21 14 4-8 11-14 21-14 13 0 25 10 25 26 0 21-18 37-46 62z'/%3E%3C/svg%3E")}
+.pk-c .d{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 2Q67 28 90 50 67 72 50 98 33 72 10 50 33 28 50 2z'/%3E%3C/svg%3E")}
+.pk-c .s{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 3C63 25 95 41 95 63c0 14-10 22-22 22-8 0-15-4-19-11 1 11 5 18 13 24H33c8-6 12-13 13-24-4 7-11 11-19 11C15 85 5 77 5 63 5 41 37 25 50 3z'/%3E%3C/svg%3E")}
+.pk-c .c{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='27' r='21'/%3E%3Ccircle cx='26' cy='59' r='21'/%3E%3Ccircle cx='74' cy='59' r='21'/%3E%3Ccircle cx='50' cy='52' r='12'/%3E%3Cpath d='M50 52c2 22 7 34 17 46H33c10-12 15-24 17-46z'/%3E%3C/svg%3E")}
+.pk-cf.ct::before{content:"";position:absolute;left:.3em;right:.14em;top:.14em;bottom:.14em;border-radius:calc(2 * var(--u));
+  background:url(../img/poker/courts.webp) calc(var(--ct) / 11 * 100%) 50%/1200% 112% no-repeat}
+.pk-cf.ct .pk-ix{text-shadow:0 0 .08em #F3EAD7,0 0 .16em #F3EAD7}
+.pk-c.back,.pk-cbk{background-color:#A9272C;
+  background-image:repeating-linear-gradient(45deg,rgba(255,236,210,.17) 0 calc(1.4 * var(--u)),transparent calc(1.4 * var(--u)) calc(6.5 * var(--u))),
+    repeating-linear-gradient(-45deg,rgba(255,236,210,.17) 0 calc(1.4 * var(--u)),transparent calc(1.4 * var(--u)) calc(6.5 * var(--u)));
+  box-shadow:inset 0 0 0 calc(3 * var(--u)) #F1E3C6,inset 0 0 0 calc(5 * var(--u)) #7E1A1F}
+.pk-c.back::after,.pk-cbk::after{content:"";position:absolute;inset:0;border-radius:inherit;background:url(../img/poker/card-wear.webp) 0 0/100% 100%;opacity:.6;pointer-events:none}
+.pk-c.sm{width:calc(46 * var(--u));height:calc(62 * var(--u));border-radius:calc(5 * var(--u));font-size:calc(19 * var(--u))}
+.pk-c.big{width:calc(122 * var(--u));height:calc(168 * var(--u));border-radius:calc(10 * var(--u));font-size:calc(40 * var(--u))}
+.pk-c.big .pk-ix{left:.24em;top:.2em}
+.pk-c.big .pk-ix.bt{right:.24em;bottom:.2em}
+.pk-c.big .pk-pip{width:1.45em;height:1.45em}
+.pk-c.big .pk-cf.ct::before{left:.36em;right:.2em;top:.2em;bottom:.2em;background-size:1200% 100%}
+.pk-c.hl{filter:drop-shadow(0 0 calc(3 * var(--u)) #F5C542) drop-shadow(0 0 calc(9 * var(--u)) rgba(245,197,66,.9))}
+.pk-c.flip .pk-cbk{animation:pkFlipA .44s linear both;animation-delay:inherit}
+.pk-c.flip .pk-cf{animation:pkFlipB .44s ease-out both;animation-delay:inherit}
+@keyframes pkFlipA{0%{opacity:0;transform:scaleX(1)}1%{opacity:1;transform:scaleX(1)}45%{transform:scaleX(0)}100%{opacity:1;transform:scaleX(0)}}
+@keyframes pkFlipB{0%,45%{transform:scaleX(0)}100%{transform:scaleX(1)}}
+/* the board lies in the felt's five holes, which are drawn in perspective: the outer ones lean out, so each card leans the
+   same way (--sk, from PK_SLOT_K) and is the hole's size (Dylan, 20 Dec 2026: "make the cards fit the exact hole"). Fitted to the
+   holes in img/poker/table.webp to within about a mockup pixel. (A real 3D tilt fits a hair better but phones draw it blurry.) */
+.pk-board .pk-c{position:absolute;translate:-50% -50%;width:calc(63 * var(--u));height:calc(75 * var(--u));transform:skewX(var(--sk,0deg))}
 .pk-shuf{display:flex;justify-content:center;height:calc(76 * var(--u));padding:0 calc(30 * var(--u))}
 .pk-shuf .pk-c{margin:0 calc(-30 * var(--u));animation:pkShuf 1.1s ease-in-out infinite}
 .pk-shuf .pk-c:nth-child(1){animation-delay:-.35s}
 .pk-shuf .pk-c:nth-child(3){animation-delay:-.7s}
 @keyframes pkShuf{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-18px) rotate(-8deg)}75%{transform:translateX(18px) rotate(8deg)}}
 /* the felt: where you're playing, engraved; then whose go it is */
-.pk-place{position:absolute;z-index:1;transform:translate(-50%,-50%);width:calc(470 * var(--u));text-align:center;pointer-events:none;color:#9B7550}
-.pk-place b{display:block;font:400 calc(50 * var(--u))/1 "Trajan Pro",Cinzel,var(--pk-serif);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+.pk-place{position:absolute;z-index:1;translate:-50% -50%;width:calc(480 * var(--u));text-align:center;pointer-events:none;color:#9B7550}
+.pk-place b{display:block;font:500 calc(44 * var(--u))/1.05 var(--pk-font);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   text-shadow:0 calc(1.5 * var(--u)) 0 rgba(255,250,240,.75),0 calc(-1 * var(--u)) 0 rgba(90,60,30,.3)}
-.pk-place.long b{font-size:calc(36 * var(--u))}
-.pk-place small{display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));margin-top:calc(6 * var(--u));font:700 calc(19 * var(--u))/1 var(--pk-serif);
-  letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 0 rgba(255,250,240,.7)}
+.pk-place.long b{font-size:calc(30 * var(--u))}
+.pk-place.xl b{font-size:calc(24 * var(--u))}
+.pk-place small{display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));margin-top:calc(6 * var(--u));font:700 calc(17 * var(--u))/1 var(--pk-font);
+  letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 0 rgba(255,250,240,.7)}
 .pk-orn{position:relative;display:block;width:calc(52 * var(--u));height:calc(2 * var(--u));margin-right:calc(8 * var(--u));background:linear-gradient(90deg,rgba(155,117,80,0),currentColor)}
 .pk-orn::after{content:"";position:absolute;right:calc(-4 * var(--u));top:50%;width:calc(9 * var(--u));height:calc(9 * var(--u));box-sizing:border-box;border:calc(2 * var(--u)) solid currentColor;transform:translateY(-50%) rotate(45deg)}
 .pk-orn.r{margin:0 0 0 calc(8 * var(--u));transform:scaleX(-1)}
-.pk-msg{position:absolute;z-index:5;transform:translate(-50%,-50%);width:calc(480 * var(--u));text-align:center;pointer-events:none;
-  color:#5A3A1E;font:800 calc(26 * var(--u))/1.25 var(--font),system-ui,sans-serif;text-shadow:0 1px 0 rgba(255,250,240,.7)}
-.pk-msg small{display:block;margin-top:calc(4 * var(--u));font-weight:600;font-size:calc(21 * var(--u))}
+.pk-msg{position:absolute;z-index:5;translate:-50% -50%;width:calc(300 * var(--u));text-align:center;pointer-events:none;
+  color:#5A3A1E;font:700 calc(24 * var(--u))/1.25 var(--pk-font);text-shadow:0 1px 0 rgba(255,250,240,.7)}
+.pk-msg small{display:block;margin-top:calc(4 * var(--u));font-weight:600;font-size:calc(19 * var(--u))}
 .pk-msg.good{color:#9A5B00}
-.pk-yt{font:900 calc(41 * var(--u))/1 var(--pk-round);letter-spacing:0;text-transform:uppercase;color:#FFEFCB;
+.pk-yt{width:auto;white-space:nowrap;font:900 calc(38 * var(--u))/1 var(--pk-font);letter-spacing:.02em;text-transform:uppercase;color:#FFEFCB;
   text-shadow:0 0 calc(1.5 * var(--u)) #C4691F,0 0 calc(5 * var(--u)) rgba(214,112,30,.95),0 0 calc(14 * var(--u)) rgba(236,150,60,.75),0 calc(2 * var(--u)) calc(3 * var(--u)) rgba(120,60,10,.55)}
 .pk-yt[style*="animation-delay"]{animation:pkYt .5s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes pkYt{from{opacity:0;scale:.4}}
 /* the winner: a wooden ribbon with WINNER on a little board above it */
-.pk-msg.pk-win{z-index:12;width:max-content;min-width:calc(318 * var(--u));max-width:calc(420 * var(--u));padding:calc(24 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u));box-sizing:border-box;border-radius:calc(8 * var(--u));color:#FFF1D2;
+.pk-msg.pk-win{z-index:12;width:max-content;min-width:calc(318 * var(--u));max-width:calc(400 * var(--u));padding:calc(24 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u));box-sizing:border-box;border-radius:calc(8 * var(--u));color:#FFF1D2;
   background:repeating-linear-gradient(92deg,rgba(0,0,0,.06) 0 calc(2 * var(--u)),transparent calc(2 * var(--u)) calc(9 * var(--u))),linear-gradient(180deg,#9C6B40,#6B4325);
   border:calc(3 * var(--u)) solid #3E2511;box-shadow:0 calc(8 * var(--u)) calc(16 * var(--u)) rgba(30,15,5,.5),inset 0 calc(2 * var(--u)) 0 rgba(255,255,255,.18);text-shadow:0 calc(2 * var(--u)) 0 rgba(40,20,5,.7)}
-.pk-win::before,.pk-win::after{content:"";position:absolute;top:calc(30 * var(--u));width:calc(42 * var(--u));height:calc(58 * var(--u));z-index:-1;box-sizing:border-box;
+.pk-win::before,.pk-win::after{content:"";position:absolute;top:calc(30 * var(--u));width:calc(32 * var(--u));height:calc(58 * var(--u));z-index:-1;box-sizing:border-box;
   background:linear-gradient(180deg,#7A4E2B,#4A2C13);border:calc(3 * var(--u)) solid #3E2511}
-.pk-win::before{left:calc(-40 * var(--u));clip-path:polygon(0 0,100% 0,100% 100%,0 100%,32% 50%)}
-.pk-win::after{right:calc(-40 * var(--u));clip-path:polygon(0 0,100% 0,68% 50%,100% 100%,0 100%)}
+.pk-win::before{left:calc(-30 * var(--u));clip-path:polygon(0 0,100% 0,100% 100%,0 100%,32% 50%)}
+.pk-win::after{right:calc(-30 * var(--u));clip-path:polygon(0 0,100% 0,68% 50%,100% 100%,0 100%)}
 .pk-win small{position:absolute;left:50%;top:calc(-22 * var(--u));transform:translateX(-50%);margin:0;padding:calc(5 * var(--u)) calc(18 * var(--u));border-radius:calc(8 * var(--u));
-  background:linear-gradient(180deg,#80532F,#5A3818);border:calc(2.5 * var(--u)) solid #3E2511;font:900 calc(20 * var(--u))/1.1 var(--pk-round);letter-spacing:.06em;text-transform:uppercase;color:#FFE6A8;white-space:nowrap}
-.pk-win b{display:block;font:900 calc(30 * var(--u))/1.15 var(--pk-round);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
-.pk-msg.pk-win.low{max-width:calc(400 * var(--u))}
-.pk-win.long b{font-size:calc(26 * var(--u))}
-.pk-win.xl b{font-size:calc(22 * var(--u))}
-.pk-win span{display:block;margin-top:calc(4 * var(--u));font:800 calc(18 * var(--u))/1.25 var(--font),system-ui,sans-serif;text-transform:uppercase;color:#FFE2B0}
+  background:linear-gradient(180deg,#80532F,#5A3818);border:calc(2.5 * var(--u)) solid #3E2511;font:900 calc(20 * var(--u))/1.1 var(--pk-font);letter-spacing:.06em;text-transform:uppercase;color:#FFE6A8;white-space:nowrap}
+.pk-win b{display:block;font:900 calc(28 * var(--u))/1.15 var(--pk-font);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
+.pk-win b .pk-tk{width:.85em;height:.85em}
+.pk-win.long b{font-size:calc(24 * var(--u))}
+.pk-win.xl b{font-size:calc(20 * var(--u))}
+.pk-win span{display:block;margin-top:calc(4 * var(--u));font:800 calc(17 * var(--u))/1.25 var(--pk-font);text-transform:uppercase;color:#FFE2B0}
 .pk-win span i{font-style:normal}
 .pk-win span i.red{color:#FF6B5E}
-.pk-win em{display:block;margin-top:calc(6 * var(--u));font:700 calc(16 * var(--u))/1.3 var(--font),system-ui,sans-serif;font-style:normal;color:#FFE9C8}
+.pk-win em{display:block;margin-top:calc(6 * var(--u));font:700 calc(15 * var(--u))/1.3 var(--pk-font);font-style:normal;color:#FFE9C8}
 .pk-win.good{box-shadow:0 0 0 calc(3 * var(--u)) #F5C542,0 0 calc(26 * var(--u)) rgba(255,200,70,.65),0 calc(8 * var(--u)) calc(16 * var(--u)) rgba(30,15,5,.5)}
 .pk-win[style*="animation-delay"]{animation:pkWin .6s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes pkWin{from{opacity:0;scale:.3}}
-/* the dealer: the national animal of the country, with a bow tie, in the wooden medallion with the crossed oars; it bobs, leans in
-   to deal, shuffles from side to side and cheers the winner. Cards and chips fly from it (timed from js, so a redraw carries on) */
-.pk-dl{position:absolute;z-index:4;transform:translate(-50%,-50%);width:calc(60 * var(--u));height:calc(60 * var(--u));padding:0;border:0;border-radius:50%;background:none;
-  display:grid;place-items:center;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.pk-ani{display:block;font-size:calc(48 * var(--u));filter:drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.5));transform-origin:50% 90%;animation:pkBob 3.2s ease-in-out infinite}
-.pk-tie{position:absolute;left:50%;bottom:calc(2 * var(--u));width:calc(20 * var(--u));height:calc(9 * var(--u));margin-left:calc(-10 * var(--u));
-  background:linear-gradient(90deg,#141414 0 42%,#B3262C 42% 58%,#141414 58%);clip-path:polygon(0 0,50% 40%,100% 0,100% 100%,50% 60%,0 100%)}
-.pk-dl.dealing .pk-ani{animation:pkDealer .45s ease-in-out infinite}
-.pk-dl.shuf .pk-ani{animation:pkShufA .7s ease-in-out infinite}
-.pk-dl.cheer .pk-ani{animation:pkCheer .6s ease-out 2}
-.pk-dl.hi .pk-ani{animation:pkCheer .6s ease-out}
-@keyframes pkBob{0%,100%{translate:0 0}50%{translate:0 calc(-3 * var(--u))}}
-@keyframes pkDealer{0%,100%{transform:rotate(0)}40%{transform:rotate(-12deg) translateY(-3px)}70%{transform:rotate(9deg)}}
-@keyframes pkShufA{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-5px) rotate(-7deg)}75%{transform:translateX(5px) rotate(7deg)}}
-@keyframes pkCheer{30%{transform:translateY(-12px) scale(1.12)}60%{transform:translateY(0) scale(.96)}}
-.pk-fly{position:absolute;left:var(--x1);top:var(--y1);z-index:40;pointer-events:none;animation:pkFly .32s cubic-bezier(.3,.7,.4,1) both}
-.pk-fly.card{width:calc(40 * var(--u));height:calc(56 * var(--u));border-radius:calc(5 * var(--u));
-  background:#B3272D repeating-linear-gradient(45deg,rgba(255,255,255,.11) 0 calc(3 * var(--u)),transparent calc(3 * var(--u)) calc(8 * var(--u)));
-  box-shadow:inset 0 0 0 calc(2.5 * var(--u)) #F4E6CC,0 calc(2 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.45)}
-.pk-fly.chips{display:inline-flex;animation-duration:.7s;animation-timing-function:ease-in-out}
-.pk-fly.chips.win{animation-duration:.8s}
-.pk-stack{display:inline-flex;padding-left:calc(18 * var(--u))}
-.pk-stack i{width:calc(34 * var(--u));height:calc(39 * var(--u));margin-left:calc(-18 * var(--u))}
-@keyframes pkFly{0%{left:var(--x0);top:var(--y0);transform:translate(-50%,-50%) rotate(-35deg) scale(.6);opacity:1}
-  85%{opacity:1}100%{left:var(--x1);top:var(--y1);transform:translate(-50%,-50%) rotate(8deg) scale(1);opacity:0}}
-.pk-fly.spark{color:#FFD54A;font-size:calc(50 * var(--u));letter-spacing:calc(-6 * var(--u));text-shadow:0 0 calc(12 * var(--u)) rgba(255,190,40,.9);animation:pkSpark 1.1s ease-out both}
-@keyframes pkSpark{0%{transform:translate(-50%,-60%) scale(.3);opacity:0}35%{transform:translate(-50%,-90%) scale(1.3);opacity:1}100%{transform:translate(-50%,-120%) scale(1.5);opacity:0}}
-.pk-hole.in{animation:pkIn .15s ease-out both}
-@keyframes pkIn{from{opacity:0}}
 /* the tray: your two cards, your face in the medallion, your tokens on the plaque, and the buttons */
 .pk-mine{position:absolute;inset:0;pointer-events:none}
 .pk-my{position:absolute;inset:0}
 .pk-mine .pk-av{pointer-events:auto}
-.pk-mycards .pk-c{position:absolute;transform:translate(-50%,-50%);rotate:-3deg}
+.pk-mycards .pk-c{position:absolute;translate:-50% -50%;rotate:-3deg}
 .pk-mycards .pk-c+.pk-c{rotate:2deg}
 .pk-my.fold .pk-mycards{filter:grayscale(.8) brightness(.85);opacity:.6}
 .pk-av.me{width:calc(72 * var(--u));height:calc(72 * var(--u));margin:calc(-36 * var(--u)) 0 0 calc(-36 * var(--u));background:radial-gradient(circle at 50% 40%,#5C3B21,#3A2311);filter:none}
-.pk-av.me .pk-in{font-size:calc(46 * var(--u))}
+.pk-av.me .pk-in{font-size:calc(44 * var(--u))}
 .pk-av.me .pk-ph,.pk-av.me.cam .pk-vid{left:0;top:0;width:100%;height:100%}
 .pk-av.me.ph::after,.pk-av.me.cam::after{content:none}
 .pk-av.me .pk-ring{left:calc(-24 * var(--u));top:calc(-24 * var(--u));width:calc(120 * var(--u));height:calc(120 * var(--u))}
 .pk-av.me .pk-secs{left:calc(50 * var(--u));top:calc(44 * var(--u))}
 .pk-av.me .pk-dealer{left:calc(54 * var(--u));top:calc(-24 * var(--u))}
-.pk-mystack{position:absolute;transform:translate(-50%,-50%);width:calc(140 * var(--u));text-align:center}
-.pk-mystack b{display:block;font:700 calc(40 * var(--u))/1 var(--pk-serif);color:#FFF1D8;white-space:nowrap;text-shadow:0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.6)}
-.pk-mystack.mid b{font-size:calc(31 * var(--u))}
-.pk-mystack.long b{font-size:calc(25 * var(--u))}
+.pk-mystack{position:absolute;translate:-50% -50%;width:calc(150 * var(--u));text-align:center}
+.pk-mystack b{display:block;font:700 calc(36 * var(--u))/1 var(--pk-font);color:#FFF1D8;white-space:nowrap;text-shadow:0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.6)}
+.pk-mystack.mid b{font-size:calc(28 * var(--u))}
+.pk-mystack.long b{font-size:calc(22 * var(--u))}
 .pk-my.win .pk-mystack b{color:#FFD86A}
-.pk-mystack span{position:absolute;left:50%;bottom:calc(100% + 20 * var(--u));transform:translateX(-50%);white-space:nowrap;padding:calc(4 * var(--u)) calc(12 * var(--u));border-radius:calc(14 * var(--u));
-  background:rgba(40,26,15,.88);color:#FFE7B0;font:800 calc(20 * var(--u))/1.2 var(--font),system-ui,sans-serif}
+.pk-mystack span{position:absolute;left:50%;bottom:calc(100% + 20 * var(--u));translate:-50% 0;white-space:nowrap;padding:calc(4 * var(--u)) calc(12 * var(--u));border-radius:calc(14 * var(--u));
+  background:rgba(40,26,15,.88);color:#FFE7B0;font:700 calc(19 * var(--u))/1.2 var(--pk-font)}
 .pk-act{position:absolute;inset:0;z-index:3;pointer-events:none}
 .pk-act>*{pointer-events:auto}
-.pk-btn{position:absolute;top:calc(211 * var(--u));width:calc(223 * var(--u));height:calc(99 * var(--u));padding:0 calc(10 * var(--u)) calc(9 * var(--u));box-sizing:border-box;border:0;border-radius:calc(14 * var(--u));
-  display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));background:url(../img/poker/btn-fold.webp) center/100% 100% no-repeat;
-  color:#FFF7EA;font:900 calc(40 * var(--u))/1 var(--pk-round);letter-spacing:.01em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;
-  text-shadow:0 calc(2.5 * var(--u)) 0 rgba(60,25,8,.9),calc(1.5 * var(--u)) 0 0 rgba(60,25,8,.75),calc(-1.5 * var(--u)) 0 0 rgba(60,25,8,.75),0 calc(-1.5 * var(--u)) 0 rgba(60,25,8,.6)}
+/* the wooden buttons: walnut (Fold), teak (Check, Call) and light oak (Raise), gold for the one to press; each a board on a darker
+   base (its thickness): pressed, the board goes down onto the base */
+.pk-btn{--img:url(../img/poker/btn-fold.webp);position:absolute;top:calc(205 * var(--u));width:calc(223 * var(--u));height:calc(109 * var(--u));padding:0;margin:0;border:0;border-radius:0;
+  background:none;box-shadow:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pk-btn::before{content:"";position:absolute;left:calc(2 * var(--u));right:calc(2 * var(--u));top:calc(10 * var(--u));height:calc(99 * var(--u));background:var(--img) center/100% 100% no-repeat;
+  filter:brightness(.36) saturate(.8) drop-shadow(0 calc(5 * var(--u)) calc(5 * var(--u)) rgba(20,10,2,.55))}
+.pk-bf{position:absolute;left:0;top:0;width:100%;height:calc(99 * var(--u));box-sizing:border-box;padding:0 calc(10 * var(--u)) calc(8 * var(--u));display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));
+  background:var(--img) center/100% 100% no-repeat;color:#FFF7EA;font:900 calc(38 * var(--u))/1 var(--pk-font);letter-spacing:.02em;white-space:nowrap;
+  text-shadow:0 calc(2.5 * var(--u)) 0 rgba(40,18,5,.9),calc(1.5 * var(--u)) 0 0 rgba(40,18,5,.75),calc(-1.5 * var(--u)) 0 0 rgba(40,18,5,.75),0 calc(-1.5 * var(--u)) 0 rgba(40,18,5,.6);
+  transition:transform .09s ease-out,filter .09s}
+.pk-btn:active .pk-bf{transform:translateY(calc(8 * var(--u)));filter:brightness(.92);transition-duration:.03s}
 .pk-btn.l{left:calc(40 * var(--u))}
-.pk-btn.m{left:calc(270 * var(--u));width:calc(220 * var(--u));background-image:url(../img/poker/btn-check.webp)}
-.pk-btn.r{left:calc(495 * var(--u));background-image:url(../img/poker/btn-raise.webp)}
-.pk-btn.g{left:calc(493 * var(--u));top:calc(209 * var(--u));width:calc(225 * var(--u));height:calc(100 * var(--u));background-image:url(../img/poker/btn-gold.webp)}
-.pk-btn.w{left:calc(148 * var(--u));width:calc(460 * var(--u));background-image:url(../img/poker/btn-gold.webp)}
-.pk-btn.long{font-size:calc(31 * var(--u))}
-.pk-btn.xl{font-size:calc(25 * var(--u))}
-.pk-btn:active{translate:0 calc(3 * var(--u));filter:brightness(.92)}
-.pk-btn:disabled{filter:grayscale(.55) brightness(.85);cursor:default}
-.pk-btn.pre{opacity:.86}
-.pk-btn.pre[aria-pressed="true"]{opacity:1;filter:brightness(1.08) drop-shadow(0 0 calc(8 * var(--u)) rgba(255,224,138,.95))}
+.pk-btn.m{--img:url(../img/poker/btn-check.webp);left:calc(270 * var(--u));width:calc(220 * var(--u))}
+.pk-btn.r{--img:url(../img/poker/btn-raise.webp);left:calc(495 * var(--u))}
+.pk-btn.g{--img:url(../img/poker/btn-gold.webp);left:calc(493 * var(--u));top:calc(203 * var(--u));width:calc(225 * var(--u));height:calc(110 * var(--u))}
+.pk-btn.g::before,.pk-btn.g .pk-bf{height:calc(100 * var(--u))}
+.pk-btn.w{--img:url(../img/poker/btn-gold.webp);left:calc(148 * var(--u));width:calc(460 * var(--u))}
+.pk-btn.long .pk-bf{font-size:calc(30 * var(--u))}
+.pk-btn.xl .pk-bf{font-size:calc(24 * var(--u))}
+.pk-btn:disabled{cursor:default}
+.pk-btn:disabled .pk-bf{filter:grayscale(.55) brightness(.85)}
+.pk-btn.pre .pk-bf{opacity:.88}
+.pk-btn.pre[aria-pressed="true"] .pk-bf{opacity:1;transform:translateY(calc(6 * var(--u)));filter:brightness(1.08) drop-shadow(0 0 calc(8 * var(--u)) rgba(255,224,138,.95))}
 .pk-tick{display:inline-block;flex:none;width:calc(24 * var(--u));height:calc(24 * var(--u));box-sizing:border-box;border-radius:calc(6 * var(--u));border:calc(3 * var(--u)) solid currentColor;background:rgba(255,255,255,.15)}
 .pk-btn[aria-pressed="true"] .pk-tick{background:#FFE08A;box-shadow:inset 0 0 0 calc(3 * var(--u)) rgba(60,25,8,.35)}
 .pk-cd{position:absolute;left:calc(24 * var(--u));right:calc(24 * var(--u));bottom:calc(18 * var(--u));height:calc(5 * var(--u));border-radius:calc(3 * var(--u));background:#5A3A12;transform-origin:0 50%;animation:pkCd linear both}
 @keyframes pkCd{to{transform:scaleX(0)}}
 .pk-wait{position:absolute;left:calc(40 * var(--u));right:calc(40 * var(--u));top:calc(211 * var(--u));height:calc(90 * var(--u));margin:0;display:grid;place-items:center;text-align:center;
-  color:#FFEBC8;font:800 calc(27 * var(--u))/1.25 var(--font),system-ui,sans-serif;text-shadow:0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.6)}
+  color:#FFEBC8;font:700 calc(25 * var(--u))/1.25 var(--pk-font);text-shadow:0 calc(2 * var(--u)) calc(2 * var(--u)) rgba(0,0,0,.6)}
 .pk-qrow{position:absolute;left:calc(20 * var(--u));right:calc(20 * var(--u));top:calc(-82 * var(--u));z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(8 * var(--u))}
 .pk-q{height:calc(62 * var(--u));padding:0 calc(18 * var(--u));border-radius:calc(31 * var(--u));border:calc(3 * var(--u)) solid #8A5A33;background:#FFF8E6;color:#3B2412;
-  font:800 calc(25 * var(--u))/1 var(--font),system-ui,sans-serif;box-shadow:0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.35)}
+  font:700 calc(23 * var(--u))/1 var(--pk-font);box-shadow:0 calc(3 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.35)}
 .pk-q:active{transform:scale(.94)}
 /* the raise board from the mockup: MIN, 2X, 3X and ALL IN on its tabs, how much, and the slider with − and + */
 .pk-raise{position:absolute;left:calc(52 * var(--u));top:calc(50 * var(--u));width:calc(651 * var(--u));height:calc(158 * var(--u));z-index:4;
@@ -1481,7 +1562,7 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-rq.q3{left:calc(516 * var(--u));width:calc(97 * var(--u))}
 .pk-rq[aria-pressed="true"]{box-shadow:inset 0 0 0 calc(3 * var(--u)) #FFD76A,0 0 calc(10 * var(--u)) rgba(255,215,106,.75)}
 .pk-rq:active,.pk-vb:active{background:rgba(0,0,0,.22)}
-.pk-rlab{position:absolute;left:0;right:0;top:calc(52 * var(--u));text-align:center;color:#FFF0D4;font:900 calc(27 * var(--u))/calc(32 * var(--u)) var(--pk-round);
+.pk-rlab{position:absolute;left:0;right:0;top:calc(52 * var(--u));text-align:center;color:#FFF0D4;font:900 calc(25 * var(--u))/calc(32 * var(--u)) var(--pk-font);
   text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;text-shadow:0 calc(2 * var(--u)) 0 rgba(50,25,8,.85)}
 .pk-rlab b{font-weight:900}
 .pk-rs{--f:0;position:absolute;left:calc(100 * var(--u));top:calc(76 * var(--u));width:calc(452 * var(--u));height:calc(56 * var(--u));touch-action:none;cursor:pointer;outline:none}
@@ -1502,26 +1583,25 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 /* before the game (the lobby scrolls over the table), loading, and the end of the game */
 .sheet.pk-beach .gm-lobby{position:absolute;left:var(--x0);width:calc(756 * var(--u));top:calc(282 * var(--u));bottom:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;
   padding:0 14px calc(24px + env(safe-area-inset-bottom,0px))}
-.sheet.pk-beach .pk-load{position:absolute;left:var(--x0);width:calc(756 * var(--u));top:calc(500 * var(--u));padding:0;display:grid;place-items:center;gap:14px}
+.sheet.pk-beach .pk-load{position:absolute;left:var(--x0);width:calc(756 * var(--u));top:calc(540 * var(--u) + var(--dy));padding:0;display:grid;place-items:center;gap:14px}
 .sheet.pk-beach .pk-load .note{color:#5A3A1E;font-weight:700}
 .sheet.pk-beach .gm>.gm-c{position:absolute;left:24px;right:24px;top:calc(420 * var(--u));margin:0;padding:14px;border-radius:14px;background:rgba(255,248,232,.95);color:#3B2412;font-weight:700}
 .pk-over{position:absolute;z-index:15;left:calc(46 * var(--u));right:calc(46 * var(--u));top:calc(290 * var(--u));height:calc(var(--tray) - 300 * var(--u));overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:10px}
-.pk-wood{border-radius:12px!important;border:2px solid #3E2511!important;color:#FFF6E2!important;font-family:Georgia,"Times New Roman",serif!important;font-weight:900!important;
-  letter-spacing:.03em;text-shadow:0 1px 0 rgba(0,0,0,.45);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.25),0 3px 6px rgba(0,0,0,.3)!important;
-  background:repeating-linear-gradient(95deg,rgba(0,0,0,.05) 0 2px,transparent 2px 8px),linear-gradient(180deg,#A07246,#6E4524)!important}
-.pk-wood:active{transform:translateY(2px)}
+.pk-wood{border-radius:12px!important;border:2px solid #3E2511!important;color:#FFF6E2!important;font-family:var(--pk-font)!important;font-weight:900!important;
+  letter-spacing:.03em;text-shadow:0 1px 0 rgba(0,0,0,.45);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -3px 0 rgba(0,0,0,.25),0 4px 0 #2A170A,0 6px 8px rgba(0,0,0,.3)!important;
+  background:repeating-linear-gradient(95deg,rgba(0,0,0,.05) 0 2px,transparent 2px 8px),linear-gradient(180deg,#A07246,#6E4524)!important;transition:transform .05s}
+.pk-wood:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.2),0 1px 0 #2A170A!important}
 .pk-wood:disabled{opacity:.5;filter:grayscale(.5)}
 .pk-wood.go{background:repeating-linear-gradient(95deg,rgba(0,0,0,.05) 0 2px,transparent 2px 8px),linear-gradient(180deg,#F2C14E,#B9841F)!important;color:#3B2412!important;text-shadow:0 1px 0 rgba(255,255,255,.4)}
 .gm-lobby .pk-wood{margin-top:12px;min-height:54px;font-size:calc(18px * var(--ts,1))}
 .pk-panel{margin:10px 0 0;padding:8px 12px;border-radius:16px;border:2px solid #8A5A33;background:rgba(255,248,232,.95);color:#3B2412;box-shadow:0 4px 12px rgba(70,40,10,.25)}
 .pk-panel .note{color:#6B4A2E}
 .pk-set.pk-panel{padding:4px 12px 12px}
+.pk-set .chip .pk-tk{width:1.05em;height:1.05em;margin-right:.25em}
 .sheet.pk-beach .gm-c,.sheet.pk-beach .gm-lobby .pk-wait{color:#4A2E17;font-weight:700}
-.gm-lobby .pk-wait{position:static;margin:12px 0 0;display:block;font:700 calc(13.5px * var(--ts,1))/1.35 var(--font),system-ui,sans-serif;text-shadow:none;padding:8px 12px;border-radius:12px;background:rgba(255,248,232,.9)}
-.pk-dlnote{display:flex;align-items:center;gap:6px;margin:6px 0 0}
-.pk-dlnote span{font-size:22px;line-height:1}
+.gm-lobby .pk-wait{position:static;margin:12px 0 0;display:block;font:700 calc(13.5px * var(--ts,1))/1.35 var(--pk-font);text-shadow:none;padding:8px 12px;border-radius:12px;background:rgba(255,248,232,.9)}
 .pk-own{display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 12px;min-height:46px;border-radius:var(--r-m,12px);background:var(--surface);border:1px solid var(--line)}
-.pk-own b{font-size:calc(16px * var(--ts,1))}
+.pk-own .pk-tk{width:22px;height:22px;margin:0}
 .pk-own input,.pk-own input:focus{flex:1;min-width:0;min-height:0;height:44px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:16px;font-weight:700;outline:none;-moz-appearance:textfield;appearance:textfield}
 .pk-own input::-webkit-inner-spin-button,.pk-own input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .pk-own:focus-within{border-color:var(--accent)}
@@ -1540,7 +1620,7 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
   box-shadow:0 0 0 4px #C9A15B,0 0 0 6px #3E2511,0 14px 30px rgba(70,40,10,.4)}
 .pk-over .pk-panel{margin:6px 0 0}
 .pk-trophy{font-size:42px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
-.pk-final>b{display:block;margin-top:6px;font-family:Georgia,"Times New Roman",serif;font-size:calc(23px * var(--ts,1));letter-spacing:.04em}
+.pk-final>b{display:block;margin-top:6px;font-family:var(--pk-font);font-size:calc(23px * var(--ts,1));letter-spacing:.04em}
 .pk-final>p{margin:3px 0 0;font-size:calc(12.5px * var(--ts,1));opacity:.85}
 .pk-final ol{list-style:none;margin:12px 0 8px;padding:0;display:grid;gap:6px;text-align:left}
 .pk-final li{display:flex;align-items:center;gap:10px;padding:7px 12px 7px 8px;border-radius:14px;background:rgba(0,0,0,.28);font-weight:700;font-size:calc(15px * var(--ts,1))}
@@ -1550,4 +1630,5 @@ html.x-daylight[data-look="paper"]{--muted:#4E412F;--faint:#6A5B45}
 .pk-final li.down span:last-child{color:#FFA4A4}
 .pk-final small{color:rgba(255,255,255,.7);font-weight:500}
 .pk-final .note{color:rgba(255,243,214,.8)}
-@media (prefers-reduced-motion:reduce){.pk-fly{display:none}.pk-ani,.pk-ash b,.pk-yt,.pk-win,.pk-say.pop,.pk-secs.low,.pk-st.think{animation:none!important}.pk-ash b{opacity:0}}
+@media (prefers-reduced-motion:reduce){.pk-fly,.pk-riffle{display:none}.pk-dlr,.pk-dlr img,.pk-ash b,.pk-yt,.pk-win,.pk-say.pop,.pk-secs.low,.pk-st.think,.pk-bet.new,.pk-pot.gone,.pk-c.in,.pk-c.flip .pk-cf{animation:none!important}
+  .pk-c.flip .pk-cbk{display:none}.pk-ash b{opacity:0}.pk-bf,.pk-dlr img{transition:none}}

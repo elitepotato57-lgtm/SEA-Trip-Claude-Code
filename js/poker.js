@@ -2,29 +2,21 @@
    Poker (Texas Hold'em, no limit) in Friends › Play: the table on screen, talking to Firebase, play tokens, a beach table.
    The rules and the fair dealing are in js/poker-core.js (tested in tests/poker.js).
    Firebase (rules in firebase/database.rules.json):
-     parties/{pid}.s  {p:[uid…], c:{host, cur:"TOK", sb:5, dl: country, buy, rb, seats, b0, t, pv}}   what the host picked (Play again: a new game k)
+     parties/{pid}.s  {p:[uid…], c:{host, cur:"TOK", sb:5, dl: the host's country, buy, rb, seats, b0, t, pv}}   what the host picked (Play again: a new game k)
      poker/{pid}/{k}/h/{n}/{id}  hand n of game k: one entry for each thing a phone did, {u, a, t: the database's clock, …}.
                                  Each phone adds only its own entries and nothing is ever changed, so no phone can rewrite a hand.
      poker/{pid}/{k}/t/{uid}     {n, tab}: the table after the last hand this phone finished, so a phone that was away catches up fast.
-   The chips are play tokens (🪙, blinds of 5 and 10; Dylan, 19 Dec 2026): nothing is paid or owed, and Split costs never sees it.
+   The chips are play tokens (blinds of 5 and 10; Dylan, 19 Dec 2026): nothing is paid or owed, and Split costs never sees it.
      pkboard/{uid}/{pid_k}       {n: tokens up or down in that game, t}: the running leaderboard (each phone writes its own).
    Hands are followed with the database's event stream; between events only entries newer than the last one seen are asked for (a hand's log is 10-45 KB, mostly the shuffles).
    ============================================================ */
-// play tokens, not money (Dylan, 19 Dec 2026): blinds of 5 and 10 tokens; chips are counted in small blinds inside the game
-const PK_TOKEN = "🪙", PK_SB = 5;
-const PK_BUYS = [50, 100, 200];          // the buy-in, in big blinds: 500, 1,000 or 2,000 tokens
-// the dealer: the national animal of the country the host is in
-const PK_DEALERS = {
-  TH:["🐘", "Chang", "elephant", "the elephant is Thailand’s national animal (chang is Thai for elephant)"],
-  LA:["🐘", "Xang", "elephant", "Laos was the Land of a Million Elephants (xang is Lao for elephant)"],
-  VN:["🐃", "Trâu", "water buffalo", "the water buffalo is Vietnam’s best-loved animal (trâu in Vietnamese)"],
-  KH:["🐂", "Kou", "kouprey", "the kouprey, a wild ox, is Cambodia’s national animal"],
-  MY:["🐅", "Harimau", "tiger", "the Malayan tiger is Malaysia’s national animal (harimau is Malay for tiger)"],
-  SG:["🦁", "Singa", "lion", "Singapore is the Lion City (singa is Malay for lion)"],
-  ID:["🦎", "Komo", "Komodo dragon", "the Komodo dragon is Indonesia’s national animal"]};
-const pkDealer = cfg => PK_DEALERS[cfg && cfg.dl] || PK_DEALERS.TH;
-// a buy-in typed in tokens: in chips (small blinds), from 10 to 1,000 big blinds; nothing typed yet is 100
-const PK_BUY_MIN = 10, PK_BUY_MAX = 1000;
+// play tokens, not money (Dylan, 19 Dec 2026): blinds of 5 and 10 tokens; chips are counted in small blinds inside the game.
+// Amounts are plain numbers: the wooden chips beside them say they're tokens (the old 🪙 went on 20 Dec 2026)
+const PK_SB = 5;
+// the buy-in, in big blinds: 500 up to 250,000 tokens (Dylan, 20 Dec 2026)
+const PK_BUYS = [50, 100, 200, 500, 1000, 2500, 5000, 10000, 25000];
+// a buy-in typed in tokens: in chips (small blinds), from 10 to 25,000 big blinds (100 to 250,000 tokens); nothing typed yet is 100
+const PK_BUY_MIN = 10, PK_BUY_MAX = 25000;
 const pkNum = v => parseFloat(String(v == null ? "" : v).replace(/[, ]/g, ""));
 function pkBuyChips(v, sb = PK_SB){
   const x = pkNum(v);
@@ -33,14 +25,14 @@ function pkBuyChips(v, sb = PK_SB){
 }
 function pkBuyNote(v, sb = PK_SB){
   const x = pkNum(v), cfg = {sb}, chips = pkBuyChips(v, sb);
-  if (!(x > 0)) return `Type any amount from ${pkAmt(PK_BUY_MIN * PK_BB, cfg)} to ${pkAmt(PK_BUY_MAX * PK_BB, cfg)}.`;
-  if (x < PK_BUY_MIN * PK_BB * sb) return `The least is ${pkAmt(chips, cfg)}.`;
-  if (x > PK_BUY_MAX * PK_BB * sb) return `The most is ${pkAmt(chips, cfg)}.`;
-  return `${pkAmt(chips, cfg)}: that’s ${fmtNum(Math.round(chips / PK_BB * 10) / 10)} big blinds.`;
+  if (!(x > 0)) return `Type any amount from ${pkAmt(PK_BUY_MIN * PK_BB, cfg)} to ${pkAmt(PK_BUY_MAX * PK_BB, cfg)} tokens.`;
+  if (x < PK_BUY_MIN * PK_BB * sb) return `The least is ${pkAmt(chips, cfg)} tokens.`;
+  if (x > PK_BUY_MAX * PK_BB * sb) return `The most is ${pkAmt(chips, cfg)} tokens.`;
+  return `${pkAmt(chips, cfg)} tokens: that’s ${fmtNum(Math.round(chips / PK_BB * 10) / 10)} big blinds.`;
 }
 const pkTok = (cfg) => Math.round(cfg && cfg.sb || PK_SB);
-const pkAmt = (chips, cfg) => PK_TOKEN + fmtNum(Math.round(chips * pkTok(cfg)));
-// on the table itself (seats, bets, the pot, what people said) amounts are short, 🪙995k, 🪙1.25M, so they fit round the table;
+const pkAmt = (chips, cfg) => fmtNum(Math.round(chips * pkTok(cfg)));
+// on the table itself (seats, bets, the pot) amounts are short, 995k, 1.25M, so they fit round the table;
 // the buttons, your own stack and the results say them in full
 function pkShortNum(v){
   const a = Math.abs(v); if (a < 1e4) return fmtNum(v);
@@ -49,8 +41,8 @@ function pkShortNum(v){
   if (n >= 1000){ n = three(a / 1e6); u = "M"; }
   return (v < 0 ? "-" : "") + n + u;
 }
-const pkAmtS = (chips, cfg) => PK_TOKEN + pkShortNum(Math.round(chips * pkTok(cfg)));
-const pkSigned = (t, cfg = {sb:1}) => (t > 0 ? "+" : t < 0 ? "−" : "") + PK_TOKEN + fmtNum(Math.abs(Math.round(t * pkTok(cfg))));
+const pkAmtS = (chips, cfg) => pkShortNum(Math.round(chips * pkTok(cfg)));
+const pkSigned = (t, cfg = {sb:1}) => (t > 0 ? "+" : t < 0 ? "−" : "") + fmtNum(Math.abs(Math.round(t * pkTok(cfg))));
 
 GAMES.poker = {n:"Poker", ic:"🃏♠️", min:2, max:PK_SEATS, d:"Texas Hold’em for play tokens, with a running leaderboard",
   rules:["Texas Hold’em. You get two cards only you can see, and five cards are dealt face up in the middle for everyone.",
@@ -149,7 +141,8 @@ let PK = null;
 function pkStop(){
   const P = PK; if (!P) return;
   PK = null;
-  clearInterval(P.timer);
+  clearInterval(P.timer); clearTimeout(P.poseT); clearTimeout(P.botWake);
+  pkAmbience(false);
   [P.live, P.prev].forEach(H => { if (H && H.stop) H.stop(); });
 }
 function pkBoot(ctx, k, cfg){
@@ -270,20 +263,28 @@ function pkUpdate(){
 // what this phone does by itself: its key, its shuffle, its shares of the cards, showing its key at the end
 function pkAuto(){
   const P = PK, H = P.live, s = H.s, me = P.me;
-  if (!H.loaded || !s || s.over || pkGameOver(H.tab, P.cfg)) return;
+  if (P.left || !H.loaded || !s || s.over || pkGameOver(H.tab, P.cfg)) return;
   // the secrets for this hand are made just before it starts (and kept, in case the app is closed mid-hand)
   if (!H.mine && ((s.stage === "wait" && s.dealIn.length >= 2 && s.dealIn.includes(me)) || (s.stage === "keys" && s.parts.includes(me) && !s.keys[me]))) H.mine = pkSecrets(H.n, true);
   // this phone lost its secrets for the hand (or another copy of the app made different ones): it can't play it, so it folds
   if (s.parts.includes(me) && s.keys[me] && !s.quit[me] && (!H.mine || ecPack([s.keys[me]]) !== H.mine.pub.Y)){
     const first = !P.sent[H.n + ":lost"];
     pkSend({a:"q"}, "lost");
-    if (first) toast("This phone lost its cards for this hand, so it folded. Sit back in from the ••• menu.");
+    if (first) toast("This phone lost its cards for this hand, so it folded. You’re dealt back in next hand.");
     return;
   }
+  // there's no sitting out (Dylan, 20 Dec 2026): a phone that was away (it left the table, or went quiet) is back in by itself
+  if (s.tab.seats.includes(me) && !s.tab.end && pkAway(H, me)) pkSend({a:"in"}, "back");
   if ((s.stage === "shuffle" || s.stage === "deal") && (P.sent[`${H.n}:auto:${s.stage === "shuffle" ? "s" : "d"}`] || 0) > Date.now()) return;      // sent already: don't work it out again
   let m = null;
   try { m = pkMyMove(s, me, H.mine, H.ck); } catch(e){ console.error(e); }
   if (m) pkSend(m, "auto:" + m.a + (m.r || ""));
+}
+// this phone is away from the next hand (the table says so, or it left mid-hand) and hasn't said it's back since
+function pkAway(H, me){
+  let last = H.s.tab.out[me] ? "out" : "";
+  for (const [, e] of pkSort(H.entries)) if (e.u === me && (e.a === "in" || e.a === "out" || e.a === "q")) last = e.a;
+  return last === "out" || last === "q";
 }
 // add an entry to a hand's log (each kind once: again only if it didn't get through, or never turned up)
 async function pkSend(e, key, n, u){
@@ -368,8 +369,16 @@ function pkBotPick(s, u, hole, rnd = Math.random){
 function pkBots(){
   const P = PK, H = P.live, s = H.s, n = H.n;
   if (!H.loaded || !s || s.over || pkGameOver(H.tab, P.cfg)) return;
+  // the bots would shuffle in a blink, so they wait until she's been seen shuffling: on the first hand after her good luck, on
+  // the others once the last hand has been on screen (she clears up and starts shuffling then) and a moment more
+  const hold = P.botHold || (P.botHold = {});
+  if (!hold[n] && (s.stage === "keys" || s.stage === "shuffle")) hold[n] = n === 1 ? Date.now() + 2600 : Math.max(Date.now(), P.showUntil || 0) + 900;
   for (const b of P.bots){
     if (!(s.dealIn.includes(b) || s.parts.includes(b))) continue;
+    if (s.stage === "shuffle" && s.waitFor[0] === b && Date.now() < (hold[n] || 0)){
+      if (!P.botWake) P.botWake = setTimeout(() => { P.botWake = 0; if (PK === P) pkBots(); }, hold[n] - Date.now() + 30);
+      continue;
+    }
     if ((s.stage === "shuffle" || s.stage === "deal") && (P.sent[`${n}:${b}:auto:${s.stage === "shuffle" ? "s" : "d"}`] || 0) > Date.now()) continue;
     const sec = pkSecrets(n, true, b);
     let m = null;
@@ -405,7 +414,7 @@ function openPokerBots(){
   const setup = () => {
     box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-set pk-panel">
       <div class="field"><span>How many bots</span><div class="flags">${[1, 2, 3, 4, 5].map(b => `<button class="chip" type="button" data-pkn="${b}" aria-pressed="${b === c.bots}">${b}</button>`).join("")}</div></div>
-      <div class="field"><span>Everyone starts with (blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${b === c.buy}">${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}</div></div>
+      <div class="field"><span>Everyone starts with (tokens; blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${b === c.buy}">${PK_TK}${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}</div></div>
       <p class="note">The bots bet with good hands, call when the price is right and bluff now and then. Practice games don’t count on the leaderboard.</p></div>
       <button class="btn primary wide pk-wood go" type="button" id="pkDeal">Deal (${c.bots + 1} players)</button></div>`;
     box.querySelectorAll("[data-pkn]").forEach(b => b.onclick = () => { c.bots = +b.dataset.pkn; setup(); });
@@ -416,7 +425,7 @@ function openPokerBots(){
     const me = (typeof frMyId === "function" && frMyId()) || "me", m = {[me]:frState().name || "Me"};
     PK_BOT_NAMES.slice(0, c.bots).forEach((n, i) => m["bot" + (i + 1)] = n);
     const seats = gmShuffle(Object.keys(m));
-    let party = {g:"poker", h:me, m, k:1, s:{p:seats, c:{host:me, cur:"TOK", sb:PK_SB, dl:PK_DEALERS[S.country] ? S.country : "TH", buy:c.buy * PK_BB, rb:true, seats, b0:gmRand(seats.length), t:Date.now(), pv:PK_PV}}};
+    let party = {g:"poker", h:me, m, k:1, s:{p:seats, c:{host:me, cur:"TOK", sb:PK_SB, dl:S.country || "TH", buy:c.buy * PK_BB, rb:true, seats, b0:gmRand(seats.length), t:Date.now(), pv:PK_PV}}};
     const ctx = {pid, me, local:true, get party(){ return party; }, put:() => {}, set:() => {},
       patch:obj => { for (const [k, v] of Object.entries(obj)) party = frSetIn(party, k, v); paint(); }};
     lctx = ctx;
@@ -428,65 +437,108 @@ function openPokerBots(){
   setup();
 }
 
-// leaving the table (the X, then Leave): fold now if in a hand, and sit out
+// leaving the table (the X, then Leave): fold now if in a hand; you're away until you open the table again
 const pkPlaying = () => !!(PK && !PK.loading && PK.live && PK.live.s && PK.live.s.tab.seats.includes(PK.me) && !pkGameOver(PK.live.s.tab, PK.cfg));
 function pkLeaving(){
   const P = PK; if (!pkPlaying()) return;
   const H = P.live, s = H.s, me = P.me;
+  P.left = true;                // nothing more goes out from this phone (not even "back in") while the table closes
   if (s.parts.includes(me) && !s.over && !s.quit[me]) pkSend(Object.assign({a:"q"}, H.mine ? {x:pkScalarHex(H.mine.x), sd:pkB64(H.mine.sd)} : {}), "quit");
   else if (!s.tab.out[me]) pkSend({a:"out"}, "quit");
 }
 
 /* ---------- drawing the table ---------- */
-// The table is Dylan's three mockups (19 Dec 2026): pictures cut from them (img/poker/, made by tools/poker-art.py) are the
-// background, and everything that changes goes on top in the same places. Places are the mockups' own pixels (756 across; the
-// CSS makes --u one of them on this phone). The scene (beam, jungle, table) is fixed to the top of the screen and the tray (your
-// cards and the buttons) to the bottom, with sand between them when the phone is taller than the mockups.
+// The table is Dylan's three mockups (19 Dec 2026), moved further down with the dealer girl opposite you (20 Dec 2026). The
+// pictures (img/poker/, made by tools/poker-art.py, poker-dealer.py, poker-chips.py and poker-cards.py) are the background,
+// and everything that changes goes on top in the mockups' own pixels (756 across; the CSS makes --u one of them on this phone).
+// The jungle and the bar are fixed to the top of the screen and the tray (your cards and the buttons) to the bottom; the table
+// sits just above the tray, --dy further down than the mockups have it (at least 150), with sand between.
 const pkU = v => `calc(${Math.round(v * 10) / 10} * var(--u))`;
-const pkAt = (x, y) => `left:${pkU(x)};top:${pkU(y)}`;
-const PK_TRAY_Y = 994;                                               // the mockups' row where the tray starts
-const pkTA = (x, y) => pkAt(x, y - PK_TRAY_Y);                       // a place in the tray
-// a place in the tray seen from the table above it (for cards flying to your seat): the CSS knows how far down the tray is
-const pkTrayPt = (x, y) => [pkU(x), `calc(var(--tray) + ${Math.round(y - PK_TRAY_Y)} * var(--u))`];
-const PK_SLOTS = [226, 302, 378, 453, 529], PK_BOARD_Y = 603;       // the five card slots carved in the felt
-const PK_DEAL = [378, 935], PK_POT = [378, 541], PK_MYBET = [378, 838];
+const pkY = v => `calc(${Math.round(v * 10) / 10} * var(--u) + var(--dy))`;          // a place on the table (or in the tray, seen from it)
+const pkAt = (x, y) => `left:${pkU(x)};top:${pkY(y)}`;
+const PK_TRAY_Y = 994;                                                                // the mockups' row where the tray starts
+const pkTA = (x, y) => `left:${pkU(x)};top:${pkU(y - PK_TRAY_Y)}`;                   // a place in the tray
+const PK_SLOTS = [226, 302, 378, 454, 530], PK_BOARD_Y = 602.5;                      // the five holes in the sand for the cards
+// the holes are drawn in perspective, so the outer ones lean out: a card in hole i leans by this much (degrees; measured)
+const PK_SLOT_K = 0.00104;                                                                   // how far the holes lean out, per mockup pixel from the middle
+const pkSlotSkew = i => +(Math.atan((PK_SLOTS[i] - 378) * PK_SLOT_K) * 180 / Math.PI).toFixed(2);
+const PK_DEAL = [378, 352], PK_POT = [378, 468], PK_MYBET = [378, 838], PK_PLACE = [378, 690], PK_MSG = [378, 772];
 const PK_MINE = [[189, 1104], [322, 1105]], PK_MYFACE = [448, 1115], PK_MYSTACK = [570, 1115];
-// where the others sit (the middle of the face), going round to my left (I'm at the bottom), then where their bet goes; with more
-// people the seats are smaller (PK_SEAT_SCALE). Checked with every seat betting at once (the scratch geometry check, 19 Dec 2026).
-// With 8 at the table and you watching, the eighth sits at the bottom.
+// where the others sit (the middle of the face), going round to my left (I'm at the bottom, the dealer at the top), then where
+// their bet goes; with more people the seats and bets are smaller (PK_SEAT_SCALE). Found by laying out every seat with its cards,
+// plate, label and a bet of 9,999 and moving them until nothing covers anything (20 Dec 2026); from 5 others the bets may cover
+// the town's name. With 8 at the table and you watching, the eighth sits at the bottom right.
 const PK_SPOTS = [[],
-  [[378, 322, 378, 490]],
-  [[100, 588, 180, 766], [657, 588, 576, 766]],
-  [[100, 588, 180, 766], [378, 322, 378, 490], [657, 588, 576, 766]],
-  [[95, 620, 190, 788], [285, 342, 285, 490], [471, 342, 471, 490], [661, 620, 566, 788]],
-  [[95, 640, 190, 775], [196, 410, 215, 545], [378, 322, 378, 462], [560, 410, 541, 545], [661, 640, 566, 775]],
-  [[90, 660, 195, 785], [172, 430, 200, 550], [298, 338, 305, 486], [458, 338, 451, 486], [584, 430, 556, 550], [666, 660, 561, 785]],
-  [[88, 745, 206, 804], [112, 545, 185, 672], [215, 390, 230, 515], [378, 322, 378, 445], [541, 390, 526, 515], [644, 545, 571, 672], [668, 745, 550, 804]],
-  [[88, 745, 206, 804], [112, 545, 185, 672], [215, 390, 230, 515], [378, 322, 378, 445], [541, 390, 526, 515], [644, 545, 571, 672], [668, 745, 550, 804], [378, 845, 378, 765]]];
-const PK_SEAT_SCALE = [1, 1, 1, 1, .88, .8, .74, .7, .7];
-// where the WINNER ribbon hangs: at the top of the table as in the mockups, where it may cover only the winners' own seats;
-// if it would cover anyone else's, lower down the felt (where "Your turn" goes), which no seat reaches with 7 others or fewer.
-// The ribbon is its board (with the WINNER tab on top) and a tail each side; a seat is its circle, plate and label.
-const PK_WIN_Y = [436, 790];
-function pkWinRects(y, w){ return [[378 - w / 2, y - 68, 378 + w / 2, y + 48], [378 - w / 2 - 40, y - 18, 378 + w / 2 + 40, y + 42]]; }
+  [[92, 640, 215, 535]],
+  [[92, 640, 215, 535], [664, 640, 540, 535]],
+  [[92, 640, 225, 820], [160, 405, 320, 525], [664, 640, 540, 535]],
+  [[92, 660, 215, 820], [160, 405, 305, 525], [596, 405, 450, 525], [664, 660, 540, 820]],
+  [[88, 800, 240, 725], [95, 620, 250, 665], [160, 405, 305, 525], [596, 405, 455, 525], [661, 620, 615, 775]],
+  [[88, 800, 240, 725], [95, 620, 250, 665], [160, 405, 305, 525], [596, 405, 455, 525], [661, 620, 505, 665], [668, 800, 520, 725]],
+  [[230, 905, 235, 830], [88, 790, 230, 725], [95, 615, 240, 665], [160, 405, 295, 525], [596, 405, 460, 525], [661, 615, 515, 665], [668, 790, 525, 725]],
+  [[230, 905, 235, 830], [88, 790, 230, 725], [95, 615, 240, 665], [160, 405, 295, 525], [596, 405, 460, 525], [661, 615, 515, 665], [668, 790, 525, 725], [526, 905, 521, 830]]];
+const PK_SEAT_SCALE = [1, 1, 1, 1, .92, .9, .9, .86, .8];
+// where the WINNER ribbon hangs: under the dealer's hands if it covers nobody there but the winners, else lower down the felt,
+// else over the rail at the bottom; if every place covers someone, the one that covers fewest. The ribbon is its board (with
+// the WINNER tab on top) and a tail each side; a seat is its face, plate and label.
+const PK_WIN_Y = [474, 772, 900];
+function pkWinRects(y, w){ return [[378 - w / 2, y - 68, 378 + w / 2, y + 48], [378 - w / 2 - 30, y - 18, 378 + w / 2 + 30, y + 42]]; }
 function pkSeatHit([x, y], ss, rects){
-  const a = [x - 66 * ss, y - 66 * ss, x + 66 * ss, y + 136 * ss];
+  const a = [x - 78 * ss, y - 66 * ss, x + 78 * ss, y + 144 * ss];
   return rects.some(r => a[0] < r[2] && a[2] > r[0] && a[1] < r[3] && a[3] > r[1]);
 }
 function pkWinY(spots, ss, won){
-  const top = pkWinRects(PK_WIN_Y[0], 420);
-  return spots.every((p, i) => won(i) || !pkSeatHit(p, ss, top)) ? PK_WIN_Y[0] : PK_WIN_Y[1];
+  const hits = PK_WIN_Y.map(y => spots.filter((p, i) => !won(i) && pkSeatHit(p, ss, pkWinRects(y, 400))).length);
+  const free = hits.indexOf(0);
+  return PK_WIN_Y[free >= 0 ? free : hits.indexOf(Math.min(...hits))];
 }
+// cards: Dylan's worn cream cards from the mockups (img/poker/card.webp, with card-wear.webp over the ink), the rank in Cinzel and a
+// small suit in the top corner, the same upside down at the bottom, a big suit in the middle; the jack, queen and king are
+// Adrian Kennard's public-domain figures (img/poker/courts.webp). Red for diamonds and hearts; the backs are red.
+// flip: the card is turned over as it lands (the animation-delay for it), from its back to its face
 const pkSuitRed = c => (c & 3) === 1 || (c & 3) === 2;
-const pkCardHTML = (c, cls = "", st = "") => c == null || c < 0 ? `<span class="pk-c back ${cls}"${st ? ` style="${st}"` : ""} role="img" aria-label="A card, face down"></span>`
-  : `<span class="pk-c ${pkSuitRed(c) ? "red" : ""} ${cls}"${st ? ` style="${st}"` : ""} role="img" aria-label="${esc(pkCardName(c))}" data-r="${pkRankTxt(c)}" data-s="${PK_SUIT[c & 3]}\uFE0E"><b>${pkRankTxt(c)}</b><i>${PK_SUIT[c & 3]}\uFE0E</i></span>`;
+const PK_SUITC = "cdhs";
+function pkCardHTML(c, cls = "", st = "", flip = ""){
+  const at = st ? ` style="${st}"` : "";
+  if (c == null || c < 0) return `<span class="pk-c back ${cls}"${at} role="img" aria-label="A card, face down"></span>`;
+  const r = c >> 2, su = PK_SUITC[c & 3], court = r >= 9 && r <= 11, ix = `<b class="pk-ix">${pkRankTxt(c)}<i class="pk-su ${su}"></i></b>`;
+  const face = `<span class="pk-cf${court ? " ct" : ""}"${court ? ` style="--ct:${(c & 3) * 3 + r - 9}"` : ""}>${ix}${court ? "" : `<em class="pk-pip ${su}"></em>`}${ix.replace("pk-ix", "pk-ix bt")}</span>`;
+  return `<span class="pk-c${pkSuitRed(c) ? " red" : ""}${flip ? " flip" : ""} ${cls}"${at} role="img" aria-label="${esc(pkCardName(c))}"><span class="pk-cw"${flip ? ` style="${flip}"` : ""}>${face}${flip ? `<span class="pk-cbk"></span>` : ""}</span></span>`;
+}
 const pkDeckAnim = () => `<div class="pk-shuf" aria-hidden="true">${pkCardHTML(null)}${pkCardHTML(null)}${pkCardHTML(null)}</div>`;
 // a face: the photo in a wooden ring, or the first letter of the name on a wooden disc (as in the mockups)
 const pkPic = u => (frState().list[u] || {}).pic || (typeof frPhotos === "object" && frPhotos ? frPhotos[u] : "") || "";
 const pkInitial = n => (String(n || "?").trim()[0] || "?").toUpperCase();
 const pkFace = (u, name) => { const p = pkPic(u); return p ? `<img class="pk-ph" src="${esc(p)}" alt="">` : `<b class="pk-in" aria-hidden="true">${esc(pkInitial(name))}</b>`; };
-// chips flying about: a few of the mockups' chips, more for more
-const pkChips = (chips, most = 3) => `<span class="pk-stack" aria-hidden="true">${"<i></i>".repeat(Math.max(1, Math.min(most, Math.round(Math.log10(chips / PK_BB + 1) * 2))))}</span>`;
+/* ---------- the chips: Dylan's wooden chips with gold ornament (20 Dec 2026; img/poker/chips.webp face on, chips-lie.webp lying
+   down, made by tools/poker-chips.py). Picture 0 is the blank one (the token sign), 1 to 14 are worth these many tokens. ---------- */
+const PK_DENOMS = [5, 10, 25, 50, 100, 250, 500, 1e3, 5e3, 1e4, 25e3, 1e5, 25e4, 1e6];
+// tokens as chips, the biggest first (at most `most`: what's left over is too small to see)
+function pkChipList(tokens, most = 7){
+  const out = []; let left = Math.round(tokens);
+  for (let i = PK_DENOMS.length - 1; i >= 0 && out.length < most; i--) while (left >= PK_DENOMS[i] && out.length < most){ out.push(i + 1); left -= PK_DENOMS[i]; }
+  return out;
+}
+// a stack of chips lying on the table (the list from the bottom up)
+const pkStackOf = list => `<span class="pk-stk" style="height:${pkU(23.1 + (list.length - 1) * 2.81)}">${list.map((c, k) => `<i style="--c:${c};bottom:${pkU(k * 2.81)}"></i>`).join("")}</span>`;
+// a bet: its chips in one stack, the biggest on top
+const pkStackHTML = tokens => { const l = pkChipList(tokens); return l.length ? `<span class="pk-stks" aria-hidden="true">${pkStackOf(l.reverse())}</span>` : ""; };
+// the pot: up to three stacks, a kind of chip in each (the biggest in the middle), growing with the pot
+function pkPotPile(tokens){
+  const stacks = [];
+  for (const c of pkChipList(tokens, 21)){
+    const top = stacks[stacks.length - 1];
+    if (top && top.length < 7 && (top[0] === c || stacks.length >= 3)) top.push(c);
+    else if (stacks.length < 3) stacks.push([c]);
+  }
+  if (!stacks.length) return "";
+  const order = stacks.length === 3 ? [stacks[1], stacks[0], stacks[2]] : stacks;
+  return `<span class="pk-pile" aria-hidden="true">${order.map(st => pkStackOf(st.reverse())).join("")}</span>`;
+}
+// a chip flying (on its own, turning over as it goes): its face both sides and its edge
+const pkCoinHTML = c => `<b class="pk-coin" style="--c:${c}"><s></s><s></s></b>`;
+const pkTopChip = tokens => pkChipList(tokens, 1)[0] || 1;
+const PK_TK = `<i class="pk-tk" aria-hidden="true"></i>`;                            // the blank chip, as a token sign
 const pkSayTxt = (e, cfg) => e.a === "f" ? "Fold" : e.a === "x" ? "Check" : e.a === "to" ? "Out of time" : e.a === "sb" ? (e.all ? "All in" : "Small blind")
   : e.a === "bb" ? (e.all ? "All in" : "Big blind") : e.all ? "All in" : e.a === "c" ? "Call" : e.a === "bet" ? "Bet" : e.a === "r" ? "Raise" : "";
 // the colour of the label under a seat: teal for a check or a call (as in the mockups), orange for a bet or raise, red for all in
@@ -508,11 +560,6 @@ function pkUncalled(s){
 }
 // "with a flush, king high"
 const pkWith = b => b.cat === 0 ? b.name.replace(/^High card, (\w+)$/, "$1 high") : (["", "a ", "", "", "a ", "a ", "a ", "", "a "][b.cat] || "") + b.name.replace(/^./, c => c.toLowerCase());
-// the pot: the mockups' pile of chips, bigger as the pot grows (one chip, then two sizes of pile, then the big one)
-function pkPotPile(pot, most = 4){
-  const bb = pot / PK_BB; if (!(bb > 0)) return "";
-  return `<span class="pk-pile l${Math.min(most, bb <= 4 ? 1 : bb <= 20 ? 2 : bb <= 80 ? 3 : 4)}" aria-hidden="true"></span>`;
-}
 // the seconds left on the turn, counted down on the turn seat every second without redrawing the table
 function pkSecs(){
   const P = PK; if (!P || !P.box) return;
@@ -542,22 +589,56 @@ function pkWinInfo(s, cfg, nameOf){
   const b = r.showdown && s.best && s.best[ws[0]];
   const five = b && b.five ? ` (${pkFiveOrder(b.five, b.cat).map(c => `${pkRankTxt(c)}<i class="${pkSuitRed(c) ? "red" : ""}">${PK_SUIT[c & 3]}\uFE0E</i>`).join(" ")})` : "";
   const hand = b ? `${esc(pkShort(b))}${five}` : ws.length === 1 ? "Everyone else folded" : "";
-  if (ws.length === 1) return {t:"Winner", big:`${nameOf(ws[0])} win${ws[0] === me ? "" : "s"} ${esc(pkAmt(tot[ws[0]], cfg))}!`, hand, me:ws[0] === me, many:list.length > 1};
-  if (list.length === 1) return {t:"Split pot", big:`${ws.map(nameOf).join(" and ")} split ${esc(pkAmt(list[0].amt, cfg))}`, hand, me:ws.includes(me)};
-  return {t:"Winners", big:ws.map(w => `${nameOf(w)} ${esc(pkAmtS(tot[w], cfg))}`).join(" · "), hand, me:ws.includes(me), many:true};
+  if (ws.length === 1) return {t:"Winner", big:`${nameOf(ws[0])} win${ws[0] === me ? "" : "s"} ${PK_TK}${esc(pkAmt(tot[ws[0]], cfg))}!`, hand, me:ws[0] === me, many:list.length > 1};
+  if (list.length === 1) return {t:"Split pot", big:`${ws.map(nameOf).join(" and ")} split ${PK_TK}${esc(pkAmt(list[0].amt, cfg))}`, hand, me:ws.includes(me)};
+  return {t:"Winners", big:ws.map(w => `${nameOf(w)} ${PK_TK}${esc(pkAmtS(tot[w], cfg))}`).join(" · "), hand, me:ws.includes(me), many:true};
+}
+/* ---------- the dealer: a girl at the far end of the table, opposite you (Dylan's picture, 20 Dec 2026), in ten poses cut out by
+   tools/poker-dealer.py: idle (hands folded), shuffle, deal, flop (hands flat after a card), win (arms wide), collect (pushing
+   the chips), count (stacking them), think, clear (gathering the cards) and luck (palms together). Each pose's box is in her
+   picture's own units (0.46 of a mockup pixel) from the middle of her hands on the table's far edge (377.5, 340.5); they're all
+   on the page at once, and the one for what she's doing now shows. ---------- */
+const PK_DLR_BOX = {idle:[-297, -586, 597, 651], shuffle:[-288, -583, 595, 617], deal:[-292, -585, 595, 715], flop:[-286, -581, 596, 666], win:[-489, -588, 980, 593],
+  collect:[-289, -586, 602, 714], count:[-304, -581, 635, 692], think:[-213, -581, 522, 626], clear:[-284, -582, 585, 697], luck:[-249, -593, 527, 598]};
+const PK_DLR_AT = [152, 66];                                                         // the top left of the box round every pose
+const pkDlrHTML = () => `<button class="pk-dlr" type="button" id="pkDealer" data-pose="idle" aria-label="The dealer">${Object.entries(PK_DLR_BOX).map(([p, [x, y, w, h]]) =>
+  `<img class="p-${p}" src="img/poker/dealer/${p}.webp" alt="" draggable="false" style="left:${pkU(377.5 + x * .46 - PK_DLR_AT[0])};top:${pkU(340.5 + y * .46 - PK_DLR_AT[1])};width:${pkU(w * .46)};height:${pkU(h * .46)}">`).join("")}</button>`;
+// what she's doing: from the stage of the hand and how long ago this phone saw each thing happen; wake: when that changes next.
+// At the end of a hand she counts the pot, pushes it over, cheers, clears the cards and then shuffles while the next hand is
+// shuffled (quicker when everyone else folded: fast, as that hand is on screen for less time); the first hand starts with good luck
+function pkDlrPose(o){
+  let wake = Infinity;
+  const until = (age, end) => { if (age < end) wake = Math.min(wake, end - age); return age < end; };
+  let pose = "idle";
+  if (o.hi > 0){ pose = "luck"; wake = o.hi; }
+  else if (o.over && o.won){ const a = o.age("win"), f = o.fast ? 0.75 : 1;
+    pose = until(a, 0.55 * f) ? "count" : until(a, 1.5 * f) ? "collect" : until(a, 3 * f) ? "win" : until(a, 3.5 * f) ? "clear" : "shuffle"; }
+  else if (o.over) pose = until(o.age("end"), 0.6) ? "clear" : "shuffle";
+  else if (o.shuffling) pose = o.n === 1 && until(o.age("shuf"), 1.4) ? "luck" : "shuffle";
+  else if (o.dealing >= 0 && until(o.age("deal"), o.dealing)) pose = "deal";
+  else if (o.boardEnds.some(([id, end]) => until(o.age(id), end))) pose = "flop";
+  else if (o.sweep && until(o.age(o.sweep), 0.75)) pose = "collect";
+  else if (o.turnId) pose = until(o.age(o.turnId), 5) ? "idle" : "think";
+  return {pose, wake};
 }
 function pkRender(){
   const P = PK; if (!P || !P.box || !P.box.isConnected) return;
   const box = P.box;
   if (P.loading || !P.live || !P.live.s){ box.innerHTML = `<div class="pk-load">${pkDeckAnim()}<p class="note">${esc(P.msg || "Sitting down at the table…")}</p></div>`; P.built = false; return; }
   if (!P.built || !box.querySelector("#pkView")){
-    box.innerHTML = `<div class="pk"><div class="pk-stage" id="pkView"></div>
-      <div class="pk-trayw"><div class="pk-props" aria-hidden="true"><i class="pk-chang"></i><i class="pk-ash"><b></b><b></b><b></b></i></div>
-        <div class="pk-mine" id="pkMine"></div><div class="pk-act" id="pkAct"></div></div></div>`;
+    // the pictures behind (the tray, the table, the Chang and the ashtray, the dealer) stay put; only the stage and the tray's
+    // contents are redrawn
+    box.innerHTML = `<div class="pk"><div class="pk-tray0" aria-hidden="true"></div><div class="pk-table" aria-hidden="true"></div>
+      <div class="pk-props" aria-hidden="true"><i class="pk-chang"></i><i class="pk-ash"><b></b><b></b><b></b></i></div>
+      ${pkDlrHTML()}<div class="pk-stage" id="pkView"></div>
+      <div class="pk-trayw"><div class="pk-mine" id="pkMine"></div><div class="pk-act" id="pkAct"></div></div></div>`;
     P.built = true; P.actSig = ""; P.viewKey = "";
-    box.addEventListener("pointerdown", pkAudioWake);
+    if (!box.dataset.pkw){ box.dataset.pkw = "1"; box.addEventListener("pointerdown", pkAudioWake); }
+    // tap the dealer: she wishes you luck
+    $("#pkDealer", box).onclick = e => { e.stopPropagation(); if (!PK) return; PK.dlrHi = Date.now() + 1600; pkSnd("click"); toast("Good luck!"); pkRender(); };
+    $(".pk", box).onclick = () => { if (PK && PK.ui.menu){ PK.ui.menu = false; pkRender(); } };        // a tap anywhere else closes the menu
   }
-  const H = P.prev || P.live, over = !!P.prev, s = !over && H.sv ? H.sv : H.s, cfg = P.cfg, me = P.me, ctx = P.ctx;
+  const H = P.prev || P.live, over = !!P.prev, s = !over && H.sv ? H.sv : H.s, cfg = P.cfg, me = P.me, ctx = P.ctx, tok = pkTok(cfg);
   const view = over ? s.next : s.tab, seats = view.seats, seated = seats.includes(me);
   const nameOf = u => gmName(ctx, u), inHand = u => s.parts.includes(u);
   const dealt = s.parts.length > 0 && s.passes.length === s.parts.length, betting = s.stage === "bet" && !over;
@@ -582,63 +663,81 @@ function pkRender(){
   const now = Date.now();
   const fxAge = id => { const k = H.n + ":" + id; let t = P.fx.get(k); if (t == null){ t = H.fxReady ? now : -1e9; P.fx.set(k, t); } return (now - t) / 1000; };
   const fx = (id, delay, dur) => { const d = delay - fxAge(id); return d + dur <= 0 ? "" : `animation-delay:${d.toFixed(2)}s`; };
-  const fly = (cls, from, to, d, inner = "") => d ? `<i class="pk-fly ${cls}" style="--x0:${from[0]};--y0:${from[1]};--x1:${to[0]};--y1:${to[1]};${d}">${inner}</i>` : "";
+  // something flying across the table (only transform and opacity move, so it stays smooth): from, to, the start
+  const fly = (cls, from, to, d, inner = "", more = "") => d ? `<i class="pk-fly ${cls}" style="--fx0:${from[0]};--fy0:${from[1]};--fx1:${to[0]};--fy1:${to[1]};${more ? more + ";" : ""}${d}">${inner}</i>` : "";
   const spotOf = u => spots[others.indexOf(u)] || [378, 640, 378, 700];
-  const pt = p => [pkU(p[0]), pkU(p[1])];
+  const pt = p => [pkU(p[0]), pkY(p[1])];
   const betSpot = u => u === me && seated ? PK_MYBET : spotOf(u).slice(2, 4);
-  const DL = pkDealer(cfg), DEALER = pt(PK_DEAL), GAP = 0.09, FLY = 0.32, POT = pt(PK_POT);
-  const posOf = u => u === me && seated ? pkTrayPt(256, 1104) : pt(spotOf(u));
+  // cards fly from the dealer's hands one at a time; chips from a seat to its bet, into the pot, and from the pot to the winner
+  const GAP = 0.12, FLY = 0.36, COIN = 0.42, DEALER = pt(PK_DEAL), POT = pt(PK_POT);
+  const posOf = u => u === me && seated ? pt([448, 1060]) : pt(spotOf(u));
+  const holeAt = (u, k) => { if (u === me && seated) return pt(PK_MINE[k]); const [x, y] = spotOf(u); return pt([x + (x > 378 ? -54 : 54) * ss, y + 28 * ss]); };
+  const order = dealt ? (i => s.parts.slice(i + 1).concat(s.parts.slice(0, i + 1)))(s.parts.indexOf(s.btn)) : [];
+  const holeIn = (u, k) => (order.indexOf(u) + k * order.length) * GAP + FLY;      // when u's first (0) or second (1) card lands
+  const boardK = i => i < 3 ? i * 0.15 : 0;
   const seatHTML = (u, sp) => {
-    const [x, y] = sp, folded = inHand(u) && s.folded[u], sat = !!view.out[u] && !inHand(u), [say, si] = inHand(u) ? lastSay(u) : [null, -1], shown = shownOf(u);
+    const [x, y] = sp, folded = inHand(u) && s.folded[u], away = !!view.out[u] && !inHand(u), [say, si] = inHand(u) ? lastSay(u) : [null, -1], shown = shownOf(u);
     const allin = inHand(u) && s.allin[u] && !folded && !over, turn = betting && s.toAct === u;
-    const hin = inHand(u) && dealt && !folded && !shown ? fx("deal", holeIn(u), 0.15) : "";
-    const cards = shown ? `<div class="pk-hole open">${shown.map(c => pkCardHTML(c, "sm" + (winFive.has(c) ? " hl" : ""))).join("")}</div>`
-      : inHand(u) && dealt && !folded ? `<div class="pk-hole${hin ? " in" : ""}"${hin ? ` style="${hin}"` : ""}>${pkCardHTML(null, "sm")}${pkCardHTML(null, "sm")}</div>` : "";
-    const pop = si >= 0 ? fx("l" + si, 0, 0.45) : "";
+    // their two cards land one at a time; at a showdown they're turned over
+    const cards = shown ? `<div class="pk-hole open">${shown.map((c, k) => pkCardHTML(c, "sm" + (winFive.has(c) ? " hl" : ""), "", showdown ? fx("show:" + u, 0.15 + k * 0.12, 0.44) : "")).join("")}</div>`
+      : inHand(u) && dealt && !folded ? `<div class="pk-hole">${[0, 1].map(k => { const d = fx("deal", holeIn(u, k), 0.15); return pkCardHTML(null, "sm" + (d ? " in" : ""), d); }).join("")}</div>` : "";
+    const pop = si >= 0 ? fx("l" + si, 0, 0.45) : "", sayT = say ? pkSayTxt(say, cfg) : "";
     const label = showdown && best[u] ? `<div class="pk-say hand" title="${esc(best[u].name)}">${esc(pkShort(best[u]))}</div>`
-      : say && !over && !folded ? `<div class="pk-say ${pkSayKind(say)}${pop ? " pop" : ""}"${pop ? ` style="${pop}"` : ""}>${esc(pkSayTxt(say, cfg))}</div>` : "";
-    return `<div class="pk-seat${x > 378 ? " r" : ""}${turn ? " turn" : ""}${folded ? " fold" : ""}${sat ? " out" : ""}${winners.has(u) ? " win" : ""}" style="${pkAt(x, y)};--ss:${ss}">
+      : say && !over && !folded ? `<div class="pk-say ${pkSayKind(say)}${sayT.length > 6 ? " s" : ""}${pop ? " pop" : ""}"${pop ? ` style="${pop}"` : ""}>${esc(sayT)}</div>` : "";
+    return `<div class="pk-seat${x > 378 ? " r" : ""}${turn ? " turn" : ""}${folded ? " fold" : ""}${away ? " out" : ""}${winners.has(u) ? " win" : ""}" style="${pkAt(x, y)};--ss:${ss}">
       ${cards}<div class="pk-av${pkPic(u) ? " ph" : ""}" data-cu="${esc(u)}">${pkFace(u, (ctx.party.m || {})[u])}${ring(u)}${dealer(u)}${folded ? `<i class="pk-folded" role="img" aria-label="Folded"></i>` : ""}</div>
       <div class="pk-plate${folded && !over ? " solo" : ""}"><div class="pk-nm">${nameOf(u)}</div>${folded && !over ? ""
-        : `<div class="pk-st${sat ? " out" : turn ? " think" : ""}">${sat ? "Sitting out" : turn ? "Thinking…" : allin ? "All in" : esc(pkAmtS(stackOf(u) || 0, cfg))}</div>`}</div>${label}</div>`;
+        : `<div class="pk-st${away ? " out" : turn ? " think" : ""}">${away ? "Away" : turn ? "Thinking…" : allin ? "All in" : PK_TK + esc(pkAmtS(stackOf(u) || 0, cfg))}</div>`}</div>${label}</div>`;
   };
-  // a bet on the felt: a chip and the amount, green once it matches the biggest bet, amber while it's short of it
+  // a bet on the felt: its chips and the amount, green once it matches the biggest bet, amber while it's short of it; it lands
+  // with the chip that flies to it
+  const chipIn = new Set(["sb", "bb", "c", "bet", "r"]);
+  const lastIn = u => { for (let i = s.log.length - 1; i >= 0; i--){ const e = s.log[i]; if (e.u === u && e.st === s.street && chipIn.has(e.a) && e.v > 0) return i; } return -1; };
   const betHTML = u => {
     const b = betting && inHand(u) ? s.bets[u] : 0; if (!b) return "";
-    const [cx, cy] = betSpot(u), even = b >= s.curBet || s.allin[u];
-    return `<div class="pk-bet ${even ? "even" : "short"}" style="${pkAt(cx, cy)}${u === me && seated ? "" : `;--bs:${ss}`}"><i class="pk-chip1"></i><span>${esc(pkAmtS(b, cfg))}</span></div>`;
+    const [cx, cy] = betSpot(u), even = b >= s.curBet || s.allin[u], li = lastIn(u), d = li >= 0 ? fx("l" + li, COIN - 0.05, 0.3) : "";
+    return `<div class="pk-bet ${even ? "even" : "short"}${d ? " new" : ""}" style="${pkAt(cx, cy)}${u === me && seated ? "" : `;--bs:${ss}`}${d ? ";" + d : ""}">${pkStackHTML(b * tok)}<span>${esc(pkShortNum(Math.round(b * tok)))}</span></div>`;
   };
   const pot = s.parts.reduce((a, u) => a + s.put[u] - (betting ? s.bets[u] : 0), 0) - (over ? pkUncalled(s)[1] : 0);
   const board = s.cards.slice(0, 5), shuffling = !over && (s.stage === "keys" || s.stage === "shuffle");
-  // the dealer (the national animal of the country the game was started in) deals from the medallion at the bottom of the table:
-  // each card flies to its seat
-  const order = dealt ? (i => s.parts.slice(i + 1).concat(s.parts.slice(0, i + 1)))(s.parts.indexOf(s.btn)) : [];
-  const holeIn = (u, c = 1) => (order.indexOf(u) + c * order.length) * GAP + FLY;      // when u's first (0) or second (1) card lands
-  const boardAt = i => pt([PK_SLOTS[i], PK_BOARD_Y]), boardK = i => i < 3 ? i * 0.12 : 0;
   let flights = "";
-  if (dealt) for (let j = 0; j < order.length * 2; j++) flights += fly("card", DEALER, posOf(order[j % order.length]), fx("deal", j * GAP, FLY));
-  board.forEach((c, i) => { if (c != null) flights += fly("card", DEALER, boardAt(i), fx("b" + i, boardK(i), FLY)); });
-  // chips: from a seat to its bet as it's made, from the bets into the pot when a round of betting ends, and from the pot to the winner
-  const chipIn = new Set(["sb", "bb", "c", "bet", "r"]);
-  if (betting) s.log.forEach((e, i) => { if (e.st === s.street && chipIn.has(e.a) && e.v > 0 && inHand(e.u)) flights += fly("chips", posOf(e.u), pt(betSpot(e.u)), fx("l" + i, 0, 0.4), pkChips(e.v)); });
+  if (dealt) for (let j = 0; j < order.length * 2; j++){
+    const u = order[j % order.length], k = j < order.length ? 0 : 1, mine = u === me && seated;
+    flights += fly("card", DEALER, holeAt(u, k), fx("deal", j * GAP, FLY), "", mine ? `--s1:2.4;--r1:${k ? 2 : -3}deg` : `--s1:.95;--r1:${spotOf(u)[0] > 378 ? -10 : 10}deg`);
+  }
+  board.forEach((c, i) => { if (c != null) flights += fly("card", DEALER, pt([PK_SLOTS[i], PK_BOARD_Y]), fx("b" + i, boardK(i), FLY), "", "--s1:1.22;--r1:0deg"); });
+  // a chip from the seat as the bet is made, each bet into the pot when a round of betting ends, and the pot to the winner
+  if (betting) s.log.forEach((e, i) => { if (e.st === s.street && chipIn.has(e.a) && e.v > 0 && inHand(e.u)) flights += fly("coin", posOf(e.u), pt(betSpot(e.u)), fx("l" + i, 0, COIN), pkCoinHTML(pkTopChip(e.v * tok))); });
   const swept = st => { const last = {}; s.log.forEach(e => { if (e.st === st && e.v > 0 && chipIn.has(e.a)) last[e.u] = e.v; }); return last; };
   const sweepSt = over || s.stage === "reveal" ? s.street : (betting || s.stage === "board") && s.street > 0 ? s.street - 1 : -1;
-  if (sweepSt >= 0) for (const [u, v] of Object.entries(swept(sweepSt))) flights += fly("chips", pt(betSpot(u)), POT, fx("sw" + sweepSt, 0, 0.45), pkChips(v));
+  if (sweepSt >= 0) Object.entries(swept(sweepSt)).forEach(([u, v], k) => { flights += fly("coin", pt(betSpot(u)), POT, fx("sw" + sweepSt, k * 0.04, COIN), pkCoinHTML(pkTopChip(v * tok))); });
   const potNow = s.parts.reduce((a, u) => a + s.put[u], 0) - (over ? pkUncalled(s)[1] : 0);
   if (over && winners.size && potNow) for (const w of winners){
-    flights += fly("chips win", POT, posOf(w), fx("win", 0.55, 0.8), pkChips(potNow / winners.size, 5));
+    const c = pkTopChip(potNow * tok / winners.size);
+    for (let k = 0; k < 5; k++) flights += fly("coin win", POT, posOf(w), fx("win", 0.55 + k * 0.07, 0.6), pkCoinHTML(c));
     flights += fly("spark", posOf(w), posOf(w), fx("win", 1.2, 1.1), "✦✧✦");
   }
-  const pose = shuffling ? "shuf" : over && winners.size && fxAge("win") < 1.8 ? "cheer"
-    : (dealt && fxAge("deal") < order.length * 2 * GAP + FLY) || board.some((c, i) => c != null && fxAge("b" + i) < 0.6) ? "dealing" : "";
-  const dealerHTML = `<button class="pk-dl ${pose}" type="button" id="pkDealer" style="${pkAt(...PK_DEAL)}" aria-label="The dealer: ${esc(DL[1])} the ${esc(DL[2])}"><span class="pk-ani">${DL[0]}</span><i class="pk-tie"></i></button>`;
+  // the dealer's pose (her picture isn't part of the redraw: only which pose shows changes)
+  const turnId = betting && s.toAct ? `t${s.street}:${s.log.length}` : "";
+  // (a shuffle counts from when this phone first saw it, even on a table just opened: there's nothing it could have missed)
+  if (shuffling && !P.fx.has(H.n + ":shuf")) P.fx.set(H.n + ":shuf", now);
+  const dp = pkDlrPose({hi:P.dlrHi > now ? (P.dlrHi - now) / 1000 : 0, over, won:winners.size > 0, fast:!(s.res && s.res.showdown), shuffling, n:H.n, age:fxAge,
+    dealing:dealt ? order.length * 2 * GAP + FLY : -1, boardEnds:board.map((c, i) => c == null ? null : ["b" + i, boardK(i) + FLY + 0.5]).filter(Boolean),
+    sweep:sweepSt >= 0 && !over ? "sw" + sweepSt : "", turnId});
+  const dlr = $("#pkDealer", box);
+  if (dlr && dlr.dataset.pose !== dp.pose){
+    if (dp.pose === "shuffle" && H.fxReady) { pkSnd("riffle", 0.05); pkSnd("riffle", 0.7); }       // the riffle, as she starts to shuffle
+    dlr.dataset.pose = dp.pose;
+  }
+  clearTimeout(P.poseT);
+  if (dp.wake < 30) P.poseT = setTimeout(() => { if (PK === P) pkRender(); }, Math.ceil(dp.wake * 1000) + 30);
   const place = hereTown() || (D.countries[S.country] || {}).name || "South-East Asia";
   const waiting = !over && !betting && s.waitFor.length && !s.waitFor.includes(me) && pkNow() - s.tLast > 8000 ? `<small>Waiting for ${pkPhones(s.waitFor, nameOf)}…</small>` : "";
   const myIn = inHand(me), myCards = myIn && dealt && H.mine ? H.ck.mine(s, me, H.mine.x) : null;
   const myBest = myCards && board.length >= 3 && !s.folded[me] ? pkBest(myCards.concat(board)) : null;
-  const myLine = myIn && s.folded[me] ? "Folded" : myBest ? esc(pkShort(myBest)) : myIn && !dealt ? "Shuffling…" : view.out[me] && !myIn ? "Sitting out" : "";
+  const myLine = myIn && s.folded[me] ? "Folded" : myBest ? esc(pkShort(myBest)) : myIn && !dealt ? "Shuffling…" : view.out[me] && !myIn ? "Back next hand" : "";
   const myTurn = betting && s.toAct === me;
-  pkSounds(H, s, over, winners, order, board, myTurn, fxAge);
+  pkSounds(H, s, over, winners, order, board, myTurn, fxAge, {shuffling, sweepSt, GAP, FLY, COIN, boardK});
   // the top bar: blinds and the hand on the mockups' boards; the button beside Hand is the camera (with friends) or the sound
   const snd = `<button class="pk-mb pk-snd" type="button" id="pkSnd" aria-pressed="${pkSndOn()}" aria-label="Sounds ${pkSndOn() ? "on" : "off"}">${pkSndOn() ? "🔊" : "🔇"}</button>`;
   const cam = !P.local && typeof pkCamBarHTML === "function" ? pkCamBarHTML() : "";
@@ -654,23 +753,29 @@ function pkRender(){
   }
   const win = over ? pkWinInfo(s, cfg, nameOf) : null, msg = pkStatus(s, H, view, over);
   const winY = win ? pkWinY(others.map(spotOf), ss, i => winners.has(others[i])) : 0;
+  // the pot goes to the winner as the hand ends
+  const potGo = over && winners.size ? fx("win", 0.55, 0.3) : "", potTok = Math.round(pot * tok);
+  const potHTML = pot && !(over && winners.size && !potGo) ? `<div class="pk-pot${potGo ? " gone" : ""}" style="${pkAt(...PK_POT)}${others.length > 4 ? `;--bs:${Math.max(ss, .9)}` : ""}${potGo ? ";" + potGo : ""}">${pkPotPile(potTok)}<small>Pot</small>${esc(pkShortNum(potTok))}</div>` : "";
+  const placeCls = place.length > 12 ? " xl" : place.length > 8 ? " long" : "";
   const html = `${bar}
-    <div class="pk-place${place.length > 11 ? " long" : ""}" style="${pkAt(378, 692)}"><b>${esc(place)}</b><small><i class="pk-orn" aria-hidden="true"></i>♠\uFE0E Hold’em <span>♥\uFE0E</span><i class="pk-orn r" aria-hidden="true"></i></small></div>
-    ${pot ? `<div class="pk-pot" style="${pkAt(...PK_POT)}${others.length > 4 ? `;--bs:${ss}` : ""}">${pkPotPile(pot, others.length > 4 ? 2 : others.length === 2 ? 4 : 3)}<b>Pot: ${esc(pkAmtS(pot, cfg))}</b></div>` : ""}
-    <div class="pk-board">${shuffling ? `<div class="pk-shufw" style="${pkAt(378, PK_BOARD_Y)}">${pkDeckAnim()}</div>` : board.map((c, i) => c == null ? "" : (st => pkCardHTML(c, (winFive.has(c) ? "hl" : "") + (st ? " new" : ""), `${pkAt(PK_SLOTS[i], PK_BOARD_Y)}${st ? ";" + st : ""}`))(fx("b" + i, boardK(i) + FLY - 0.08, 0.4))).join("")}</div>
-    ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${winY === PK_WIN_Y[1] ? " low" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, winY)};${fx("win", 0.7, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
-      : myTurn ? `<div class="pk-msg pk-yt" style="${pkAt(378, 784)};${fx("yt" + s.street + ":" + s.log.length, 0, 0.5)}" aria-live="polite">Your turn</div>`
-      : `<div class="pk-msg${over && winners.has(me) ? " good" : ""}" style="${pkAt(378, 784)}" aria-live="polite">${msg}${waiting}</div>`}
+    <div class="pk-place${placeCls}" style="${pkAt(...PK_PLACE)}"><b>${esc(place)}</b><small><i class="pk-orn" aria-hidden="true"></i>♠\uFE0E Hold’em <span>♥\uFE0E</span><i class="pk-orn r" aria-hidden="true"></i></small></div>
+    ${potHTML}
+    ${shuffling && dp.pose === "shuffle" ? `<div class="pk-riffle" style="${pkAt(378, 404)}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>` : ""}
+    <div class="pk-board">${board.map((c, i) => c == null ? "" : pkCardHTML(c, winFive.has(c) ? "hl" : "", `${pkAt(PK_SLOTS[i], PK_BOARD_Y)};--sk:${pkSlotSkew(i)}deg`, fx("b" + i, boardK(i) + FLY - 0.02, 0.44))).join("")}</div>
+    ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, winY)};${fx("win", 0.7, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
+      : myTurn ? `<div class="pk-msg pk-yt" style="${pkAt(...PK_MSG)};${fx("yt" + s.street + ":" + s.log.length, 0, 0.5)}" aria-live="polite">Your turn</div>`
+      : `<div class="pk-msg${over && winners.has(me) ? " good" : ""}" style="${pkAt(...PK_MSG)}" aria-live="polite">${msg}${waiting}</div>`}
     ${others.map((u, i) => seatHTML(u, spots[i] || [378, 640])).join("")}
     ${others.map(betHTML).join("")}${seated ? betHTML(me) : ""}
-    ${dealerHTML}${flights}`;
-  // the tray: your two cards, your face in the medallion and your tokens on the plaque
+    ${flights}`;
+  // the tray: your two cards (turned over as they land), your face in the medallion and your tokens on the plaque
   const big = myLine.length > 12 ? " long" : "", amt = myIn && s.allin[me] && !s.folded[me] && !over ? "All in" : seated ? pkAmt(stackOf(me) || 0, cfg) : "Watching";
+  const num = /^[\d,]+$/.test(amt);
   const mine = `<div class="pk-my${myIn && s.folded[me] ? " fold" : ""}${winners.has(me) ? " win" : ""}${myTurn ? " turn" : ""}">
-      <div class="pk-mycards">${myIn && dealt ? (myCards ? myCards.map((c, i) => (st => pkCardHTML(c, "big" + (winFive.has(c) ? " hl" : "") + (st ? " new" : ""), `${pkTA(...PK_MINE[i])}${st ? ";" + st : ""}`))(fx("deal", holeIn(me, i), 0.4))).join("")
-        : PK_MINE.map(p => pkCardHTML(null, "big", pkTA(...p))).join("")) : ""}</div>
+      <div class="pk-mycards">${myIn && dealt ? (myCards ? myCards.map((c, i) => pkCardHTML(c, "big" + (winFive.has(c) ? " hl" : ""), pkTA(...PK_MINE[i]), fx("deal", holeIn(me, i) - 0.02, 0.44))).join("")
+        : PK_MINE.map((p, i) => (d => pkCardHTML(null, "big" + (d ? " in" : ""), pkTA(...p) + (d ? ";" + d : "")))(fx("deal", holeIn(me, i), 0.15))).join("")) : ""}</div>
       ${seated ? `<div class="pk-av me${pkPic(me) ? " ph" : ""}" data-cu="${esc(me)}" style="${pkTA(...PK_MYFACE)}">${pkFace(me, (ctx.party.m || {})[me] || frState().name || "Me")}${ring(me)}${dealer(me)}</div>` : ""}
-      <div class="pk-mystack${amt.length > 8 ? " long" : amt.length > 6 ? " mid" : ""}" style="${pkTA(...PK_MYSTACK)}"><b>${esc(amt)}</b>${myLine ? `<span class="${big}">${myLine}</span>` : ""}</div></div>`;
+      <div class="pk-mystack${amt.length > 7 ? " long" : amt.length > 5 ? " mid" : ""}" style="${pkTA(...PK_MYSTACK)}"><b>${num ? PK_TK : ""}${esc(amt)}</b>${myLine ? `<span class="${big}">${myLine}</span>` : ""}</div></div>`;
   if (H.loaded) H.fxReady = true;
   // the table is only redrawn when something on it changed (not for the clock going round), so nothing flickers
   // and the animations, the timer and the faces on camera carry on undisturbed
@@ -692,15 +797,22 @@ function pkRender(){
     if (P.busy) $$("#pkAct button", box).forEach(b => b.disabled = true);
   }
 }
-// the sounds for what just happened (each once, and nothing for what was already there when the table opened)
-function pkSounds(H, s, over, winners, order, board, myTurn, fxAge){
+// the sounds for what just happened (each once, and nothing for what was already there when the table opened): a wooden table on
+// the sand, so cards slide and flick, chips clack, a check is a knock on the wood
+function pkSounds(H, s, over, winners, order, board, myTurn, fxAge, t){
   const P = PK, ready = !!H.fxReady, seen = P.snd || (P.snd = new Set());
   if (seen.size > 600) seen.clear();
   const once = (id, f) => { const k = H.n + ":" + id; if (seen.has(k)) return; seen.add(k); if (ready && fxAge(id) < 1.5) f(); };
-  s.log.forEach((e, i) => once("l" + i, () => pkSnd(e.all ? "allin" : e.a === "f" || e.a === "to" ? "fold" : e.a === "x" ? "check" : "chip")));
-  if (order.length) once("deal", () => { for (let j = 0; j < order.length * 2; j++) pkSnd("deal", j * 0.09 + 0.25); });
-  board.forEach((c, i) => { if (c != null) once("b" + i, () => pkSnd("deal", (i < 3 ? i * 0.12 : 0) + 0.25)); });
-  if (over && winners.size) once("win", () => pkSnd(winners.has(P.me) ? "win" : "chip", 0.5));
+  const chipIn = new Set(["sb", "bb", "c", "bet", "r"]);
+  s.log.forEach((e, i) => once("l" + i, () => {
+    if (e.a === "f" || e.a === "to") pkSnd("fold");
+    else if (e.a === "x") pkSnd("check");
+    else if (chipIn.has(e.a) && e.v > 0) pkSnd(e.all ? "allin" : "chip", t.COIN - 0.06);
+  }));
+  if (order.length) once("deal", () => { for (let j = 0; j < order.length * 2; j++) pkSnd("deal", j * t.GAP); });
+  board.forEach((c, i) => { if (c != null) once("b" + i, () => { pkSnd("deal", t.boardK(i)); pkSnd("flip", t.boardK(i) + t.FLY + 0.15); }); });
+  if (t.sweepSt >= 0) once("sw" + t.sweepSt, () => pkSnd("stack", t.COIN - 0.1));
+  if (over && winners.size) once("win", () => { pkSnd("stack", 0.95); if (winners.has(P.me)) pkSnd("win", 0.6); });
   if (myTurn) once(`turn:${s.street}:${s.log.length}`, () => pkSnd("turn"));
 }
 // the line in the middle of the table
@@ -709,9 +821,9 @@ function pkStatus(s, H, view, over){
   if (over) return pkResultText(s, P.cfg, nameOf);
   if (pkGameOver(view, P.cfg)) return "Game over";
   const st = s.stage;
-  if (st === "wait") return s.dealIn.length >= 2 ? "Shuffling…" : view.seats.includes(me) && view.out[me] ? "You’re sitting out" : "Waiting for another player…";
+  if (st === "wait") return s.dealIn.length >= 2 ? "Shuffling…" : "Waiting for another player…";
   if (st === "keys") return "Shuffling…";
-  if (st === "shuffle") return s.waitFor[0] === me ? "Your phone is shuffling…" : `${nameOf(s.waitFor[0])}’s phone is shuffling…`;
+  if (st === "shuffle") return PK.local ? "Shuffling…" : s.waitFor[0] === me ? "Your phone is shuffling…" : `${nameOf(s.waitFor[0])}’s phone is shuffling…`;
   if (st === "deal") return "Dealing…";
   if (st === "board") return `Dealing the ${pkStreet(s.street)}…`;
   if (st === "reveal") return s.alarm ? "Something didn’t add up: checking the deal…" : s.parts.filter(u => !s.folded[u]).length > 1 ? "Showdown!" : "Checking the deal…";
@@ -723,7 +835,7 @@ function pkResultText(s, cfg, nameOf){
   const r = s.res || {}, me = PK.me, who = s.who ? nameOf(s.who) : "";
   if (s.stage === "over") return "Game over";
   if (s.stage === "void"){
-    const lost = s.who && s.put[s.who] ? `, so ${s.who === me ? "you lose" : who + " loses"} the ${esc(pkAmt(s.put[s.who], cfg))} ${s.who === me ? "you" : "they"} put in` : "";
+    const lost = s.who && s.put[s.who] ? `, so ${s.who === me ? "you lose" : who + " loses"} the ${esc(pkAmt(s.put[s.who], cfg))} tokens ${s.who === me ? "you" : "they"} put in` : "";
     if ((s.why === "cheat" || s.why === "bad") && !s.who) return "Hand called off: the deal couldn’t be checked, so everyone gets their chips back.";
     if (s.why === "cheat") return `Hand called off: ${pkPhones([s.who], nameOf)} didn’t play fair${lost}.`;
     if (s.why === "bad") return `Hand called off: ${pkPhones([s.who], nameOf)} sent something broken${lost}.`;
@@ -744,7 +856,7 @@ function pkResultText(s, cfg, nameOf){
   const list = pots.filter(p => p.amt > 0 && p.win.length);
   if (!list.length) return "";
   const line = (p, label) => {
-    const w = p.win, b = r.showdown && s.best && s.best[w[0]], hand = b ? ` with ${esc(pkWith(b))}` : "", amt = esc(pkAmt(p.amt, cfg));
+    const w = p.win, b = r.showdown && s.best && s.best[w[0]], hand = b ? ` with ${esc(pkWith(b))}` : "", amt = esc(pkAmt(p.amt, cfg)) + " tokens";
     if (w.length > 1) return `${label}${w.map(nameOf).join(" and ")} split ${amt}${hand}`;
     return `${label}${nameOf(w[0])} win${w[0] === PK.me ? "" : "s"} ${amt}${hand}`;
   };
@@ -775,11 +887,12 @@ function pkPre(){
 }
 // a few words to the table after a hand, shown in a bubble over your seat on everyone's phone
 const pkQuickHTML = () => `<div class="pk-qrow" role="group" aria-label="Say something">${MM_QUICK.map((t, i) => `<button type="button" class="pk-q" data-q="${i}">${esc(t)}</button>`).join("")}</div>`;
-// a wooden button on the tray, where the mockups have them: l (red, Fold), m (orange, Check), r (teal, Raise), g (gold: Raise
-// while the raise panel is open), w (a wide gold one in the middle); longer words get smaller letters
+// a wooden button on the tray, where the mockups have them: l (walnut, Fold), m (teak, Check or Call), r (light oak, Raise), g (gold:
+// Raise while the raise board is open), w (a wide gold one in the middle). It's a board on a darker base: pressed, the board goes
+// down onto it with a click (pkPress). Longer words get smaller letters
 function pkBtn(id, at, label, more = ""){
   const n = label.replace(/<[^>]*>/g, "").replace(/&[^;]+;/g, "x").length;
-  return `<button class="pk-btn ${at}${n > 10 ? " xl" : n > 7 ? " long" : ""}" type="button"${id ? ` id="${id}"` : ""}${more}>${label}</button>`;
+  return `<button class="pk-btn ${at}${n > 10 ? " xl" : n > 7 ? " long" : ""}" type="button"${id ? ` id="${id}"` : ""}${more}><span class="pk-bf">${label}</span></button>`;
 }
 const pkWaitHTML = t => t ? `<p class="pk-wait">${t}</p>` : "";
 function pkActHTML(s, H, view, over){
@@ -795,7 +908,6 @@ function pkActHTML(s, H, view, over){
     return `${quick}${btns || pkWaitHTML(pkGameOver(view, cfg) ? "That’s the game…" : "Next hand coming…")}`;
   }
   if (!seated) return view.seats.length < PK_SEATS && !view.end ? pkBtn("pkSit", "w", `Take a seat (${esc(pkAmtS(cfg.buy, cfg))})`) : pkWaitHTML("The table is full, so you’re watching.");
-  if (view.out[me] && !s.parts.includes(me)) return pkBtn("pkIn", "w", "Sit back in");
   if (s.stage !== "bet" || s.toAct !== me){
     if (pkPreOn(s)){
       const owe = s.curBet - (s.bets[me] || 0), k = P.pre && P.pre.k;
@@ -829,7 +941,7 @@ function pkRaiseQ(curBet, L){
 function pkMenuHTML(view){
   const P = PK, me = P.me, seated = view.seats.includes(me), host = P.cfg.host === me, cam = typeof pkcOn === "function" && pkcOn();
   return `<div class="pk-menu" role="menu">
-    ${seated && !view.end ? (view.out[me] ? `<button type="button" role="menuitem" data-pkm="in">Sit back in</button>` : `<button type="button" role="menuitem" data-pkm="out">Sit out from the next hand</button>`) : ""}
+    ${P.local || view.end || !frCfg() ? "" : `<button type="button" role="menuitem" data-pkm="invite">Invite friends</button>`}
     ${P.local ? "" : `<button type="button" role="menuitem" data-pkm="board">Leaderboard</button>`}
     <button type="button" role="menuitem" data-pkm="snd">${pkSndOn() ? "🔇 Sounds off" : "🔊 Sounds on"}</button>
     ${cam ? `<button type="button" role="menuitem" data-pkm="camoff">Turn your camera off</button>` : ""}
@@ -843,31 +955,22 @@ function pkFinalHTML(tab){
   const uids = Object.keys(P.ctx.party.m || {});
   if (!P.boardAsked){ P.boardAsked = true; setTimeout(() => pkBoardLoad(uids, P.ctx, true), 1500); }      // once, when everyone's last hand is in
   return `<div class="pk-over"><div class="pk-final"><div class="pk-trophy" aria-hidden="true">🏆</div><b>Game over</b>
-    <p>${rows.length} players · started with ${esc(pkAmt(cfg.buy, cfg))} each</p>
-    <ol>${rows.map((r, i) => `<li class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${frAvatar(r.u, 28, (P.ctx.party.m || {})[r.u])}<span>${i === 0 && r.net > 0 ? "👑 " : ""}${gmName(P.ctx, r.u)}</span><span>${esc(pkSigned(r.net, cfg))}${r.buys > 1 ? ` <small>(${r.buys} buy-ins)</small>` : ""}</span></li>`).join("")}</ol>
+    <p>${rows.length} players · started with ${esc(pkAmt(cfg.buy, cfg))} tokens each</p>
+    <ol>${rows.map((r, i) => `<li class="${r.net > 0 ? "up" : r.net < 0 ? "down" : ""}">${frAvatar(r.u, 28, (P.ctx.party.m || {})[r.u])}<span>${i === 0 && r.net > 0 ? "👑 " : ""}${gmName(P.ctx, r.u)}</span><span>${PK_TK}${esc(pkSigned(r.net, cfg))}${r.buys > 1 ? ` <small>(${r.buys} buy-ins)</small>` : ""}</span></li>`).join("")}</ol>
     <p class="note">${P.local ? "Practice against bots: it doesn’t count on the leaderboard." : "Play tokens: nobody owes anybody anything."}</p></div>
     ${P.local ? "" : `<div class="pk-panel" id="pkBoard">${pkBoardHTML(uids, P.ctx)}</div>`}</div>`;
 }
 const pkTable = a => pkSend({a}, `table:${a}:${Date.now()}`);
-const pkSndToggle = () => { lsSet("pk-snd", !pkSndOn()); pkAudioWake(); if (PK) PK.viewKey = ""; pkRender(); if (pkSndOn()) pkSnd("chip"); };
+const pkSndToggle = () => { lsSet("pk-snd", !pkSndOn()); pkAudioWake(); pkAmbience(); if (PK) PK.viewKey = ""; pkRender(); if (pkSndOn()) pkSnd("chip"); };
 function pkBindTable(){
   const P = PK, box = P.box;
   const m = $("#pkMenu", box); if (m) m.onclick = e => { e.stopPropagation(); P.ui.menu = !P.ui.menu; pkRender(); };
   const sn = $("#pkSnd", box); if (sn) sn.onclick = e => { e.stopPropagation(); pkSndToggle(); };
   box.querySelectorAll("[data-pkm]").forEach(b => b.onclick = e => { e.stopPropagation(); pkMenu(b.dataset.pkm); });
-  $("#pkView", box).onclick = P.ui.menu ? () => { P.ui.menu = false; pkRender(); } : null;        // a tap anywhere else closes the menu
-  const dl = $("#pkDealer", box);
-  if (dl) dl.onclick = e => {
-    e.stopPropagation();
-    const d = pkDealer(P.cfg);
-    dl.classList.remove("hi"); void dl.offsetWidth; dl.classList.add("hi");
-    toast(`${d[0]} ${d[1]} the ${d[2]} is dealing: ${d[3]}`);
-  };
 }
 function pkMenu(w){
   const P = PK; P.ui.menu = false;
-  if (w === "out"){ pkTable("out"); toast("You’ll sit out from the next hand"); }
-  else if (w === "in") pkTable("in");
+  if (w === "invite") pkInvite(P.ctx);
   else if (w === "board") pkShowBoard();
   else if (w === "snd"){ pkSndToggle(); return; }
   else if (w === "camoff" && typeof pkCamStop === "function"){ pkCamStop(true); P.viewKey = ""; }
@@ -888,11 +991,13 @@ function pkDo(a, x){
   pkSend(e, `act:${s.street}:${s.log.length}`);
   pkUpdate();
 }
+// a wooden button going down: a click, and a buzz on phones that can (not iPhones)
+function pkPress(){ pkAudioWake(); pkSnd("click"); try { if (navigator.vibrate) navigator.vibrate(8); } catch(e){} }
 function pkBindAct(){
   const P = PK, box = P.box, on = (id, f) => { const el = $("#" + id, box); if (el) el.onclick = f; };
+  box.querySelectorAll("#pkAct .pk-btn,#pkAct .pk-rq,#pkAct .pk-vb").forEach(b => b.onpointerdown = pkPress);
   const mine = () => { const s = P.live && !P.prev ? P.live.s : null; return s && s.stage === "bet" && s.toAct === P.me ? s : null; };
   on("pkSit", () => pkTable("in"));
-  on("pkIn", () => pkTable("in"));
   on("pkShow", () => { if (P.prev) pkSend({a:"sh"}, "show", P.prev.n); P.ui.hid = P.prev ? P.prev.n : 0; const b = $("#pkShow", box); if (b) b.disabled = true; pkRender(); });
   on("pkHide", () => { P.ui.hid = P.prev ? P.prev.n : 0; pkRender(); });
   on("pkFold", () => pkDo("f"));
@@ -918,7 +1023,7 @@ function pkBindAct(){
     const s = mine(); if (!s) return;
     r.style.setProperty("--f", frac(L).toFixed(4)); r.setAttribute("aria-valuenow", P.ui.v); r.setAttribute("aria-valuetext", pkAmt(P.ui.v, P.cfg));
     const a = $("#pkRamt", box); if (a) a.textContent = pkAmt(P.ui.v, P.cfg);
-    const g = $("#pkGo", box); if (g){ g.textContent = pkGoLabel(s, L); g.setAttribute("aria-label", pkRaiseLabel(s, L)); }
+    const g = $("#pkGo", box); if (g){ const f = $(".pk-bf", g) || g; f.textContent = pkGoLabel(s, L); g.setAttribute("aria-label", pkRaiseLabel(s, L)); }
     const rq = [...box.querySelectorAll("[data-rq]")], first = rq.findIndex(b => +b.dataset.rq === P.ui.v);
     rq.forEach((b, i) => b.setAttribute("aria-pressed", String(i === first)));
   };
@@ -938,8 +1043,8 @@ function pkBindAct(){
     const d = {ArrowUp:PK_BB, ArrowRight:PK_BB, ArrowDown:-PK_BB, ArrowLeft:-PK_BB, PageUp:PK_BB * 10, PageDown:-PK_BB * 10}[e.key];
     if (d){ e.preventDefault(); setV(P.ui.v + d); } else if (e.key === "Home"){ e.preventDefault(); setV(L.minTo); } else if (e.key === "End"){ e.preventDefault(); setV(L.maxTo); }
   };
-  on("pkLess", () => { setV(P.ui.v - PK_BB); pkSnd("chip"); }); on("pkMore", () => { setV(P.ui.v + PK_BB); pkSnd("chip"); });
-  box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => { setV(+b.dataset.rq); pkSnd("chip"); });
+  on("pkLess", () => setV(P.ui.v - PK_BB)); on("pkMore", () => setV(P.ui.v + PK_BB));
+  box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => setV(+b.dataset.rq));
   const L0 = lim(); if (L0) show(L0);
 }
 // the Trip tally: a game played, won by whoever's furthest up at the end
@@ -957,6 +1062,38 @@ function pkAgain(){
   seats = gmShuffle(seats).slice(0, PK_SEATS);
   pkStop(); gmCache = {};
   ctx.patch({k:k + 1, s:{p:seats, c:Object.assign({}, cfg, {seats, b0:gmRand(seats.length), t:ctx.local ? Date.now() : {".sv":"timestamp"}})}});
+}
+
+/* ---------- inviting friends to a game that's already going (Dylan, 20 Dec 2026) ----------
+   Anyone at the table can: the friend is added to the party (parties/{pid}/m) and gets the usual invite (invites/{uid}/{me}); when
+   they open it they're at the table, and Take a seat deals them in from the next hand (there's room for 8; after that they watch). */
+async function pkInviteSend(ctx, uid){
+  const f = frState(), name = (f.list[uid] || {}).n || "Friend";
+  await frDb("PATCH", `parties/${ctx.pid}/m`, {[uid]:name});
+  await frDb("PUT", `invites/${uid}/${ctx.me}`, {g:"poker", n:f.name || "A friend", t:{".sv":"timestamp"}, p:ctx.pid});
+}
+function pkInvite(ctx){
+  const sh = $("#sheetRoot .sheet"); if (!sh || !ctx || ctx.local) return;
+  const old = $("#gmRules"); if (old) old.remove();
+  const f = frState(), sent = new Set();
+  const paint = () => {
+    const m = ctx.party.m || {}, list = Object.entries(f.list).filter(([u]) => !m[u] || sent.has(u)).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n)));
+    const seats = PK && PK.tab ? PK.tab.seats.length : Object.keys(m).length;
+    const el = $("#pkInv"); if (!el) return;
+    el.innerHTML = `<h3>Invite friends</h3>
+      <p class="note">${seats >= PK_SEATS ? "The table is full (8), so they’ll watch until a seat comes free." : "They get a popup, and take a seat from the next hand."}</p>
+      ${list.length ? `<div class="flags gm-pick">${list.map(([u, x]) => `<button class="chip" type="button" data-pkinv="${esc(u)}" aria-pressed="${sent.has(u)}"${sent.has(u) ? " disabled" : ""}>${frAvatar(u, 20)} ${esc(x.n)}${sent.has(u) ? " ✓" : ""}</button>`).join("")}</div>`
+        : `<p class="note">Everyone on your friends list is in this game already. Add more friends in Friends › Add friend.</p>`}
+      <button class="btn primary wide" type="button" id="gmRulesOk">Done</button>`;
+    el.querySelectorAll("[data-pkinv]").forEach(b => b.onclick = async () => {
+      const u = b.dataset.pkinv; b.disabled = true;
+      try { await pkInviteSend(ctx, u); sent.add(u); toast(`Invited ${(f.list[u] || {}).n || "them"}`); } catch(e){ b.disabled = false; frFail(e); }
+      paint();
+    });
+    $("#gmRulesOk").onclick = () => { const r = $("#gmRules"); if (r) r.remove(); };
+  };
+  sh.insertAdjacentHTML("beforeend", `<div class="gm-rules" id="gmRules"><div class="gm-rcard pk-help" id="pkInv"></div></div>`);
+  paint();
 }
 
 /* ---------- help: what beats what, and how the dealing stays fair ---------- */
@@ -979,7 +1116,7 @@ function pkShowFair(){
     <li>The cards are locked with all your keys at once. Your two cards open only on your phone; the ones in the middle open for everyone at the same moment.</li>
     <li>Not the app, not the database, not even the developer can see a card that isn’t yours, or choose what anyone gets.</li>
     <li>After every hand, each phone checks every other phone’s shuffle and keys. A phone that cheated is named and loses what it put in.</li>
-    <li>Run out of time and you’re checked or folded. A phone that goes quiet in the middle of a hand loses what it had put in, so going quiet never saves a losing hand.</li></ol>`);
+    <li>Run out of time and you’re checked or folded (you stay at the table). A phone that goes quiet in the middle of a hand loses what it had put in, so going quiet never saves a losing hand.</li></ol>`);
 }
 
 /* ---------- the running leaderboard: everyone's tokens up or down over every game (pkboard/{uid}/{pid_k}) ---------- */
@@ -1021,8 +1158,10 @@ function pkShowBoard(){
   pkBoardLoad(uids, P.ctx, true);
 }
 
-/* ---------- sounds: made on the phone (Web Audio), nothing to download; the speaker button turns them off ---------- */
-let pkAC = null;
+/* ---------- sounds: made on the phone (Web Audio), nothing to download; the speaker button turns them off. A wooden table on the
+   sand (Dylan, 20 Dec 2026): cards slide and flick on the felt, wooden chips clack and stack, a check is two knocks on the wood,
+   the buttons click, and the sea and a little wind go on quietly behind. ---------- */
+let pkAC = null, pkNB = null, pkAmb = null;
 const pkSndOn = () => lsGet("pk-snd", true) !== false;
 function pkAudio(){
   if (pkAC) return pkAC;
@@ -1030,34 +1169,89 @@ function pkAudio(){
   try { pkAC = new AC(); } catch(e){ return null; }
   return pkAC;
 }
-// iPhones only allow sound after a tap: the first tap on the table wakes it up
-function pkAudioWake(){ const a = pkAudio(); if (a && a.state === "suspended") a.resume().catch(() => {}); }
+// iPhones only allow sound after a tap: the first tap on the table wakes it up (and starts the sea)
+function pkAudioWake(){
+  const a = pkAudio(); if (!a) return;
+  if (a.state === "suspended") a.resume().then(() => pkAmbience()).catch(() => {}); else pkAmbience();
+}
+// two seconds of noise, made once, for everything that isn't a tone
+function pkNoiseBuf(a){
+  if (pkNB && pkNB.sampleRate === a.sampleRate) return pkNB;
+  const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
+  return pkNB = b;
+}
 function pkTone(a, t, f, d, type = "sine", g = 0.18, f2){
   const o = a.createOscillator(), v = a.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + 0.008); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
   o.connect(v).connect(a.destination); o.start(t); o.stop(t + d + 0.02);
 }
-function pkNoise(a, t, d, hp = 2000, g = 0.25){
-  const n = Math.max(1, Math.floor(a.sampleRate * d)), b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0);
-  for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
-  const src = a.createBufferSource(), f = a.createBiquadFilter(), v = a.createGain();
-  src.buffer = b; f.type = "highpass"; f.frequency.value = hp; v.gain.value = g;
-  src.connect(f).connect(v).connect(a.destination); src.start(t);
+// a burst of noise through a filter: wood, felt and cards
+function pkBurst(a, t, d, f, q = 1, g = 0.3, type = "bandpass", f2){
+  const src = a.createBufferSource(), fl = a.createBiquadFilter(), v = a.createGain();
+  src.buffer = pkNoiseBuf(a); fl.type = type; fl.frequency.setValueAtTime(f, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + d); fl.Q.value = q;
+  v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + Math.min(0.004, d / 4)); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(fl).connect(v).connect(a.destination); src.start(t, Math.random() * 1.6); src.stop(t + d + 0.03);
 }
-// kind: deal (a card flicked), chip, check (two knocks on the wood), fold (a swish), turn (your go), tick (time running out), win, allin
+// one wooden chip dropped on another: a hard click with a short woody ring
+function pkClack(a, t, g = 0.3){ pkBurst(a, t, 0.022, 2400 + Math.random() * 900, 7, g); pkBurst(a, t + 0.003, 0.06, 900 + Math.random() * 200, 5, g * 0.55); pkTone(a, t, 1700 + Math.random() * 300, 0.035, "sine", g * 0.18); }
+// a knuckle on the wooden rail
+function pkKnock(a, t, g = 0.5){ pkTone(a, t, 210, 0.11, "sine", g, 150); pkBurst(a, t, 0.05, 650, 2.5, g * 0.6); pkBurst(a, t, 0.012, 2000, 1.5, g * 0.25); }
+// kind: deal (a card slid across the felt), flip (turned over), riffle (the shuffle), chip (a bet), stack (chips swept together),
+// allin, check (two knocks), fold (a card tossed down), click (a wooden button), turn (your go), tick (time running out), win
 function pkSnd(kind, delay = 0){
   if (!pkSndOn()) return;
   const a = pkAudio(); if (!a || a.state !== "running") return;
-  const t = a.currentTime + delay;
-  if (kind === "deal") pkNoise(a, t, 0.06, 3500, 0.22);
-  else if (kind === "chip"){ pkTone(a, t, 2400, 0.05, "triangle", 0.12); pkTone(a, t + 0.045, 3100, 0.05, "triangle", 0.09); pkNoise(a, t, 0.03, 5000, 0.1); }
-  else if (kind === "check"){ pkTone(a, t, 180, 0.07, "sine", 0.35); pkTone(a, t + 0.13, 170, 0.07, "sine", 0.3); }
-  else if (kind === "fold") pkNoise(a, t, 0.22, 900, 0.16);
-  else if (kind === "turn"){ pkTone(a, t, 880, 0.14, "sine", 0.16); pkTone(a, t + 0.12, 1320, 0.2, "sine", 0.14); }
-  else if (kind === "tick") pkTone(a, t, 1500, 0.04, "square", 0.05);
-  else if (kind === "allin"){ pkTone(a, t, 220, 0.5, "sawtooth", 0.08, 440); pkTone(a, t + 0.05, 330, 0.5, "sawtooth", 0.06, 660); }
-  else if (kind === "win"){ [523, 659, 784, 1047].forEach((f, i) => pkTone(a, t + i * 0.09, f, 0.25, "triangle", 0.15)); for (let i = 0; i < 6; i++) pkSnd("chip", delay + 0.4 + i * 0.06); }
+  const t = a.currentTime + Math.max(0, delay);
+  if (kind === "deal"){ pkBurst(a, t, 0.13, 4200, 0.8, 0.16, "bandpass", 1600); pkBurst(a, t + 0.11, 0.018, 3200, 2.5, 0.2); }
+  else if (kind === "flip"){ pkBurst(a, t, 0.03, 2800, 1.5, 0.2); pkBurst(a, t + 0.02, 0.06, 1200, 1, 0.08, "bandpass", 700); }
+  else if (kind === "riffle"){
+    let x = t;
+    for (let i = 0; i < 30; i++){ pkBurst(a, x, 0.012, 3500 + Math.random() * 2500, 3, 0.07 + Math.random() * 0.05); x += 0.024 - i * 0.0004; }
+    pkBurst(a, x + 0.02, 0.22, 1600, 0.7, 0.1, "bandpass", 600); pkKnock(a, x + 0.3, 0.12);
+  }
+  else if (kind === "chip"){ pkClack(a, t, 0.3); pkClack(a, t + 0.05 + Math.random() * 0.02, 0.18); }
+  else if (kind === "stack"){ pkBurst(a, t, 0.22, 1300, 0.9, 0.07, "bandpass", 2200); for (let i = 0; i < 6; i++) pkClack(a, t + 0.04 + i * 0.045 + Math.random() * 0.015, 0.2 - i * 0.015); }
+  else if (kind === "allin"){ pkBurst(a, t, 0.4, 600, 0.6, 0.12, "lowpass", 300); for (let i = 0; i < 12; i++) pkClack(a, t + 0.03 + i * 0.035 + Math.random() * 0.02, 0.24); }
+  else if (kind === "check"){ pkKnock(a, t, 0.5); pkKnock(a, t + 0.16, 0.42); }
+  else if (kind === "fold"){ pkBurst(a, t, 0.17, 2400, 0.7, 0.13, "bandpass", 800); pkBurst(a, t + 0.14, 0.06, 420, 1, 0.16, "lowpass"); }
+  else if (kind === "click"){ pkBurst(a, t, 0.012, 3000, 2.5, 0.35); pkTone(a, t, 320, 0.05, "triangle", 0.22, 190); pkBurst(a, t + 0.002, 0.03, 900, 3, 0.2); }
+  else if (kind === "turn") [784, 1047].forEach((f, i) => { pkTone(a, t + i * 0.13, f, 0.35, "sine", 0.14); pkTone(a, t + i * 0.13, f * 4, 0.08, "sine", 0.03); });
+  else if (kind === "tick"){ pkTone(a, t, 1250, 0.03, "sine", 0.12); pkBurst(a, t, 0.01, 3500, 3, 0.08); }
+  else if (kind === "win"){
+    [523, 659, 784, 1047].forEach((f, i) => { pkTone(a, t + i * 0.1, f, 0.45, "sine", 0.13); pkTone(a, t + i * 0.1, f * 4, 0.1, "sine", 0.025); });
+    for (let i = 0; i < 10; i++) pkClack(a, t + 0.35 + i * 0.05 + Math.random() * 0.02, 0.2);
+  }
+}
+// the beach behind the table, very quietly, while it's open with the sound on: the sea coming in every eight seconds or so, and wind
+function pkAmbience(on = !!PK && pkSndOn()){
+  const a = pkAC;
+  if (!on || !a || a.state !== "running"){
+    if (pkAmb && a){ const m = pkAmb; pkAmb = null; m.out.gain.setTargetAtTime(0, a.currentTime, 0.3); setTimeout(() => m.src.forEach(n => { try { n.stop(); } catch(e){} }), 1500); }
+    return;
+  }
+  if (pkAmb) return;
+  // six seconds of brown noise whose ends meet without a click
+  const sr = a.sampleRate, n = sr * 6, f = Math.floor(sr * 0.25), b = a.createBuffer(1, n, sr), x = b.getChannelData(0);
+  let br = 0; for (let i = 0; i < n; i++){ br = (br + 0.02 * (Math.random() * 2 - 1)) / 1.02; x[i] = br * 3.5; }
+  for (let i = 0; i < f; i++){ const w = i / f; x[i] = x[i] * w + x[n - f + i] * (1 - w); }
+  const out = a.createGain(); out.gain.value = 0; out.connect(a.destination); out.gain.setTargetAtTime(1, a.currentTime, 0.8);
+  const loop = () => { const s = a.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0; s.loopEnd = (n - f) / sr; return s; };
+  const lfo = (hz, depth, param) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g).connect(param); return o; };
+  // the sea: low noise that swells and falls
+  const sea = loop(), seaF = a.createBiquadFilter(), seaG = a.createGain();
+  seaF.type = "lowpass"; seaF.frequency.value = 650; seaG.gain.value = 0.03;
+  sea.connect(seaF).connect(seaG).connect(out);
+  const seaL = lfo(0.12, 0.024, seaG.gain), seaL2 = lfo(0.12, 300, seaF.frequency);
+  // the wind in the palms: a band of noise that wanders
+  const wind = loop(), windF = a.createBiquadFilter(), windG = a.createGain();
+  windF.type = "bandpass"; windF.frequency.value = 520; windF.Q.value = 0.6; windG.gain.value = 0.012;
+  wind.connect(windF).connect(windG).connect(out);
+  const windL = lfo(0.07, 260, windF.frequency);
+  const src = [sea, wind, seaL, seaL2, windL], t0 = a.currentTime;
+  sea.start(t0); wind.start(t0, 2.7); [seaL, seaL2, windL].forEach(o => o.start(t0));
+  pkAmb = {out, src};
 }
 
 /* ---------- the beach look: the whole game sheet becomes a jungle beach (only while poker is open) ---------- */
@@ -1069,16 +1263,15 @@ function pkBeach(box){
 function pkLobby(box, ctx){
   const party = ctx.party, me = ctx.me, host = party.h === me, joined = Object.keys(party.j || {}).filter(u => party.m[u]);
   const c = gmCache.pk || (gmCache.pk = {buy:100, rb:true, own:null});
-  const sb = PK_SB, cfg = {sb}, buy = c.own != null ? pkBuyChips(c.own, sb) : c.buy * PK_BB, dl = pkDealer({dl:S.country});
+  const sb = PK_SB, cfg = {sb}, buy = c.own != null ? pkBuyChips(c.own, sb) : c.buy * PK_BB;
   pkBeach(box);
   box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-panel">${Object.keys(party.m).map(u => `<div class="fr-row">${frAvatar(u, 36, party.m[u])}<div><b>${gmName(ctx, u)}</b><div class="note">${joined.includes(u) ? "At the table" : "Invited, not opened it yet"}</div></div>${joined.includes(u) ? icon("check", "i s") : ""}</div>`).join("")}</div>
     ${host ? `<div class="pk-set pk-panel">
-      <p class="pk-dlnote"><span aria-hidden="true">${dl[0]}</span> Dealing: ${esc(dl[1])} the ${esc(dl[2])}</p>
-      <div class="field"><span>Everyone starts with (blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${c.own == null && b === c.buy}">${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}<button class="chip" type="button" id="pkOwn" aria-pressed="${c.own != null}">Your own amount</button></div>
-        ${c.own != null ? `<label class="pk-own"><b>${PK_TOKEN}</b><input type="number" inputmode="numeric" id="pkOwnV" min="0" step="any" value="${c.own || ""}" placeholder="${esc(fmtNum(PK_BUYS[1] * PK_BB * sb))}" aria-label="How many tokens everyone starts with"></label>
+      <div class="field"><span>Everyone starts with (tokens; blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${c.own == null && b === c.buy}">${PK_TK}${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}<button class="chip" type="button" id="pkOwn" aria-pressed="${c.own != null}">Your own amount</button></div>
+        ${c.own != null ? `<label class="pk-own">${PK_TK}<input type="number" inputmode="numeric" id="pkOwnV" min="0" step="any" value="${c.own || ""}" placeholder="${esc(fmtNum(PK_BUYS[1] * PK_BB * sb))}" aria-label="How many tokens everyone starts with"></label>
         <p class="note" id="pkOwnN">${esc(pkBuyNote(c.own, sb))}</p>` : ""}</div>
       <button class="switch" type="button" id="pkRb" aria-pressed="${c.rb}"><i></i>Buy back in when you run out</button>
-      <p class="note" id="pkSum">${esc(pkAmt(buy, cfg))} of tokens each. Play tokens: nobody pays anyone anything.</p></div>` : ""}
+      <p class="note" id="pkSum">${esc(pkAmt(buy, cfg))} tokens each. Play tokens: nobody pays anyone anything.</p></div>` : ""}
     <div class="pk-panel" id="pkBoard">${pkBoardHTML(Object.keys(party.m), ctx)}</div>
     <p class="note pk-wait">${host ? (joined.length >= 2 ? "Deal when everyone’s here (late arrivals can take a seat)." : "Waiting for someone to open their invite (a popup when their app is open).") : "Waiting for the host to deal…"}</p>
     ${host ? `<button class="btn primary wide pk-wood go" type="button" id="pkDeal" ${joined.length >= 2 ? "" : "disabled"}>Deal${joined.length >= 2 ? ` (${Math.min(joined.length, PK_SEATS)} players)` : ""}</button>` : ""}</div>`;
@@ -1091,13 +1284,13 @@ function pkLobby(box, ctx){
     c.own = own.value;
     const chips = pkBuyChips(c.own, sb), sum = $("#pkSum", box);
     $("#pkOwnN").textContent = pkBuyNote(c.own, sb);
-    if (sum) sum.textContent = `${pkAmt(chips, cfg)} of tokens each. Play tokens: nobody pays anyone anything.`;
+    if (sum) sum.textContent = `${pkAmt(chips, cfg)} tokens each. Play tokens: nobody pays anyone anything.`;
   };
   $("#pkRb").onclick = () => { c.rb = !c.rb; $("#pkRb").setAttribute("aria-pressed", c.rb); };
   $("#pkDeal").onclick = () => {
     const seats = gmShuffle(joined).slice(0, PK_SEATS);
     const buy = c.own != null ? pkBuyChips(c.own, sb) : c.buy * PK_BB;        // what's typed now
-    ctx.set("s", {p:seats, c:{host:me, cur:"TOK", sb, dl:PK_DEALERS[S.country] ? S.country : "TH", buy, rb:c.rb, seats, b0:gmRand(seats.length), t:{".sv":"timestamp"}, pv:PK_PV}});
+    ctx.set("s", {p:seats, c:{host:me, cur:"TOK", sb, dl:S.country || "TH", buy, rb:c.rb, seats, b0:gmRand(seats.length), t:{".sv":"timestamp"}, pv:PK_PV}});
   };
 }
 // the game screen: the lobby until the host deals, then the table

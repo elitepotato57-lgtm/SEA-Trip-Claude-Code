@@ -247,6 +247,8 @@ async function openParty(pid){
   if (!gmSeen(party.g)) gmShowRules(party.g, $("#sheetRoot .sheet"));
   if (!(party.j || {})[me.uid]) frDb("PUT", `parties/${pid}/j/${me.uid}`, true).catch(() => {});
   frDb("DELETE", `invites/${me.uid}/${party.h}`).catch(() => {});
+  // an invite to this game from someone else at the table (poker: anyone there can invite more friends)
+  for (const [from, x] of Object.entries(typeof frInvites === "object" && frInvites || {})) if (from !== party.h && x && x.p === pid) frDb("DELETE", `invites/${me.uid}/${from}`).catch(() => {});
   if (!gmArr(lsGet(GM_RECENT, [])).some(x => x.pid === pid)) gmRemember(pid, party.g, Object.keys(party.m || {}).filter(u => u !== me.uid));
   const ctx = {pid, me:me.uid, get party(){ return party; },
     put:(path, v) => frDb("PUT", `parties/${pid}/${path}`, v).catch(frFail),
@@ -279,10 +281,10 @@ function gmLockSheet(){
 }
 function gmAskLeave(){
   const sh = $("#sheetRoot .sheet"); if (!sh || sh.querySelector(".gm-leave")) return;
-  // at the poker table: leaving folds your hand and sits you out (the others carry on)
+  // at the poker table: leaving folds your hand (the others carry on; open it again and you're dealt back in)
   const pk = typeof pkPlaying === "function" && pkPlaying(), bots = !!(typeof PK !== "undefined" && PK && PK.local);
   sh.insertAdjacentHTML("beforeend", `<div class="gm-leave" role="alertdialog" aria-labelledby="gm-lv"><b id="gm-lv">${bots ? "Stop practising?" : pk ? "Leave the table?" : "Leave the game?"}</b>
-    <p class="note">${bots ? "This practice game against the bots ends." : pk ? "You fold this hand and sit out; the others carry on. Come back from Friends › Play and tap Sit back in." : "It carries on without you; come back to it from Friends › Play."}</p>
+    <p class="note">${bots ? "This practice game against the bots ends." : pk ? "You fold this hand and the others carry on. Open the game again from Friends › Play and you’re dealt back in." : "It carries on without you; come back to it from Friends › Play."}</p>
     <div class="row"><button class="btn" type="button" id="gmStay">Keep playing</button><button class="btn danger" type="button" id="gmLeave">Leave</button></div></div>`);
   $("#gmStay").onclick = () => { const l = sh.querySelector(".gm-leave"); if (l) l.remove(); };
   $("#gmLeave").onclick = () => { if (pk && !bots) pkLeaving(); closeDetail(); gmAfter(); };

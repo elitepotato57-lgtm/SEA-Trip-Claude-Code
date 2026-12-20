@@ -216,7 +216,7 @@ async function run(test, ok, eq){
     eq(s.log.filter(x => x.st === 0).map(x => x.u + x.a).join(), "asb,bbb,ac,bx");
     eq(s.stage, "done");
   });
-  test("poker: running out of time: checked if possible, else folded, and sat out for the next hand", () => {
+  test("poker: running out of time: checked if possible, else folded; a phone that has gone as well is away after the hand", () => {
     const cfg = cfgOf(["a", "b"]), tab = A.pkTab0(cfg);
     const d = dealOf([["Kc", "Kd"], ["2c", "7d"]], ["3h", "8s", "Jd", "4c", "9h"]);
     // too early: ignored; after a minute: a (facing the big blind) is folded
@@ -225,7 +225,7 @@ async function run(test, ok, eq){
       ["@", (s, post, wait) => { eq(s.waitFor.join(), "a"); wait(5e3); post("b", {a:"v"}); }, "reveal"],
       ["@", (s, post, wait) => { ok(!s.over, "too soon to call it off"); wait(11e3); post("b", {a:"v"}); }, "reveal"]]);
     eq(s.log.map(x => x.u + x.a).join(), "asb,bbb,ato,af"); eq(s.why, "quiet");
-    eq(s.next.stacks, {a:199, b:201}); ok(s.next.out.a, "a sits out"); eq(A.pkIn(s.next, cfg).join(), "b");
+    eq(s.next.stacks, {a:199, b:201}); ok(s.next.out.a, "a's phone went quiet too: away"); eq(A.pkIn(s.next, cfg).join(), "b");
   });
   test("poker: someone who ran out of time once has 15 seconds on their later turns that hand (a hand with someone away doesn't drag)", () => {
     const cfg = cfgOf(["a", "b", "c"]), tab = A.pkTab0(cfg);                // a button, b small blind, c big blind
@@ -242,7 +242,22 @@ async function run(test, ok, eq){
     eq(left.join(), [A.PK_TURN_MS, 15000].join(), "a turn is 15 s (Dylan, 19 Dec 2026), and 15 s again once timed out");
     eq(s.stage, "done"); ok(s.res.showdown, "b was checked each time, so still in at the end");
     eq(s.log.filter(x => x.a === "to").map(x => x.u + x.st).join(), "b1,b2,b3");
-    ok(s.next.out.b, "and sits out the next hand");
+    ok(!s.next.out.b, "and is dealt in again next hand: there's no sitting out (Dylan, 20 Dec 2026)"); ok(s.next.slow.b, "but marked slow");
+    eq(A.pkIn(s.next, cfg).join(), "a,b,c");
+    // the next hand: if b's phone has really gone, the others wait only 15 seconds for its key (not 45), then it's away
+    const t0 = s.next.t0 + 100, log = [["00000", {u:"a", a:"k", t:t0}], ["00001", {u:"c", a:"k", t:t0 + 10}]], ck = fakeCk(d);
+    let s2 = A.pkReplay(s.next, cfg, log, ck);
+    eq(s2.stage, "keys"); eq(s2.waitFor.join(), "b");
+    eq(A.pkWatch(s2, t0 + 10 + 15e3, "a"), null, "not yet"); ok(A.pkWatch(s2, t0 + 10 + 17e3, "a"), "after 15 seconds");
+    log.push(["00002", {u:"a", a:"v", t:t0 + 10 + 16e3}]);
+    s2 = A.pkReplay(s.next, cfg, log, ck);
+    eq(s2.why, "quiet"); ok(s2.next.out.b, "away until the phone is back"); ok(!s2.next.slow.b);
+    // a phone that's back just sends "in" (pkAuto does it by itself)
+    const s3 = A.pkReplay(s2.next, cfg, [["00000", {u:"b", a:"in", t:s2.next.t0 + 50}]], fakeCk(d));
+    eq(A.pkIn(s3.tab, cfg).join(), "a,b,c", "back in");
+    // and a slow player whose phone is still there plays the next hand as normal (its key comes straight away)
+    const s4 = scripted(s.next, cfg, d, [["b", "c"], ["c", "c"], ["a", "x"], ["c", "x"], ["a", "x"], ["b", "x"], ["c", "x"], ["a", "x"], ["b", "x"], ["c", "x"], ["a", "x"], ["b", "x"]]);     // b button, c and a the blinds
+    eq(s4.stage, "done"); eq(s4.parts.length, 3); ok(!s4.next.slow.b, "slow only lasts while they keep running out of time");
   });
   test("poker: a phone that goes quiet mid-hand loses what it put in; the rest share it equally if the cards can't be seen", () => {
     const cfg = cfgOf(["a", "b", "c"]), tab = A.pkTab0(cfg);         // order b c a
@@ -271,11 +286,11 @@ async function run(test, ok, eq){
     const s2 = scripted(tab, cfg, d, [["@", (s, post) => post("b", {a:"q"}), "shuffle"]]);
     eq(s2.why, "left"); eq(s2.next.stacks, tab.stacks, "nothing moved"); ok(s2.next.out.b); eq(s2.next.btn, null, "the button didn't move");
   });
-  test("poker: sitting out and in, joining, the host ending the game, rebuys", () => {
+  test("poker: away (left the table) and back in, joining, the host ending the game, rebuys", () => {
     const cfg = cfgOf(["a", "b", "c"]), tab = A.pkTab0(cfg);
     const d = dealOf([["2c", "3d"], ["Kc", "Kd"]], ["4h", "8s", "Jd", "5c", "9h"]);
     let s = scripted(tab, cfg, d, [["b", "f"]], {pre:[["a", "out"]]});
-    eq(s.parts.join(), "c,b", "a sat out: b is the button"); eq(s.next.stacks, {a:200, b:199, c:201});
+    eq(s.parts.join(), "c,b", "a is away: b is the button"); eq(s.next.stacks, {a:200, b:199, c:201});
     s = scripted(s.next, cfg, d, [["b", "f"], ["c", "f"], ["z", "f"]], {pre:[["a", "in"], ["z", "in"], ["b", "end"]]});
     eq(s.parts.length, 4, "a back in, z took a seat"); ok(!s.next.end, "only the host ends the game");
     s = scripted(tab, cfg, d, [], {pre:[["a", "end"]]}); eq(s.stage, "over"); ok(A.pkGameOver(s.next, cfg));

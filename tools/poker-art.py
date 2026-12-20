@@ -295,16 +295,140 @@ res = pushpull(nblur(sc - shade, known, 14), known)
 newfelt = shade + res + quilt(FELTS, SH[0], SH[1], 40, 11)
 sc = mix(sc, newfelt, np.clip(blur(region.astype(np.float32)[..., None], 3)[..., 0] * 1.15, 0, 1) * felt)
 
-# the tiki face in the bottom medallion comes off (the dealer sits there)
-disc = m_ellipse(SH, 378, 935, 27)
-sc = mix(sc, relax(pushpull(sc, ~(disc > .01)), disc > .01, 80), disc)
 SCENE = sc
 if CHECK: Image.fromarray(np.clip(sc, 0, 255).astype(np.uint8)).save(os.path.join(CHECK, "scene-full.png"))
 print("felt outline", FELT_POLY)
 
-# the scene ends a little above the tray (the cards and the tray's rim start below it); its last rows fade into the sand
-SCENE_END = 1016
-save(SCENE[:SCENE_END], "scene.webp", q=84)
+# ======================================================================================================================
+# 1b. The far end made wider, so the dealer can lean on it (20 Dec 2026). The table's narrow far end and its two sloping
+#     corners become a long straight edge and two short 45-degree corners: the planks and their rope are carried on from
+#     the clean stretch of the top-left diagonal, the brass corner pieces are the old ones turned round, the felt is made
+#     again where the old planks were. The table is then its own picture (table.webp) with a shadow drawn under it, and the
+#     jungle above it is another (jungle.webp): on the phone the table sits much further down, at the bottom of the screen.
+# ======================================================================================================================
+def unit(v): v = np.asarray(v, float); return v / np.hypot(*v)
+FAR_TL = np.array([230.0, TOP_Y])                # the new top-left corner (outer edge); the top-right one is its mirror
+FAR_L1 = np.array([154.9, 414.6])                # where the new corner meets the long side
+OLD_L1 = np.array([157.2, 408.4]); OLD_TL = np.array([303.8, TOP_Y])
+T_D = unit([1, -0.47]); N_D = unit([0.47, 1])    # along the old diagonal (towards the top) and into the table
+SRC0 = np.array([160.0, DIAG(160.0)])            # a point on the old diagonal's outer edge (u = 0)
+PA, PL, PF = 42.0, 66.0, 20.0                    # its clean stretch: from u = PA, three twists of the rope (PL), blended over PF
+OLD_POLY = [(303.8, 339.5), (451.2, 339.5), (597.8, 408.4), (741.2, 797.1), (505, 966), (250, 966), (13.8, 797.1), (157.2, 408.4)]
+NEW_POLY = [tuple(FAR_TL), (755 - FAR_TL[0], TOP_Y), (755 - FAR_L1[0], FAR_L1[1]), (741.2, 797.1), (505, 966), (250, 966), (13.8, 797.1), tuple(FAR_L1)]
+
+def offset_poly(poly, ds):
+    """a convex polygon moved in by ds[i] on each edge i (edge i runs from point i to point i+1)"""
+    P = np.array(poly, float); n = len(P)
+    area = sum(P[i, 0] * P[(i + 1) % n, 1] - P[(i + 1) % n, 0] * P[i, 1] for i in range(n))
+    lines = []
+    for i in range(n):
+        a, b = P[i], P[(i + 1) % n]; t = unit(b - a); nrm = np.array([-t[1], t[0]]) * (1 if area > 0 else -1)
+        lines.append((a + nrm * ds[i], t))
+    out = []
+    for i in range(n):
+        (p1, t1), (p2, t2) = lines[i - 1], lines[i]
+        s_ = np.linalg.solve(np.array([t1, -t2]).T, p2 - p1)
+        out.append(tuple(p1 + s_[0] * t1))
+    return out
+
+def far_plank(img, u, v):
+    """the far plank's wood and rope at (u along, v into the table), repeating without a seam"""
+    w = np.mod(u, PL)
+    s1 = sample(img, SRC0[0] + (PA + w) * T_D[0] + v * N_D[0], SRC0[1] + (PA + w) * T_D[1] + v * N_D[1])
+    s2 = sample(img, SRC0[0] + (PA + PL + w) * T_D[0] + v * N_D[0], SRC0[1] + (PA + PL + w) * T_D[1] + v * N_D[1])
+    k = np.clip(w / PF, 0, 1)[..., None]
+    return s2 * (1 - k) + s1 * k
+
+def far_end(SC):
+    out = SC.copy(); YYf, XXf = np.mgrid[0:SH[0], 0:SH[1]].astype(np.float32)
+    cw = np.zeros(SH, np.float32)
+    # the top edge (its left half): u along it from the corner, v down from the outer edge
+    u = XXf - FAR_TL[0]; v = YYf - TOP_Y
+    m = (v > -3) & (v < 38) & (XXf >= FAR_TL[0] - 12) & (XXf <= 378)
+    out[m] = far_plank(SC, u, v)[m]
+    # the new corner: from the top-left down-left at 45 degrees
+    d = np.stack([XXf - FAR_TL[0], YYf - FAR_TL[1]], -1)
+    uc = d @ unit([-1, 1]); vc = d @ unit([1, 1]); lenc = np.hypot(*(FAR_L1 - FAR_TL))
+    mc = (vc > -3) & (vc < 38) & (uc > -12) & (uc < lenc + 12)
+    out[mc] = far_plank(SC, uc, vc)[mc]
+    # the brass corners: the old bottom-left one (135 degrees) turned to fit at the new top-left, the old top-left one at the bottom
+    for Vn, Vo, deg in ((FAR_TL, OLD_L1, 25.17), (FAR_L1, OLD_TL, -45.0)):
+        dx, dy = XXf - Vn[0], YYf - Vn[1]; c, s_ = np.cos(np.radians(-deg)), np.sin(np.radians(-deg))
+        src = sample(SC, Vo[0] + c * dx - s_ * dy, Vo[1] + s_ * dx + c * dy)
+        k = np.clip((48 - np.hypot(dx, dy)) / 8, 0, 1)
+        cw = np.maximum(cw, k)
+        out = mix(out, src, k)
+    # the right half of the far end is the left half in a mirror (the rest of the table stays as it was)
+    mir = np.roll(out[:, ::-1], -1, axis=1)
+    out = mix(out, mir, np.clip((XXf - 377.0) * 2, 0, 1) * np.clip((500 - YYf) / 20, 0, 1))
+    cw = np.maximum(cw, cw[:, ::-1])
+    # the felt where the old planks were: a smooth shade fitted to the clean felt (even in x: the table is symmetric),
+    # a little darker towards the rim, with the felt's own weave
+    deep = [44, 44, 37, 40, 40, 40, 37, 44]                      # how deep the planks are on each edge
+    old_in = m_poly(SH, offset_poly(OLD_POLY, deep)) > 0.5
+    new_in = m_poly(SH, offset_poly(NEW_POLY, [34, 34, 37, 40, 40, 40, 37, 34]))
+    hole = new_in * ~(old_in & (YY < 600)) * (YY < 470)
+    hole = np.clip(blur(hole[..., None].astype(np.float32), 1)[..., 0] * 1.3, 0, 1) * (new_in > 0.2) * (1 - cw)
+    kn = erode(old_in, 14) & (YY < 640) & (YY > 360)
+    ky, kx = np.where(kn); sel = np.random.default_rng(2).choice(len(ky), min(len(ky), 20000), replace=False); ky, kx = ky[sel], kx[sel]
+    def feats(x, y):
+        x = (x - 378) / 300.0; y = (y - 500) / 300.0
+        return np.stack([x ** i * y ** j for i in range(4) for j in range(4 - i) if i % 2 == 0], -1)
+    low = blur(SC, 5)
+    coef = np.linalg.lstsq(feats(kx, ky), low[ky, kx], rcond=None)[0]
+    shade = (feats(XXf.ravel(), YYf.ravel()) @ coef).reshape(SH[0], SH[1], 3).astype(np.float32)
+    inner = offset_poly(NEW_POLY, [34, 34, 37, 40, 40, 40, 37, 34])
+    P = np.stack([XXf, YYf], -1); dist = np.full(SH, 1e9, np.float32)
+    for i in range(len(inner)):
+        A_, B_ = np.array(inner[i]), np.array(inner[(i + 1) % len(inner)]); AB = B_ - A_
+        t_ = np.clip(((P[..., 0] - A_[0]) * AB[0] + (P[..., 1] - A_[1]) * AB[1]) / (AB @ AB), 0, 1)
+        dist = np.minimum(dist, np.hypot(P[..., 0] - A_[0] - t_ * AB[0], P[..., 1] - A_[1] - t_ * AB[1]))
+    felts = [highpass(SC, (205, 440, 285, 545)), highpass(SC, (480, 478, 566, 546))]
+    newf = shade * (1 - 0.07 * np.exp(-dist / 9))[..., None] + quilt(felts, SH[0], SH[1], 40, 11)
+    out = mix(out, newf, hole)
+    # a dark speck left on the felt
+    out = fill_from(out, soft(m_ellipse(SH, 313, 548, 5), 2), felts, r=6, seed=9, tile=30)
+    # the outline: the polygon a hair inside the drawn lines, without the sand caught at its sharp corners
+    alpha = m_poly(SH, offset_poly(NEW_POLY, [1.3] * 8))
+    edge = (alpha > 0.01) & ~(m_poly(SH, offset_poly(NEW_POLY, [4.5] * 8)) > 0.5)
+    l_ = luma(out); rb_ = out[..., 0] - out[..., 2]
+    sandy = np.maximum(np.clip((l_ - 168) / 14, 0, 1) * np.clip((100 - rb_) / 15, 0, 1), np.clip((out[..., 1] - out[..., 0] + 14) / 10, 0, 1))
+    alpha = alpha * (1 - sandy * edge)
+    # the bottom medallion and its sticks reach below the bottom plank: they're whatever isn't sand there
+    med = np.max(np.stack([m_ellipse(SH, 378.75, 940, 50.5), canvas(SH, lambda d, s: d.line([(379 * s, 940 * s), (327 * s, 991 * s)], fill=255, width=15 * s)),
+                           canvas(SH, lambda d, s: d.line([(379 * s, 940 * s), (431 * s, 991 * s)], fill=255, width=15 * s))]), 0) * (YY > 955)
+    sand_ = (YY > 960) & (med < 0.01) & (YY < 1040) & (XX > 290) & (XX < 470)
+    sand_est = pushpull(nblur(SC, sand_, 3), sand_)
+    diff = np.abs(SC - sand_est).sum(2)
+    am = np.clip((diff - 26) / 44, 0, 1) * med
+    reg = med > 0.01; core = am > 0.5
+    am = np.maximum(am, (~flood(~core | ~reg, 300, 1000) & reg & (YY > 958)).astype(np.float32) * (diff > 14))
+    alpha = np.maximum(alpha, am)
+    return out, alpha
+
+TABLE_RGB, TABLE_A = far_end(SCENE)
+# its shadow on the sand: falling towards you, darkest right under the near planks (as in the mockups)
+PAD, T_Y0, T_Y1 = 24, 320, 1046                 # the table picture: 24 px of sand-shadow either side, rows T_Y0..T_Y1
+def shifted(a, dx, dy):
+    out = np.zeros_like(a); h, w = a.shape
+    out[max(0, dy):h + min(0, dy), max(0, dx):w + min(0, dx)] = a[max(0, -dy):h - max(0, dy), max(0, -dx):w - max(0, dx)]
+    return out
+big = np.pad(TABLE_A, ((0, 0), (PAD, PAD)))
+s1 = blur(shifted(big, 0, 38)[..., None], 11)[..., 0]
+s2 = blur(shifted(big, 0, 6)[..., None], 3)[..., 0]
+shadow = 1 - (1 - 0.6 * s1) * (1 - 0.3 * s2)
+SHADOW_RGB = np.array([56.0, 30.0, 12.0])
+ta = big + (1 - big) * shadow
+trgb = np.pad(TABLE_RGB, ((0, 0), (PAD, PAD), (0, 0)), mode="edge")
+trgb = (trgb * big[..., None] + SHADOW_RGB * ((1 - big) * shadow)[..., None]) / np.maximum(ta, 1e-4)[..., None]
+save(trgb[T_Y0:T_Y1], "table.webp", alpha=ta[T_Y0:T_Y1], q=86)
+
+# the jungle above the table: the scene's top rows with the old table's far end taken off (the sand under it is the
+# sand picture with a light wash, in css/app.css), fading out at the bottom
+JUNGLE_H = 640
+gone = m_poly(SH, offset_poly(OLD_POLY, [-28] * 8)) * (YY >= 300)
+ja = (1 - np.clip(blur(gone[..., None], 6)[..., 0] * 1.4, 0, 1)) * np.clip((JUNGLE_H - YY) / 80, 0, 1)
+save(SCENE[:JUNGLE_H], "jungle.webp", alpha=ja[:JUNGLE_H], q=84)
 
 # ======================================================================================================================
 # 2. The tray at the bottom (rows TRAY_Y..1344 of the third picture): the cards, your initial, your tokens and the
@@ -345,8 +469,37 @@ lowt = blur(tr, 8)
 lit_w = np.clip((rim_y0 - 3 - TYY) / 10, 0, 1) * (TYY < rim_y0)
 tr = tr + (LIT[None, None] * (1 + 0 * lowt) - lowt) * (lit_w * np.clip(1 - np.abs(TXX - 378) / 330, 0, 1) ** .35)[..., None] * \
      (luma(lowt) < 200)[..., None]
+# your cards' spot on the rim: the rim carried on from the clean stretch just right of it (x 389..521: the same rows,
+# moved 265 px for the left half and 133 px for the right half), its light and shade matched at the ends
+rimfix = cards * (TYY >= ty(1034)) * (TYY < ty(1064))
+TXf, TYf = TXX.astype(np.float32), TYY.astype(np.float32)
+srcr = mix(sample(tr, TXf + 265, TYf), sample(tr, TXf + 133, TYf), np.clip((TXX - 244) / 24, 0, 1))
+la, lb = blur(tr, 2), blur(srcr, 2)
+xa, xb = 121, 390
+k = np.clip((TXX - xa) / (xb - xa), 0, 1)[..., None]
+corr = (la[:, xa:xa + 1] - lb[:, xa:xa + 1]) * (1 - k) + (la[:, xb:xb + 1] - lb[:, xb:xb + 1]) * k
+tr = mix(tr, srcr + corr, soft(rimfix, 1))
 TRAY = tr
-save(TRAY, "tray.webp", q=84)
+# the sand above the tray is see-through: the sand picture shows there, with the table's shadow on it. The tray's
+# outline is its dark line: the first dark pixel down each column between the two posts, and the posts' slanting sides
+# (found on the rows where the line is clear, then carried on as straight lines to the picture's edges)
+dark = luma(tr) < 105
+top = np.zeros(TH[1])                                    # (outside the posts the slanting sides decide)
+for x in range(56, 701):
+    ys_ = np.where(dark[30:120, x])[0]
+    if len(ys_): top[x] = 30 + ys_[0]
+def side_line(rows, cols, first):
+    pts = []
+    for y in rows:
+        xs_ = np.where(dark[y, cols[0]:cols[1]])[0]
+        if len(xs_): pts.append((y, cols[0] + (xs_[0] if first else xs_[-1])))
+    pts = np.array(pts, float); return np.polyfit(pts[:, 0], pts[:, 1], 1), pts
+(la_, lb_), lp = side_line(range(58, 100), (0, 120), True)
+(ra_, rb2), rp = side_line(range(58, 100), (TH[1] - 120, TH[1]), False)
+print("tray sides: left x = %.3f y + %.1f, right x = %.3f y + %.1f" % (la_, lb_, ra_, rb2))
+left = np.clip(la_ * TYY + lb_, -2, None); right = np.clip(ra_ * TYY + rb2, None, TH[1] + 2)
+TRAY_A = np.clip(TYY - top[None, :] + 1, 0, 1) * np.clip(TXX - left + 1, 0, 1) * np.clip(right + 1 - TXX, 0, 1)
+save(TRAY, "tray.webp", alpha=TRAY_A, q=84)
 
 # the sand between the scene and the tray (repeats downwards): each column's colour from where the two meet, fresh grain
 SAND_H = 160
@@ -389,31 +542,23 @@ under = m_ellipse(FULL, 657.5, 589, 53) * (YYF := np.mgrid[0:H, 0:W][0]) .__ge__
 plate_img = row_fill(plate_img, soft(under, 1), None)
 cut(plate_img, m_rrect(FULL, 595, 628.5, 720, 699.5, 11), (592, 626, 723, 702), "plate.webp")
 
-# chips: a bet's stack and the pot's pile (from the felt: alpha from how different they are from the clean felt)
-def felt_matte(img, box, poly=None, t0=22, t1=60):
-    x0, y0, x1, y1 = box
-    d = np.abs(img - np.pad(SCENE, ((0, H - SCENE.shape[0]), (0, 0), (0, 0)), mode="edge")).sum(2)
-    a = np.clip((d - t0) / (t1 - t0), 0, 1)
-    if poly is not None: a = a * poly
-    region = np.zeros(FULL, bool); region[y0:y1, x0:x1] = True
-    a = a * region
-    core = a > .5
-    filled = ~flood(~core | ~region, x0, y0) & region          # holes inside the shape are part of it
-    return np.maximum(a, filled.astype(np.float32))
-SCENE_BG = np.pad(SCENE, ((0, H - SCENE.shape[0]), (0, 0), (0, 0)), mode="edge")
-a = felt_matte(M3, (322, 478, 372, 536), m_ellipse(FULL, 347, 507, 25, 28))
-cut(unmix(M3, SCENE_BG, a), a, (322, 478, 372, 536), "chip.webp")
-pot = np.max(np.stack([m_ellipse(FULL, 344, 498, 24, 21), m_rrect(FULL, 358, 455, 407, 512, 22), m_ellipse(FULL, 413, 503, 24, 19)]), 0)
-a = felt_matte(M2, (318, 452, 440, 524), pot)
-cut(unmix(M2, SCENE_BG, a), a, (318, 452, 440, 524), "pot.webp")
-
 # the FOLDED stamp and the dealer's D
 fold = m_poly(FULL, [(602.5, 589.5), (700.5, 561), (709, 588.5), (611.5, 617.5)])
 fold = np.clip(blur(fold[..., None], 1)[..., 0] * 1.6, 0, 1)
 cut(M1, fold, (598, 556, 713, 622), "folded.webp")
 cut(M3, m_ellipse(FULL, 416, 300, 19.5), (395, 279, 437, 321), "dbadge.webp")
 
-# the buttons (words off; the app writes them) and the gold raise from the first picture
+# the buttons (words off; the app writes them) and the gold raise from the first picture. Fold, Check and Raise become
+# three woods (Dylan, 20 Dec 2026: "a slightly different shade of wood"): dark walnut, teak and light oak, keeping each
+# plank's own grain, knots and bevel (its light and dark), the gold one stays gold
+WOODS = {"fold": [(30, 17, 10), (84, 50, 29), (146, 98, 62)], "check": [(52, 29, 14), (134, 82, 42), (204, 146, 90)],
+         "raise": [(100, 62, 28), (196, 140, 72), (246, 206, 138)]}
+def woodify(rgb, alpha, stops):
+    l = luma(rgb); inside = alpha > 0.9
+    lo, hi = np.percentile(l[inside], 3), np.percentile(l[inside], 99)
+    t = np.clip((l - lo) / max(1, hi - lo), 0, 1)[..., None]
+    a, b, c = (np.array(x, np.float32) for x in stops)
+    return np.where(t < 0.5, a + (b - a) * (t / 0.5), b + (c - b) * ((t - 0.5) / 0.5))
 for name, box, src in [("fold", BTN["fold"], M3), ("check", BTN["check"], M3), ("raise", BTN["raise"], M3), ("gold", (497, 1207, 713, 1297), M1)]:
     x0, y0, x1, y1 = box
     img = src.copy()
@@ -424,7 +569,9 @@ for name, box, src in [("fold", BTN["fold"], M3), ("check", BTN["check"], M3), (
     reg = chamfer(FULL, (x0 - 2, y0 - 2, x1 + 2, y1 + 3), 18) > .5
     m = m * reg; core = (m > .5); fl = ~flood(~core | ~reg, x0 - 4 + 20, y0 - 3) & reg
     m = np.maximum(m, erode(fl, 1).astype(np.float32)) * reg
-    cut(unmix(img, bg, m), m, (x0 - 4, y0 - 4, x1 + 5, y1 + 6), "btn-%s.webp" % name)
+    col = unmix(img, bg, m)
+    if name in WOODS: col = woodify(col, m, WOODS[name])
+    cut(col, m, (x0 - 4, y0 - 4, x1 + 5, y1 + 6), "btn-%s.webp" % name)
 
 # the raise panel (first picture): words, the gold fill and the knob off; the app draws them
 rp = M1.copy()

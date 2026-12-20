@@ -806,10 +806,11 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const lobby = await A.pg.evaluate(() => ({beach:!!document.querySelector(".sheet.pk-beach"), board:/Leaderboard/.test((document.querySelector("#pkBoard") || {}).textContent || ""), deal:!!document.querySelector("#pkDeal:not([disabled])"), sam:/Waiting for the host/.test(document.querySelector("#gmBox").textContent)}));
     const lobbyB = await B.pg.evaluate(() => /Waiting for the host/.test((document.querySelector("#gmBox") || {}).textContent || ""));
     ok(lobby.beach && lobby.board && lobby.deal && lobbyB, "Poker: on the beach; the host deals, the others wait; the leaderboard is in the lobby " + JSON.stringify({lobby, lobbyB}));
-    // the host types their own buy-in: 🪙1,500 at 🪙5/🪙10 is 300 small blinds each
+    // the host types their own buy-in: 1,500 tokens at 5/10 is 300 small blinds each; the lobby goes up to 250,000
     await A.pg.click("#pkOwn"); await A.pg.fill("#pkOwnV", "1500");
-    const own = await A.pg.evaluate(() => ({note:document.querySelector("#pkOwnN").textContent, sum:document.querySelector("#pkSum").textContent, dl:document.querySelector(".pk-dlnote").textContent}));
-    ok(/150 big blinds/.test(own.note) && /^🪙1,500 of tokens each/.test(own.sum) && /Chang the elephant/.test(own.dl), "Poker: your own buy-in in tokens, and the dealer is Thailand's elephant " + JSON.stringify(own));
+    const own = await A.pg.evaluate(() => ({note:document.querySelector("#pkOwnN").textContent, sum:document.querySelector("#pkSum").textContent,
+      buys:[...document.querySelectorAll("[data-pkb]")].map(b => b.textContent.trim()).pop(), font:getComputedStyle(document.querySelector("#pkSum")).fontFamily}));
+    ok(/150 big blinds/.test(own.note) && /^1,500 tokens each/.test(own.sum) && own.buys === "250,000" && /Cinzel/.test(own.font), "Poker: your own buy-in in tokens, up to 250,000, all in Cinzel " + JSON.stringify(own));
     await A.pg.click("#pkDeal");
     const pkState = P => P.pg.evaluate(() => { const H = PK && PK.live, s = H && H.s; if (!s) return null;
       const other = s.parts.find(u => u !== PK.me);
@@ -824,11 +825,11 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const turn = (await pkState(A)).toAct ? A : B, waiter = turn === A ? B : A;
     const turnUI = await turn.pg.evaluate(() => ({fold:!!document.querySelector("#pkFold"), call:(document.querySelector("#pkCall") || {}).textContent || "", secs:+((document.querySelector(".pk-mine .pk-secs") || {}).textContent || 0), ring:!!document.querySelector(".pk-mine .pk-ring")}));
     const preUI = await waiter.pg.evaluate(() => [...document.querySelectorAll("#pkAct [data-pre]")].map(b => b.dataset.pre).join());
-    ok(turnUI.fold && /Call 🪙5|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
+    ok(turnUI.fold && /Call 5|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
       "Poker: your turn has Fold, Check or Call and a 15-second timer; waiting, you can pick Check/Fold, Call or Call any ahead " + JSON.stringify({turnUI, preUI}));
     await turn.pg.click("#pkRaise"); await turn.pg.waitForTimeout(200);
     const rz0 = await turn.pg.evaluate(() => { const s = PK.live.s, L = pkLegal(s, PK.me); return {tabs:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.textContent).join(), v:PK.ui.v, min:L.minTo,
-      q3:pkRaiseQ(s.curBet, L)[2][1], amt:document.querySelector("#pkRamt").textContent, want:pkAmt(L.minTo, PK.cfg), dealer:(document.querySelector(".pk-dl") || {}).textContent || ""}; });
+      q3:pkRaiseQ(s.curBet, L)[2][1], amt:document.querySelector("#pkRamt").textContent, want:pkAmt(L.minTo, PK.cfg), dealer:document.querySelectorAll("#pkDealer img").length, pose:document.querySelector("#pkDealer").dataset.pose}; });
     await turn.pg.click("#pkAct .pk-rq.q2");
     const rz1 = await turn.pg.evaluate(() => ({v:PK.ui.v, amt:document.querySelector("#pkRamt").textContent, want:pkAmt(PK.ui.v, PK.cfg), go:document.querySelector("#pkGo").getAttribute("aria-label"),
       pressed:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.getAttribute("aria-pressed")).join()}));
@@ -839,11 +840,16 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await turn.pg.mouse.move(hz.x + 4, hz.y + hz.height / 2); await turn.pg.mouse.down(); await turn.pg.mouse.move(hz.x + hz.width + 20, hz.y + hz.height / 2, {steps:6}); await turn.pg.mouse.up();
     const rz3 = await turn.pg.evaluate(() => ({v:PK.ui.v, max:pkLegal(PK.live.s, PK.me).maxTo, go:document.querySelector("#pkGo").textContent,
       wide:(r => r.width / r.height)(document.querySelector("#pkR").getBoundingClientRect()), w:document.documentElement.scrollWidth}));
-    ok(rz0.tabs === "Min,2x,3x,All in" && rz0.v === rz0.min && rz0.amt === rz0.want && rz0.dealer.includes("🐘")
-      && rz1.v === rz0.q3 && rz1.amt === rz1.want && /^Raise to 🪙/.test(rz1.go) && rz1.pressed === "false,false,true,false"
+    ok(rz0.tabs === "Min,2x,3x,All in" && rz0.v === rz0.min && rz0.amt === rz0.want && rz0.dealer === 10 && /^(idle|think)$/.test(rz0.pose)
+      && rz1.v === rz0.q3 && rz1.amt === rz1.want && /^Raise to \d/.test(rz1.go) && rz1.pressed === "false,false,true,false"
       && rz2 === rz1.v + 2 && rz3.v === rz3.max && rz3.go === "All in" && rz3.wide > 4 && rz3.w <= 393,
-      "Poker: the elephant deals; the raise board has Min, 2x, 3x and All in, + adds a big blind, and the slider goes to all in at the right end " + JSON.stringify({rz0, rz1, rz2, rz3}));
+      "Poker: the dealer waits (10 poses); the raise board has Min, 2x, 3x and All in, + adds a big blind, and the slider goes to all in at the right end " + JSON.stringify({rz0, rz1, rz2, rz3}));
     await turn.pg.click("#pkBack");
+    // inviting someone to a game that's going: the ••• menu has Invite friends (Sam, the only friend, is at the table already)
+    await A.pg.click("#pkMenu"); await A.pg.click('[data-pkm="invite"]'); await A.pg.waitForTimeout(200);
+    const inv = await A.pg.evaluate(() => (document.querySelector("#pkInv") || {}).textContent || "");
+    ok(/Invite friends/.test(inv) && /in this game already/.test(inv), "Poker: anyone at the table can invite friends from the ••• menu mid-game " + JSON.stringify(inv.slice(0, 120)));
+    await A.pg.click("#gmRulesOk");
     // faces: both turn on the (pretend) camera and microphone; each sees the other's face in their seat and hears them
     for (const P of [A, B]) await P.pg.evaluate(() => pkCamStart());
     let faces = null;

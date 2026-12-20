@@ -1019,11 +1019,12 @@ test("every game has a name, rules and a player range; the order on the Play pag
   A.GAME_ORDER.forEach(id => { const g = A.GAMES[id]; ok(g.n && g.rules.length >= 2 && g.min >= 1 && g.max >= g.min && typeof g.init === "function", id); });
   const s = A.GAMES.dice.init(["a", "b"]); eq(Object.values(s.n), [5, 5]); ok(s.p.includes(s.t));
 });
-test("poker: play tokens (Dylan, 19 Dec 2026): short on the table (🪙995k, 🪙1.25M), in full elsewhere; every seat has a spot and a spot for its bet", () => {
+test("poker: play tokens (Dylan, 19 Dec 2026; the chips are the sign since 20 Dec): short on the table (995k, 1.25M), in full elsewhere; every seat has a spot and a spot for its bet", () => {
   const c = (sb = 5) => ({cur:"TOK", sb});
-  eq(A.pkAmtS(199000, c()), "🪙995k"); eq(A.pkAmtS(250000, c()), "🪙1.25M"); eq(A.pkAmtS(1990, c()), "🪙9,950"); eq(A.pkAmtS(2500, c()), "🪙12.5k");
-  eq(A.pkAmtS(1, c()), "🪙5"); eq(A.pkAmt(2, c()), "🪙10"); eq(A.pkAmt(200000, c()), "🪙1,000,000");
-  eq(A.pkSigned(39), "+🪙39"); eq(A.pkSigned(-189, c()), "−🪙945"); eq(A.pkSigned(0), "🪙0");
+  eq(A.pkAmtS(199000, c()), "995k"); eq(A.pkAmtS(250000, c()), "1.25M"); eq(A.pkAmtS(1990, c()), "9,950"); eq(A.pkAmtS(2500, c()), "12.5k");
+  eq(A.pkAmtS(1, c()), "5"); eq(A.pkAmt(2, c()), "10"); eq(A.pkAmt(200000, c()), "1,000,000");
+  eq(A.pkSigned(39), "+39"); eq(A.pkSigned(-189, c()), "−945"); eq(A.pkSigned(0), "0");
+  ok(!/🪙/.test(A.pkWinInfo ? String(A.pkWinInfo) : "") && !/🪙/.test(A.PK_TK), "no silver coins left (Dylan, 20 Dec 2026)");
   // in the mockups' pixels (756 across, the table picture 1016 down); 8 others when you're watching a full table
   eq(A.PK_SPOTS.length, A.PK_SEATS + 1); eq(A.PK_SEAT_SCALE.length, A.PK_SPOTS.length);
   for (let n = 1; n <= A.PK_SEATS; n++){
@@ -1034,17 +1035,18 @@ test("poker: play tokens (Dylan, 19 Dec 2026): short on the table (🪙995k, �
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) ok(Math.hypot(sp[i][0] - sp[j][0], sp[i][1] - sp[j][1]) >= 110 * sc, `${n} others: seats ${i} and ${j}`);
   }
 });
-test("poker: the WINNER ribbon hangs at the top only where it covers nobody but the winners, else lower down where no seat reaches", () => {
-  const [TOP, LOW] = A.PK_WIN_Y, at = (n, won) => A.pkWinY(A.PK_SPOTS[n], A.PK_SEAT_SCALE[n], won);
-  // lower down it never touches a seat, at any table you can sit at (the widest ribbon, and every seat showing its cards)
-  for (let n = 1; n < A.PK_SEATS; n++) A.PK_SPOTS[n].forEach((p, i) => ok(!A.pkSeatHit(p, A.PK_SEAT_SCALE[n], A.pkWinRects(LOW, 400)), `${n} others: seat ${i}`));
-  eq(at(2, () => false), TOP, "two others sit at the sides: the top is free");
+test("poker: the WINNER ribbon hangs at the top only where it covers nobody but the winners, else lower down where it covers the fewest", () => {
+  const [TOP, MID, LOW] = A.PK_WIN_Y, at = (n, won) => A.pkWinY(A.PK_SPOTS[n], A.PK_SEAT_SCALE[n], won);
+  const covers = (n, y, won) => A.PK_SPOTS[n].filter((p, i) => !won(i) && A.pkSeatHit(p, A.PK_SEAT_SCALE[n], A.pkWinRects(y, 400))).length;
+  // up to 4 others there's always somewhere it covers nobody who didn't win (the widest ribbon, every seat showing its cards)
+  for (let n = 1; n <= 4; n++) for (const won of [() => false, i => i === 0, i => i === n - 1, () => true]) eq(covers(n, at(n, won), won), 0, `${n} others`);
+  // and on fuller tables it never covers more than it has to
+  for (let n = 5; n <= A.PK_SEATS; n++){ const y = at(n, () => false); ok(A.PK_WIN_Y.every(z => covers(n, y, () => false) <= covers(n, z, () => false)), n + " others"); }
+  eq(at(1, () => false), TOP, "one other at the side: the top is free"); eq(at(2, () => false), TOP, "two others sit at the sides");
   eq(at(3, i => i === 1), TOP, "the mockup: the player at the top wins, the ribbon covers their own plate");
-  eq(at(3, () => false), LOW, "you win: it would cover the player at the top");
-  eq(at(3, i => i === 0), LOW, "a side player wins");
-  eq(at(1, i => i === 0), TOP); eq(at(1, () => false), LOW);
+  eq(at(3, () => false), LOW, "you win: it would cover the player at the top"); eq(at(3, i => i === 0), LOW, "a side player wins");
   eq(at(4, i => i === 1), LOW, "two at the top: one winning isn't enough"); eq(at(4, i => i === 1 || i === 2), TOP, "a split pot between the two at the top");
-  for (let n = 5; n < A.PK_SEATS; n++) eq(at(n, () => false), LOW, n + " others");
+  eq(at(5, () => false), MID, "five others: halfway down covers only one");
 });
 test("poker: the winner's cards in the order you'd say them (pair first, then high to low; 5 4 3 2 A)", () => {
   const C = t => "23456789TJQKA".indexOf(t[0]) * 4 + "cdhs".indexOf(t[1]), T = cs => cs.map(A.pkCardTxt).join(" ");
@@ -1072,29 +1074,47 @@ test("poker: practice bots: hand strength, and every move they pick is a legal o
   const chk = Object.assign({}, base, {curBet:0, bets:{a:0, b:0}});
   for (let i = 0; i < 100; i++) ok(A.pkBotPick(chk, "a", [C("7c"), C("2d")])[0] !== "f", "never folds when it can check");
 });
-test("poker: a buy-in typed in tokens (10 to 1,000 big blinds), the raise board's Min / 2x / 3x / All in, a dealer for every country, a pile that grows with the pot", () => {
-  eq(A.pkBuyChips("2500"), 500, "🪙2,500 at 🪙5/🪙10 is 500 small blinds"); eq(A.pkBuyChips("2,500"), 500);
+test("poker: a buy-in typed in tokens (10 to 25,000 big blinds: up to 250,000), the raise board's Min / 2x / 3x / All in, the dealer's poses, the chips", () => {
+  eq(A.pkBuyChips("2500"), 500, "2,500 tokens at 5/10 is 500 small blinds"); eq(A.pkBuyChips("2,500"), 500);
   eq(A.pkBuyChips(""), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc"), 200);
-  eq(A.pkBuyChips("10"), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9"), 2000, "at most 1,000"); eq(A.pkBuyChips("1234"), 247, "rounded to a whole small blind");
+  eq(A.pkBuyChips("10"), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9"), 50000, "at most 250,000 tokens (Dylan, 20 Dec 2026)"); eq(A.pkBuyChips("1234"), 247, "rounded to a whole small blind");
+  eq(A.pkBuyChips("250,000"), 50000);
   ok(/250 big blinds/.test(A.pkBuyNote("2500"))); ok(/least/.test(A.pkBuyNote("10"))); ok(/most/.test(A.pkBuyNote("99999999")));
-  ok(/from 🪙100 to 🪙10,000/.test(A.pkBuyNote("")), A.pkBuyNote(""));
+  ok(/from 100 to 250,000 tokens/.test(A.pkBuyNote("")), A.pkBuyNote(""));
+  eq(A.PK_BUYS[A.PK_BUYS.length - 1] * A.PK_BB * A.PK_SB, 250000, "the biggest choice in the lobby is 250,000");
   // the raise board (mockup 1): 2x and 3x of the bet to call (or of the big blind), never under the smallest raise or over all in
   eq(A.pkRaiseQ(2, {minTo:4, maxTo:200}), [["Min", 4], ["2x", 4], ["3x", 6], ["All in", 200]]);
   eq(A.pkRaiseQ(0, {minTo:2, maxTo:200}), [["Min", 2], ["2x", 4], ["3x", 6], ["All in", 200]], "no bet yet: of the big blind");
   eq(A.pkRaiseQ(60, {minTo:118, maxTo:150}), [["Min", 118], ["2x", 120], ["3x", 150], ["All in", 150]], "3x would be more than all in");
-  for (const cc of ["TH", "LA", "VN", "KH", "MY", "SG", "ID"]){ const d = A.PK_DEALERS[cc]; ok(d && d.length === 4 && d[0] && d[1] && d[2], cc); }
-  eq(A.pkDealer({dl:"VN"})[2], "water buffalo"); eq(A.pkDealer({dl:"XX"})[1], "Chang", "anywhere else: Thailand's elephant"); eq(A.pkDealer(null)[1], "Chang");
-  ok(!/buddha|temple/i.test(JSON.stringify(A.PK_DEALERS)));
-  const lv = (pot, most) => +((A.pkPotPile(pot, most).match(/pk-pile l(\d)/) || [0, 0])[1]);
-  eq(A.pkPotPile(0), ""); eq([2, 30, 100, 1000].map(p => lv(p)), [1, 2, 3, 4], "one chip, then bigger piles as the pot grows");
-  eq(lv(1000, 2), 2, "a smaller pile on a crowded table");
+  // the dealer (Dylan's pictures, 20 Dec 2026): ten poses, picked from what's happening at the table and when this phone saw it
+  eq(Object.keys(A.PK_DLR_BOX).sort(), ["clear", "collect", "count", "deal", "flop", "idle", "luck", "shuffle", "think", "win"]);
+  const o0 = {hi:0, over:false, won:false, shuffling:false, n:2, dealing:-1, boardEnds:[], sweep:"", turnId:""};
+  const pose = (o, ages = {}) => A.pkDlrPose(Object.assign({}, o0, o, {age:id => id in ages ? ages[id] : 99})).pose;
+  eq(pose({hi:1200}), "luck", "tapped: she wishes you luck");
+  eq(pose({shuffling:true, n:1}, {shuf:0.5}), "luck", "the first hand: good luck, then the shuffle"); eq(pose({shuffling:true, n:1}, {shuf:2}), "shuffle");
+  eq(pose({shuffling:true, n:5}, {shuf:0.3}), "shuffle", "later hands: she cleared up at the end of the last one, so straight to the shuffle");
+  eq(pose({dealing:2}, {deal:1}), "deal", "dealing"); eq(pose({dealing:2}, {deal:3}), "idle");
+  eq(pose({boardEnds:[["b0", 1]]}, {b0:0.4}), "flop", "turning the board over"); eq(pose({sweep:"sw"}, {sw:0.2}), "collect", "pulling the bets in");
+  eq(pose({turnId:"t"}, {t:2}), "idle"); eq(pose({turnId:"t"}, {t:6}), "think", "someone's taking their time");
+  eq([0.2, 1, 2, 3.2, 5].map(a => pose({over:true, won:true}, {win:a})), ["count", "collect", "win", "clear", "shuffle"], "counting the pot, pushing it over, cheering, clearing up, shuffling for the next hand");
+  eq([0.2, 0.9, 2, 2.4, 3].map(a => pose({over:true, won:true, fast:true}, {win:a})), ["count", "collect", "win", "clear", "shuffle"], "quicker when everyone else folded (that hand is on screen for less time)");
+  eq(A.pkDlrPose(Object.assign({}, o0, {turnId:"t", age:() => 2})).wake, 3, "she's redrawn when the next pose is due");
+  // the chips: a stack for a bet (the biggest on top), a pile for the pot that adds up to it (up to three stacks, the biggest in the middle)
+  const val = h => [...h.matchAll(/--c:(\d+)/g)].reduce((a, m) => a + A.PK_DENOMS[m[1] - 1], 0), n = (h, re) => (h.match(re) || []).length;
+  eq(A.pkPotPile(0), ""); eq(A.pkStackHTML(0), "");
+  for (const t of [5, 35, 200, 1785, 99500, 250000]) eq(val(A.pkPotPile(t)), t, "the pot's pile adds up to it: " + t);
+  for (const t of [5, 735, 99500, 1e7]){ const h = A.pkPotPile(t); ok(n(h, /class="pk-stk"/g) <= 3 && n(h, /--c:/g) <= 21, t); }
+  eq(A.pkChipList(1785), [8, 7, 6, 3, 2]); eq(val(A.pkStackHTML(1785)), 1785); ok(/--c:8;bottom:[^"]*"><\/i><\/span>/.test(A.pkStackHTML(1785)), "the biggest chip on top");
+  eq(A.pkTopChip(20), 2); eq(A.pkTopChip(250000), 13);
+  // the board cards lean like the felt's holes (drawn in perspective): the middle one straight, the outer ones out, the same each side
+  eq(A.PK_SLOTS.map((x, i) => A.pkSlotSkew(i)), [-8.98, -4.52, 0, 4.52, 8.98]);
 });
 test("poker: the leaderboard adds up every game each person played, best first, with friends who've played", () => {
   const data = {a:{p1_1:{n:300, t:1}, p2_1:{n:-100, t:2}}, b:{p1_1:{n:-300, t:1}}, c:{p9_1:{n:50, t:3}}, z:{bad:{n:"x"}}};
   eq(A.pkBoardTotals(data), {a:{n:200, g:2}, b:{n:-300, g:1}, c:{n:50, g:1}, z:{n:0, g:0}});
   const html = A.pkBoardHTML(["a", "b", "d"], {me:"a", party:{m:{a:"Al", b:"Bo", d:"Di"}}}, data);
   const rows = [...html.matchAll(/<li class="(\w*)">.*?<span>(.*?)<\/span><small>(.*?)<\/small><b>(.*?)<\/b>/g)].map(m => [m[1], m[2], m[3], m[4]]);
-  eq(rows, [["up", "👑 You", "2 games", "+🪙200"], ["", "Di", "0 games", "🪙0"], ["down", "Bo", "1 game", "−🪙300"]]);
+  eq(rows, [["up", "👑 You", "2 games", "+200"], ["", "Di", "0 games", "0"], ["down", "Bo", "1 game", "−300"]]);
 });
 test("poker: memes and the quick lines after a hand (Yikes lad, gg…) go the same way, ids q0 to q4", () => {
   eq(A.MM_QUICK, ["Yikes lad", "Get fucked", "Shit", "gg", "Neil deal"]);

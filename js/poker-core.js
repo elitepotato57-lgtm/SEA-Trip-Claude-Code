@@ -386,30 +386,32 @@ function* pkAuditGen(s, ck){
 const pkTruth = (deck, x, c) => { const B = deck[c][1]; return pkCardOf(ecAddA(ecNeg(ecMul(x, ecJ(deck[c][0]))), B[0], B[1])); };
 
 /* ---------- a hand of poker, replayed from its log (every phone works out the same from the same log) ----------
-   The table between hands (tab): {seats:[uid…] round the table, stacks:{uid: chips}, buys:{uid: buy-ins}, out:{uid: true} sitting out,
+   The table between hands (tab): {seats:[uid…] round the table, stacks:{uid: chips}, buys:{uid: buy-ins}, out:{uid: true} away (their
+   phone left the table or went quiet: it sends "in" by itself when it's back), slow:{uid: true} ran out of time last hand,
    btn: the last button (null before the first hand), end: true once the host has ended the game, t0: when the last hand finished,
    b0: the first button's seat}. Chips are counted in small blinds: the small blind is 1 chip, the big blind 2.
    Log entries {u: who, a: what, t: the database's clock}:
      k my key (Y, R, z)   s my shuffle (d)   d my shares of everyone else's cards (v)   b my shares of the board (r: 1 flop, 2 turn, 3 river; v)
-     z my key and seed, shown (x, sd)   f fold (x, sd)   x check   c call   r raise to m   q leave: fold now and sit out (x, sd)
+     z my key and seed, shown (x, sd)   f fold (x, sd)   x check   c call   r raise to m   q leave the table: fold now (x, sd)
      to the player to act ran out of time   v the hand is stuck on someone who's gone   sh show my cards (after the hand)
-     out sit out   in sit in (or take a seat)   end end the game (the host only)
+     out away (left the table)   in back (or take a seat)   end end the game (the host only)
    Table entries (out, in, end) before the hand's first key count for this hand, later ones for the next.
-   Stalls: a player who runs out of time on their turn is checked or folded and sat out (and has 15 s on any later turn of that
-   hand); a hand stuck on phones that went quiet is
-   called off, and the quiet players lose what they'd put in (so going quiet never saves a losing hand); the rest share it out by
+   Stalls: a player who runs out of time on their turn is checked or folded, and stays in (there's no sitting out: Dylan, 20 Dec
+   2026); if their phone has gone, the next hand waits only 15 s for it (slow). A hand stuck on phones that went quiet is called off, and the quiet players lose what they'd put in (so going quiet never saves a losing hand); the rest share it out by
    their cards if every card is known, else equally. A phone caught cheating (or sending broken data) loses what it put in. */
-const PK_PV = 2;              // the dealing protocol's version: phones only play with the same one
+const PK_PV = 3;              // the dealing protocol's version: phones only play with the same one
 const PK_BB = 2;
 const PK_TURN_MS = 15e3;              // 15 s a turn, as in the poker apps Dylan sent (19 Dec 2026)
 const PK_QUIET_MS = 90e3;
 const PK_KEYS_MS = 45e3;
 const PK_GONE_MS = 15e3;
 const PK_SEATS = 8;
-// the time to act: a minute, or 15 seconds for someone who has already run out of time this hand (they're away)
+// the time to act: 15 seconds (PK_GONE_MS for someone who has already run out of time this hand: the same, for now)
 const pkTurnMs = s => s.toAct && s.timed[s.toAct] ? PK_GONE_MS : PK_TURN_MS;
+// everyone the hand is waiting on looks gone: they ran out of time (this hand or the last) or left, so it waits only PK_GONE_MS
+const pkAllGone = s => s.waitFor.every(w => s.timed[w] || s.quit[w] || !!(s.tab.slow || {})[w]);
 function pkTab0(cfg){
-  const t = {seats:cfg.seats.slice(0, PK_SEATS), stacks:{}, buys:{}, out:{}, btn:null, end:false, t0:+cfg.t || 0, b0:+cfg.b0 || 0};
+  const t = {seats:cfg.seats.slice(0, PK_SEATS), stacks:{}, buys:{}, out:{}, slow:{}, btn:null, end:false, t0:+cfg.t || 0, b0:+cfg.b0 || 0};
   t.seats.forEach(u => { t.stacks[u] = cfg.buy; t.buys[u] = 1; });
   return t;
 }
@@ -603,13 +605,13 @@ function pkReplay(tab0, cfg, list, ck){
     }
     else if (e.a === "to"){
       if (s.stage === "bet" && s.toAct && t - s.tLast >= pkTurnMs(s)){
-        const w = s.toAct; s.timed[w] = true; nextEv.push({u:w, a:"out"}); s.log.push({u:w, a:"to", st:s.street});
+        const w = s.toAct; s.timed[w] = true; s.log.push({u:w, a:"to", st:s.street});
         act(w, s.bets[w] >= s.curBet ? "x" : "f"); prog(t);
       }
     }
     else if (e.a === "v"){
       if (["keys", "shuffle", "deal", "board", "reveal"].includes(s.stage) && s.waitFor.length && !s.waitFor.includes(u)){
-        const lim = s.waitFor.every(w => s.timed[w] || s.quit[w]) ? PK_GONE_MS : s.stage === "keys" ? PK_KEYS_MS : PK_QUIET_MS;
+        const lim = pkAllGone(s) ? PK_GONE_MS : s.stage === "keys" ? PK_KEYS_MS : PK_QUIET_MS;
         if (t - s.tLast >= lim){ s.quiet = s.waitFor.slice(); s.quiet.forEach(w => nextEv.push({u:w, a:"out"})); end("void", "quiet", null, t); }
       }
     }
@@ -644,6 +646,7 @@ function pkReplay(tab0, cfg, list, ck){
     const nt = pkClone(tab);
     if (P.length){ if (s.blinds) nt.btn = s.btn; P.forEach(u => nt.stacks[u] = s.stacks[u] + (s.pay ? s.pay[u] : 0)); }
     nextEv.forEach(e => pkApplyEv(nt, cfg, e));
+    nt.slow = Object.assign({}, s.timed);
     nt.t0 = s.endedAt || s.tLast;
     s.next = nt;
   }
@@ -680,7 +683,7 @@ function pkWatch(s, now, me){
   if (!s || s.over || !s.parts.length) return null;
   if (s.stage === "bet") return s.toAct && s.toAct !== me && now - s.tLast >= pkTurnMs(s) + 1500 ? {a:"to"} : null;
   if (!["keys", "shuffle", "deal", "board", "reveal"].includes(s.stage) || !s.waitFor.length || s.waitFor.includes(me)) return null;
-  const lim = s.waitFor.every(w => s.timed[w] || s.quit[w]) ? PK_GONE_MS : s.stage === "keys" ? PK_KEYS_MS : PK_QUIET_MS;
+  const lim = pkAllGone(s) ? PK_GONE_MS : s.stage === "keys" ? PK_KEYS_MS : PK_QUIET_MS;
   return now - s.tLast >= lim + 1500 ? {a:"v"} : null;
 }
 // how long the one we're waiting on has left (ms), for the timer on the table

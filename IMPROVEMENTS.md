@@ -289,6 +289,35 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: the dealer girl, wooden chips, worn cards, Cinzel, sounds, no sitting out (20 Dec 2026)
+
+Dylan's list of eleven, with his pictures (the dealer's ten poses, a wooden chip flipping, the mockup's cards) and a recording:
+- **Invite mid-game**: anyone at the table, ••• › Invite friends. The friend gets the usual popup and takes a seat from the next hand.
+- **No sitting out**: running out of time checks or folds that turn only. A phone that left or went quiet is shown as Away and is
+  dealt back in by itself when it's back; the next hand waits only 15 s for a phone that timed out (the dealing version is now 3).
+- **The table much further down**, with the **dealer opposite you**: the girl from Dylan's sheet, cut out in all ten poses (good luck,
+  shuffling, dealing, turning the flop, pulling the bets in, thinking, counting, pushing the pot over, cheering, clearing up), chosen
+  from what's happening. Tap her and she wishes you luck. The table's far end was rebuilt wider and straight so she can lean on it
+  (the mockup's end was too narrow for her arms), and the carved tiki face is back in the bottom medallion.
+- **Chips**: Dylan's wooden chip with the gold ornament, in 14 values (5 to 1,000,000, the value in gold), a stack for each bet and up
+  to three stacks for the pot; every chip that moves flips over. The 🪙 coins are gone everywhere.
+- **Cards**: the mockup's slightly worn cream card, stretched to fill the felt's five holes exactly, each leaning the way its hole is
+  drawn (the outer ones lean out, as the table is seen in perspective); jacks, queens and kings are Adrian
+  Kennard's public-domain figures, aged to match. Cards turn over as they land.
+- **Starting tokens up to 250,000** (500 to 250,000 in the lobby, or type any amount from 100 to 250,000).
+- **Cinzel** for the whole poker game (the memes keep their own letters). The rest of the app is unchanged.
+- **Animations**: the riffle, each card dealt one at a time to each seat, chips flying seat to bet to pot to winner, all on the
+  phone's graphics chip (transform and opacity only). At the end of a hand she counts the pot, pushes it over, cheers, clears up and
+  shuffles for the next one; against bots the game waits for her shuffle, so it's seen every hand.
+- **Bigger numbers**: bets, what each player did (CALL, RAISE…) and the pot are a third to a half bigger, in bold Cinzel on dark pills. A bug found while measuring
+  (the chip stack picked up the number's dark pill, making every bet twice as wide) was fixed; with every seat betting 9,950 nothing
+  covers anything except the engraved place name on tables of 6 or more.
+- **Sounds**: cards sliding on wood, a riffle, wooden chips clacking, a knock for a check, the sea and the wind in the palms behind
+  (all made on the phone, nothing downloaded; off with the 🔊 switch).
+- **Buttons**: walnut (Fold), teak (Check / Call) and light oak (Raise), deeper and lit from above; pressed, the board goes down onto
+  its base with a click (and a short buzz on phones that can).
+- Checked at 375 x 667, 393 x 852 and 430 x 932, with 1, 3 and 5 bots playing hands to the end, and a full table laid out and measured.
+
 ## Poker: the table built from Dylan's three mockups (19 Dec 2026)
 
 Dylan sent three mockups of the beach table and asked for it to look exactly like them, with the Chang. The table is now made from
