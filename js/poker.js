@@ -2,33 +2,38 @@
    Poker (Texas Hold'em, no limit) in Friends › Play: the table on screen, talking to Firebase, play tokens, a beach table.
    The rules and the fair dealing are in js/poker-core.js (tested in tests/poker.js).
    Firebase (rules in firebase/database.rules.json):
-     parties/{pid}.s  {p:[uid…], c:{host, cur:"TOK", sb:5, dl: the host's country, buy, rb, seats, b0, t, pv}}   what the host picked (Play again: a new game k)
+     parties/{pid}.s  {p:[uid…], c:{host, cur:"TOK", sb: tokens a chip is worth (the small blind, a hundredth of the buy-in), dl: the host's country, buy, rb, seats, b0, t, pv}}   what the host picked (Play again: a new game k)
      poker/{pid}/{k}/h/{n}/{id}  hand n of game k: one entry for each thing a phone did, {u, a, t: the database's clock, …}.
                                  Each phone adds only its own entries and nothing is ever changed, so no phone can rewrite a hand.
      poker/{pid}/{k}/t/{uid}     {n, tab}: the table after the last hand this phone finished, so a phone that was away catches up fast.
-   The chips are play tokens (blinds of 5 and 10; Dylan, 19 Dec 2026): nothing is paid or owed, and Split costs never sees it.
+   The chips are play tokens (Dylan, 19 Dec 2026; the blinds are a hundredth and a fiftieth of the buy-in since 21 Dec): nothing is paid or owed, and Split costs never sees it.
      pkboard/{uid}/{pid_k}       {n: tokens up or down in that game, t}: the running leaderboard (each phone writes its own).
    Hands are followed with the database's event stream; between events only entries newer than the last one seen are asked for (a hand's log is 10-45 KB, mostly the shuffles).
    ============================================================ */
-// play tokens, not money (Dylan, 19 Dec 2026): blinds of 5 and 10 tokens; chips are counted in small blinds inside the game.
+// play tokens, not money (Dylan, 19 Dec 2026): the small blind is a hundredth of the buy-in; chips are counted in small blinds inside the game.
 // Amounts are plain numbers: the wooden chips beside them say they're tokens (the old 🪙 went on 20 Dec 2026)
 const PK_SB = 5;
-// the buy-in, in big blinds: 500 up to 250,000 tokens (Dylan, 20 Dec 2026)
-const PK_BUYS = [50, 100, 200, 500, 1000, 2500, 5000, 10000, 25000];
-// a buy-in typed in tokens: in chips (small blinds), from 10 to 25,000 big blinds (100 to 250,000 tokens); nothing typed yet is 100
-const PK_BUY_MIN = 10, PK_BUY_MAX = 25000;
+// the buy-in in tokens, 500 up to 250,000 (Dylan, 20 Dec 2026); the blinds go up with it (Dylan, 21 Dec 2026: 1,000 plays
+// 10/20, 10,000 plays 100/200): the big blind is a fiftieth of the buy-in, so everyone always starts with 50 big blinds
+const PK_BUYS = [500, 1000, 2000, 5000, 10000, 25000, 50000, 100000, 250000];
+// a buy-in typed in tokens: from 100 to 250,000; nothing typed yet is 1,000
+const PK_BUY_MIN = 100, PK_BUY_MAX = 250000, PK_BUY_DEF = 1000;
 const pkNum = v => parseFloat(String(v == null ? "" : v).replace(/[, ]/g, ""));
-function pkBuyChips(v, sb = PK_SB){
-  const x = pkNum(v);
-  if (!(x > 0)) return PK_BUYS[1] * PK_BB;
-  return Math.max(PK_BUY_MIN * PK_BB, Math.min(PK_BUY_MAX * PK_BB, Math.round(x / sb)));
+const pkBuyTok = v => { const x = pkNum(v); return x > 0 ? Math.max(PK_BUY_MIN, Math.min(PK_BUY_MAX, Math.round(x))) : PK_BUY_DEF; };
+// the small blind (what one chip is worth, in tokens) for a buy-in
+const pkBlindFor = tok => Math.max(1, Math.round(pkBuyTok(tok) / 100));
+// the host's choice for a buy-in: {sb, buy in chips}
+function pkBuyCfg(tok){
+  const sb = pkBlindFor(tok);
+  return {sb, buy:Math.round(pkBuyTok(tok) / sb)};
 }
-function pkBuyNote(v, sb = PK_SB){
-  const x = pkNum(v), cfg = {sb}, chips = pkBuyChips(v, sb);
-  if (!(x > 0)) return `Type any amount from ${pkAmt(PK_BUY_MIN * PK_BB, cfg)} to ${pkAmt(PK_BUY_MAX * PK_BB, cfg)} tokens.`;
-  if (x < PK_BUY_MIN * PK_BB * sb) return `The least is ${pkAmt(chips, cfg)} tokens.`;
-  if (x > PK_BUY_MAX * PK_BB * sb) return `The most is ${pkAmt(chips, cfg)} tokens.`;
-  return `${pkAmt(chips, cfg)} tokens: that’s ${fmtNum(Math.round(chips / PK_BB * 10) / 10)} big blinds.`;
+const pkBlindTxt = tok => { const cfg = pkBuyCfg(tok); return `blinds ${pkAmt(1, cfg)} and ${pkAmt(PK_BB, cfg)}`; };
+function pkBuyNote(v){
+  const x = pkNum(v), cfg = pkBuyCfg(v);
+  if (!(x > 0)) return `Type any amount from ${fmtNum(PK_BUY_MIN)} to ${fmtNum(PK_BUY_MAX)} tokens.`;
+  if (x < PK_BUY_MIN) return `The least is ${fmtNum(PK_BUY_MIN)} tokens.`;
+  if (x > PK_BUY_MAX) return `The most is ${fmtNum(PK_BUY_MAX)} tokens.`;
+  return `${pkAmt(cfg.buy, cfg)} tokens, ${pkBlindTxt(v)}.`;
 }
 const pkTok = (cfg) => Math.round(cfg && cfg.sb || PK_SB);
 const pkAmt = (chips, cfg) => fmtNum(Math.round(chips * pkTok(cfg)));
@@ -48,7 +53,7 @@ GAMES.poker = {n:"Poker", ic:"🃏♠️", min:2, max:PK_SEATS, d:"Texas Hold’
   rules:["Texas Hold’em. You get two cards only you can see, and five cards are dealt face up in the middle for everyone.",
     "Make the best five cards from your two and the five in the middle. Bet, call, raise or fold before the flop (the first three cards), then after the flop, the turn and the river.",
     "Win the tokens by having the best hand at the end, or by betting so that everyone else folds.",
-    "It’s play tokens (blinds of 5 and 10): the host picks how many everyone starts with. The leaderboard keeps everyone’s running total over every game.",
+    "It’s play tokens: the host picks how many everyone starts with, and the blinds go up with it (1,000 tokens plays 10 and 20, 10,000 plays 100 and 200). The leaderboard keeps everyone’s running total over every game.",
     "You have 15 seconds a turn. Every phone shuffles the deck, so nobody, not even the app, can see or fix anyone else’s cards."],
   init:p => ({p}), result:() => null};
 GAME_ORDER.unshift("poker");
@@ -418,13 +423,13 @@ function pkBots(){
 }
 // Friends › Play › Practise against bots: pick how many, then deal (no friends, no signal and no Firebase needed)
 function openPokerBots(){
-  const c = lsGet("pk-bots", null) || {bots:3, buy:100};
+  const c = Object.assign({bots:3, tok:PK_BUY_DEF}, lsGet("pk-bots", null) || {});
   const head = `<div class="sheet-head"><div><h2 id="gm-t">🤖 Poker practice</h2><div class="note" id="gm-sub">Against bots, on this phone only</div></div>
       <div class="row gm-headbtns"><button class="icon-btn gm-mmb" type="button" id="gmMeme" aria-label="Send a meme">😂</button><button class="icon-btn gm-help" type="button" id="gmHelp" aria-label="How to play">?</button><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div></div>`;
   gmEnd(); gmCache = {};
   const pid = "local" + Date.now().toString(36);
   openSheet(`${head}<div class="gm" id="gmBox" data-pid="${pid}"></div>`, "gm-t");
-  const box = $("#gmBox"), cfg = {sb:PK_SB};
+  const box = $("#gmBox");
   pkBeach(box);
   $("#gmHelp").onclick = () => gmShowRules("poker", $("#sheetRoot .sheet"));
   // memes work in practice too, on this phone only (nothing is sent)
@@ -434,19 +439,19 @@ function openPokerBots(){
     pkLob(box, true); pkFit(box);
     box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-set pk-panel">
       <div class="field"><span>How many bots</span><div class="flags">${[1, 2, 3, 4, 5].map(b => `<button class="chip" type="button" data-pkn="${b}" aria-pressed="${b === c.bots}">${b}</button>`).join("")}</div></div>
-      <div class="field"><span>Everyone starts with (tokens; blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${b === c.buy}">${PK_TK}${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}</div></div>
+      <div class="field"><span>Everyone starts with (tokens; ${esc(pkBlindTxt(c.tok))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${b === c.tok}">${PK_TK}${esc(fmtNum(b))}</button>`).join("")}</div></div>
       <p class="note">The bots bet with good hands, call when the price is right and bluff now and then. Practice games count on the practice tally below, not the leaderboard.</p></div>
       <button class="btn primary wide pk-wood go" type="button" id="pkDeal">Deal (${c.bots + 1} players)</button>
       <div class="pk-panel">${pkTallyLocalHTML()}</div></div>`;
     box.querySelectorAll("[data-pkn]").forEach(b => b.onclick = () => { c.bots = +b.dataset.pkn; setup(); });
-    box.querySelectorAll("[data-pkb]").forEach(b => b.onclick = () => { c.buy = +b.dataset.pkb; setup(); });
+    box.querySelectorAll("[data-pkb]").forEach(b => b.onclick = () => { c.tok = +b.dataset.pkb; setup(); });
     $("#pkDeal").onclick = () => { lsSet("pk-bots", c); deal(); };
   };
   const deal = () => {
     const me = (typeof frMyId === "function" && frMyId()) || "me", m = {[me]:frState().name || "Me"};
     PK_BOT_NAMES.slice(0, c.bots).forEach((n, i) => m["bot" + (i + 1)] = n);
     const seats = gmShuffle(Object.keys(m));
-    let party = {g:"poker", h:me, m, k:1, s:{p:seats, c:{host:me, cur:"TOK", sb:PK_SB, dl:S.country || "TH", buy:c.buy * PK_BB, rb:true, seats, b0:gmRand(seats.length), t:Date.now(), pv:PK_PV}}};
+    let party = {g:"poker", h:me, m, k:1, s:{p:seats, c:{host:me, cur:"TOK", ...pkBuyCfg(c.tok), dl:S.country || "TH", rb:true, seats, b0:gmRand(seats.length), t:Date.now(), pv:PK_PV}}};
     const ctx = {pid, me, local:true, get party(){ return party; }, put:() => {}, set:() => {},
       patch:obj => { for (const [k, v] of Object.entries(obj)) party = frSetIn(party, k, v); paint(); }};
     lctx = ctx;
@@ -1668,37 +1673,37 @@ function pkLobby(box, ctx){
   pkFit(box);
   pkLob(box, true);
   const party = ctx.party, me = ctx.me, host = party.h === me, joined = Object.keys(party.j || {}).filter(u => party.m[u]);
-  const c = gmCache.pk || (gmCache.pk = {buy:100, rb:true, own:null});
-  const sb = PK_SB, cfg = {sb}, buy = c.own != null ? pkBuyChips(c.own, sb) : c.buy * PK_BB;
+  const c = gmCache.pk || (gmCache.pk = {tok:PK_BUY_DEF, rb:true, own:null});
+  const tokNow = () => c.own != null ? c.own : c.tok, cfg = pkBuyCfg(tokNow()), buy = cfg.buy;
   pkBeach(box);
   const room = !!party.room, who = room ? joined : Object.keys(party.m);
   box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-panel">${room ? `<h3 class="pk-rh">${host ? "Your room" : `${gmName(ctx, party.h)}’s room`} · ${joined.length} in</h3>` : ""}${who.map(u => `<div class="fr-row">${frAvatar(u, 36, party.m[u])}<div><b>${gmName(ctx, u)}</b><div class="note">${joined.includes(u) ? "At the table" : "Invited, not opened it yet"}</div></div>${joined.includes(u) ? icon("check", "i s") : ""}</div>`).join("")}</div>
     ${host ? `<div class="pk-set pk-panel">
-      <div class="field"><span>Everyone starts with (tokens; blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${c.own == null && b === c.buy}">${PK_TK}${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}<button class="chip" type="button" id="pkOwn" aria-pressed="${c.own != null}">Your own amount</button></div>
-        ${c.own != null ? `<label class="pk-own">${PK_TK}<input type="number" inputmode="numeric" id="pkOwnV" min="0" step="any" value="${c.own || ""}" placeholder="${esc(fmtNum(PK_BUYS[1] * PK_BB * sb))}" aria-label="How many tokens everyone starts with"></label>
-        <p class="note" id="pkOwnN">${esc(pkBuyNote(c.own, sb))}</p>` : ""}</div>
+      <div class="field"><span>Everyone starts with (tokens; the blinds go up with it)</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${c.own == null && b === c.tok}">${PK_TK}${esc(fmtNum(b))}</button>`).join("")}<button class="chip" type="button" id="pkOwn" aria-pressed="${c.own != null}">Your own amount</button></div>
+        ${c.own != null ? `<label class="pk-own">${PK_TK}<input type="number" inputmode="numeric" id="pkOwnV" min="0" step="any" value="${c.own || ""}" placeholder="${esc(fmtNum(PK_BUY_DEF))}" aria-label="How many tokens everyone starts with"></label>
+        <p class="note" id="pkOwnN">${esc(pkBuyNote(c.own))}</p>` : ""}</div>
       <button class="switch" type="button" id="pkRb" aria-pressed="${c.rb}"><i></i>Buy back in when you run out</button>
-      <p class="note" id="pkSum">${esc(pkAmt(buy, cfg))} tokens each. Play tokens: nobody pays anyone anything.</p></div>` : ""}
+      <p class="note" id="pkSum">${esc(pkAmt(buy, cfg))} tokens each, ${esc(pkBlindTxt(tokNow()))}. Play tokens: nobody pays anyone anything.</p></div>` : ""}
     <div class="pk-panel" id="pkBoard">${pkBoardHTML(Object.keys(party.m), ctx)}</div>
     <p class="note pk-wait">${room ? (host ? (joined.length >= 2 ? "Deal when you’re ready: anyone can still join, even mid-game." : "Your friends can see this room (a popup, and in Friends › Play). Deal once someone’s joined.") : `Waiting for ${gmName(ctx, party.h)} to deal…`)
       : host ? (joined.length >= 2 ? "Deal when everyone’s here (late arrivals can take a seat)." : "Waiting for someone to open their invite (a popup when their app is open).") : "Waiting for the host to deal…"}</p>
     ${host ? `<button class="btn primary wide pk-wood go" type="button" id="pkDeal" ${joined.length >= 2 ? "" : "disabled"}>Deal${joined.length >= 2 ? ` (${Math.min(joined.length, PK_SEATS)} players)` : ""}</button>` : ""}</div>`;
   pkBoardLoad(Object.keys(party.m), ctx);
   if (!host) return;
-  box.querySelectorAll("[data-pkb]").forEach(b => b.onclick = () => { c.buy = +b.dataset.pkb; c.own = null; pkLobby(box, ctx); });
+  box.querySelectorAll("[data-pkb]").forEach(b => b.onclick = () => { c.tok = +b.dataset.pkb; c.own = null; pkLobby(box, ctx); });
   $("#pkOwn").onclick = () => { if (c.own == null){ c.own = ""; pkLobby(box, ctx); const i = $("#pkOwnV"); if (i) i.focus(); } };
   const own = $("#pkOwnV");
   if (own) own.oninput = () => {
     c.own = own.value;
-    const chips = pkBuyChips(c.own, sb), sum = $("#pkSum", box);
-    $("#pkOwnN").textContent = pkBuyNote(c.own, sb);
-    if (sum) sum.textContent = `${pkAmt(chips, cfg)} tokens each. Play tokens: nobody pays anyone anything.`;
+    const cf = pkBuyCfg(c.own), sum = $("#pkSum", box);
+    $("#pkOwnN").textContent = pkBuyNote(c.own);
+    if (sum) sum.textContent = `${pkAmt(cf.buy, cf)} tokens each, ${pkBlindTxt(c.own)}. Play tokens: nobody pays anyone anything.`;
   };
   $("#pkRb").onclick = () => { c.rb = !c.rb; $("#pkRb").setAttribute("aria-pressed", c.rb); };
   $("#pkDeal").onclick = () => {
     const seats = gmShuffle(joined).slice(0, PK_SEATS);
-    const buy = c.own != null ? pkBuyChips(c.own, sb) : c.buy * PK_BB;        // what's typed now
-    ctx.set("s", {p:seats, c:{host:me, cur:"TOK", sb, dl:S.country || "TH", buy, rb:c.rb, seats, b0:gmRand(seats.length), t:{".sv":"timestamp"}, pv:PK_PV}});
+    const cf = pkBuyCfg(tokNow());                                          // what's typed now
+    ctx.set("s", {p:seats, c:{host:me, cur:"TOK", sb:cf.sb, dl:S.country || "TH", buy:cf.buy, rb:c.rb, seats, b0:gmRand(seats.length), t:{".sv":"timestamp"}, pv:PK_PV}});
   };
 }
 // the game screen: the lobby until the host deals, then the table

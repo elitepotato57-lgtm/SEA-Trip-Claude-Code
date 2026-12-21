@@ -1075,13 +1075,16 @@ test("poker: practice bots: hand strength, and every move they pick is a legal o
   for (let i = 0; i < 100; i++) ok(A.pkBotPick(chk, "a", [C("7c"), C("2d")])[0] !== "f", "never folds when it can check");
 });
 test("poker: a buy-in typed in tokens (10 to 25,000 big blinds: up to 250,000), the raise board's Min / 2x / 3x / All in, the dealer's poses, the chips", () => {
-  eq(A.pkBuyChips("2500"), 500, "2,500 tokens at 5/10 is 500 small blinds"); eq(A.pkBuyChips("2,500"), 500);
-  eq(A.pkBuyChips(""), 200, "nothing typed yet: 100 big blinds"); eq(A.pkBuyChips("abc"), 200);
-  eq(A.pkBuyChips("10"), 20, "at least 10 big blinds"); eq(A.pkBuyChips("1e9"), 50000, "at most 250,000 tokens (Dylan, 20 Dec 2026)"); eq(A.pkBuyChips("1234"), 247, "rounded to a whole small blind");
-  eq(A.pkBuyChips("250,000"), 50000);
-  ok(/250 big blinds/.test(A.pkBuyNote("2500"))); ok(/least/.test(A.pkBuyNote("10"))); ok(/most/.test(A.pkBuyNote("99999999")));
+  // the blinds go up with the buy-in (Dylan, 21 Dec 2026): 1,000 plays 10/20, 10,000 plays 100/200
+  eq(JSON.stringify(A.pkBuyCfg(1000)), '{"sb":10,"buy":100}', "1,000 tokens: blinds 10 and 20, 100 chips");
+  eq(JSON.stringify(A.pkBuyCfg("10,000")), '{"sb":100,"buy":100}', "10,000 tokens: blinds 100 and 200");
+  eq(JSON.stringify(A.pkBuyCfg(500)), '{"sb":5,"buy":100}', "500 tokens: 5 and 10 as before");
+  eq(A.pkBuyCfg("").sb, 10, "nothing typed yet: 1,000"); eq(A.pkBuyCfg("abc").sb, 10);
+  eq(A.pkBuyCfg("10").sb, 1, "at least 100 tokens"); eq(A.pkBuyCfg("1e9").sb, 2500, "at most 250,000 tokens");
+  ok(/10 and 20/.test(A.pkBlindTxt(1000)), A.pkBlindTxt(1000));
+  ok(/least/.test(A.pkBuyNote("10"))); ok(/most/.test(A.pkBuyNote("99999999"))); ok(/blinds 100 and 200/.test(A.pkBuyNote("10000")), A.pkBuyNote("10000"));
   ok(/from 100 to 250,000 tokens/.test(A.pkBuyNote("")), A.pkBuyNote(""));
-  eq(A.PK_BUYS[A.PK_BUYS.length - 1] * A.PK_BB * A.PK_SB, 250000, "the biggest choice in the lobby is 250,000");
+  eq(A.PK_BUYS[A.PK_BUYS.length - 1], 250000, "the biggest choice in the lobby is 250,000");
   // the raise board (mockup 1): 2x and 3x of the bet to call (or of the big blind), never under the smallest raise or over all in
   eq(A.pkRaiseQ(2, {minTo:4, maxTo:200}), [["Min", 4], ["2x", 4], ["3x", 6], ["All in", 200]]);
   eq(A.pkRaiseQ(0, {minTo:2, maxTo:200}), [["Min", 2], ["2x", 4], ["3x", 6], ["All in", 200]], "no bet yet: of the big blind");

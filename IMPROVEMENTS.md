@@ -289,6 +289,12 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: blinds that go up with the buy-in (21 Dec 2026)
+
+Dylan: the blinds now go up with what everyone starts with: 1,000 tokens plays 10 and 20, 10,000 plays 100 and 200 (the big blind
+is a fiftieth of the buy-in, so every game starts with 50 big blinds and raises scale the same way). 500 tokens still plays 5 and 10.
+The lobby says the blinds next to the amount. Games already running keep their blinds.
+
 ## Poker: rooms, a slow showdown, the crab, a commentator, gifts, quick chats and peeking (20-21 Dec 2026)
 
 Dylan's fourth list, with five pictures (his court cards, the Changs, and the sloppy bits circled):

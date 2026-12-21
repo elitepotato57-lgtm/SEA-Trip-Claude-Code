@@ -90,8 +90,7 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   only uses rounds with a photo (`gpPhoto`; journeys show the destination's photo and the distance) and keeps a half-typed guess across
   redraws; every photo is loaded at the start (`gmPreload`). "Where in SEA". The Trip tally is for the people in a split-costs group,
   with the group's shared forfeit (`groups/{gid}/ff`).
-- **Poker** (Dylan, 18 Dec 2026; first in Friends › Play, for everyone): Texas Hold'em, no limit, 2-8 players (`PK_SEATS`), **play tokens** (blinds 5/10,
-  `PK_SB`; Dylan scrapped the local money on 19 Dec 2026 and the 🪙 on 20 Dec: an amount has a wooden chip beside it, `PK_TK`, else none). `js/poker-core.js` is the engine (pure, tested by `tests/poker.js`, which unit.js runs in its first pass): rules, side pots,
+- **Poker** (Dylan, 18 Dec 2026; first in Friends › Play, for everyone): Texas Hold'em, no limit, 2-8 players (`PK_SEATS`), **play tokens** (the blinds go up with the buy-in, Dylan 21 Dec 2026: the small blind is a hundredth of it, 1,000 plays 10/20 and 10,000 100/200, so everyone starts with 50 big blinds: `pkBuyCfg`, `pkBlindFor`, `PK_BUYS` in tokens; Dylan scrapped the local money on 19 Dec 2026 and the 🪙 on 20 Dec: an amount has a wooden chip beside it, `PK_TK`, else none). `js/poker-core.js` is the engine (pure, tested by `tests/poker.js`, which unit.js runs in its first pass): rules, side pots,
   hand ranking (`pkBest`), and **fair dealing with no dealer** (mental poker): every phone shuffles once from its own seed and the cards are
   EC ElGamal on secp256k1 under the joint key of all phones (card c = (c+1)·G, Schnorr key proofs); your two cards open only on your phone,
   the board for everyone at once; afterwards secrets are revealed and every phone checks every shuffle and share (`pkChecker`, a step at a
@@ -107,7 +106,7 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   watching a full table; `PK_SEAT_SCALE` shrinks seats, bets and, past 4 others, the pot, so nothing covers anything with
   every seat betting 9,950 with a full stack of chips (only the engraved place name, from 5 others); checked by laying it out and measuring);
   amounts on the table are short, `pkAmtS`: 995k, 1.25M, in full on the buttons, your own stack and the results), the lobby (buy-in
-  `PK_BUYS` up to 250,000 tokens or typed, `pkBuyChips` 10 to 25,000 big blinds; rebuys, the leaderboard), `pkListen` (stream + small `startAt` polls; `kick` after a post),
+  `PK_BUYS` up to 250,000 tokens or typed, 100 to 250,000 (`pkBuyTok`); rebuys, the leaderboard), `pkListen` (stream + small `startAt` polls; `kick` after a post),
   buttons that grey out until a move comes back (`P.busy`), the final standings and Play again (the host's phone deletes the last game).
   The Firebase rules check every entry (`poker` in database.rules.json, mirrored in tests/fakefirebase.js).
   Added 19 Dec 2026 (Dylan): the host can type **their own buy-in**; animations are timed from when the phone first saw

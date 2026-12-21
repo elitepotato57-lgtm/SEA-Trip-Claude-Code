@@ -810,11 +810,11 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const room = await A.pg.evaluate(() => (document.querySelector(".pk-rh") || {}).textContent || "");
     ok(lobby.beach && lobby.board && lobby.deal && lobbyB && /opened a poker room/.test(roomAsk) && /^Your room · 2 in/.test(room),
       "Poker: Dylan creates a room, Sam gets the popup and joins; on the beach; the host deals, the others wait; the leaderboard is in the lobby " + JSON.stringify({lobby, lobbyB, roomAsk, room}));
-    // the host types their own buy-in: 1,500 tokens at 5/10 is 300 small blinds each; the lobby goes up to 250,000
+    // the host types their own buy-in: 1,500 tokens plays 15/30 (the blinds go up with it); the lobby goes up to 250,000
     await A.pg.click("#pkOwn"); await A.pg.fill("#pkOwnV", "1500");
     const own = await A.pg.evaluate(() => ({note:document.querySelector("#pkOwnN").textContent, sum:document.querySelector("#pkSum").textContent,
       buys:[...document.querySelectorAll("[data-pkb]")].map(b => b.textContent.trim()).pop(), font:getComputedStyle(document.querySelector("#pkSum")).fontFamily}));
-    ok(/150 big blinds/.test(own.note) && /^1,500 tokens each/.test(own.sum) && own.buys === "250,000" && /Cinzel/.test(own.font), "Poker: your own buy-in in tokens, up to 250,000, all in Cinzel " + JSON.stringify(own));
+    ok(/blinds 15 and 30/.test(own.note) && /^1,500 tokens each, blinds 15 and 30/.test(own.sum) && own.buys === "250,000" && /Cinzel/.test(own.font), "Poker: your own buy-in in tokens, up to 250,000, all in Cinzel " + JSON.stringify(own));
     await A.pg.click("#pkDeal");
     const pkState = P => P.pg.evaluate(() => { const H = PK && PK.live, s = H && H.s; if (!s) return null;
       const other = s.parts.find(u => u !== PK.me);
@@ -829,7 +829,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const turn = (await pkState(A)).toAct ? A : B, waiter = turn === A ? B : A;
     const turnUI = await turn.pg.evaluate(() => ({fold:!!document.querySelector("#pkFold"), call:(document.querySelector("#pkCall") || {}).textContent || "", secs:+((document.querySelector(".pk-mine .pk-secs") || {}).textContent || 0), ring:!!document.querySelector(".pk-mine .pk-ring")}));
     const preUI = await waiter.pg.evaluate(() => [...document.querySelectorAll("#pkAct [data-pre]")].map(b => b.dataset.pre).join());
-    ok(turnUI.fold && /Call 5|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
+    ok(turnUI.fold && /Call 15|Check/.test(turnUI.call) && turnUI.secs > 0 && turnUI.secs <= 15 && turnUI.ring && preUI === "cf,c,ca",
       "Poker: your turn has Fold, Check or Call and a 15-second timer; waiting, you can pick Check/Fold, Call or Call any ahead " + JSON.stringify({turnUI, preUI}));
     // the cards turn over as they land, a moment before the dealer finishes dealing: let her finish
     for (let i = 0; i < 20 && !/^(idle|think)$/.test(await turn.pg.evaluate(() => document.querySelector("#pkDealer").dataset.pose)); i++) await turn.pg.waitForTimeout(200);
@@ -880,7 +880,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       if (a && b && a.prev && b.prev) res = {a, b};
     }
     const sum = st => Object.values(st.stacks).reduce((x, y) => x + y, 0);
-    ok(res && /\bwins?\b|split/.test(res.a.msg) && /\bwins?\b|split/.test(res.b.msg) && sum(res.a) === 600 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
+    ok(res && /\bwins?\b|split/.test(res.a.msg) && /\bwins?\b|split/.test(res.b.msg) && sum(res.a) === 200 && JSON.stringify(res.a.stacks) === JSON.stringify(res.b.stacks),
       "Poker: checked down to a showdown, both phones show who won and the same chips, none made or lost " + JSON.stringify(res && {a:res.a.msg, b:res.b.msg, sa:res.a.stacks, sb:res.b.stacks}));
     // the leaderboard: each phone has written its own line for this game, and they add up to nothing
     await A.pg.waitForTimeout(800);
@@ -916,7 +916,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const pkBot = await A.pg.evaluate(() => ({n:PK.n, sum:Object.values(PK.tab.stacks).reduce((a, b) => a + b, 0), seats:PK.tab.seats.length, w:document.documentElement.scrollWidth,
       seen:document.querySelectorAll("#gmBox .pk-seat").length, title:document.querySelector("#gm-t").textContent}));
     const pkDb = Object.keys((fb.root.poker || {})).filter(k => /^local/.test(k)).length;
-    ok(pkBot.n >= 2 && pkBot.sum === 400 && pkBot.seats === 2 && pkBot.w <= 393 && /practice/.test(pkBot.title) && pkDb === 0, "Poker against bots: a hand plays through on the phone alone, tokens kept, nothing sent to the database " + JSON.stringify({pkBot, pkDb}));
+    ok(pkBot.n >= 2 && pkBot.sum === 200 && pkBot.seats === 2 && pkBot.w <= 393 && /practice/.test(pkBot.title) && pkDb === 0, "Poker against bots: a hand plays through on the phone alone, tokens kept, nothing sent to the database " + JSON.stringify({pkBot, pkDb}));
     // round 4 (Dylan, 20 Dec 2026): the chat button (8 emoji, quick chats), the peek switch, tokens for another player from their face,
     // and on a developer phone the commentator and the crab
     await A.pg.click("#pkChat"); await A.pg.waitForTimeout(300);
