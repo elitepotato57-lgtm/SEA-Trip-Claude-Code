@@ -289,6 +289,39 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: rooms, a slow showdown, the crab, a commentator, gifts, quick chats and peeking (20-21 Dec 2026)
+
+Dylan's fourth list, with five pictures (his court cards, the Changs, and the sloppy bits circled):
+- **Only the beer moves the screen**; the spliff and the cigarette don't, and the wind in the palms is gone (the sea stays).
+- **Jacks, queens and kings** are Dylan's own pictures: 12 figures, one for every suit. The queen of diamonds held a lotus, which
+  was swapped for a coral hibiscus (no Buddhist imagery). **Board cards fit the five holes in the sand to the pixel**: each hole's
+  width, lean and top corners were measured off the table picture, checked at 3x.
+- **The Changs stand up** in hollows in the sand, with their shadows, like Dylan's picture.
+- **D, SB and BB buttons** in wood by the seats, and a **big gold glow** round whoever's turn it is.
+- **Chat button** in the sand: 8 emoji (😬😎🤣😏🧐💀🤡😑) and up to 5 quick chats of your own (15 letters each), popping up over your seat.
+- **Chip sounds** when chips are lifted, placed, swept and won, and chips **drop onto the stacks** in the middle.
+- **Drinking and smoking redone** on the phone in the table's own style: the Chang bends towards you with the beer going down;
+  the cigarette and spliff glow, drop ash and the smoke is breathed out.
+- **Cards fly with gravity**: they arc up and drop with a little bounce, and turning one over lifts it, flips it and drops it back.
+- **Sloppy edits fixed**: the circled spots on the rail, tray and jungle, and the brown strip (W) now runs into the buttons.
+- **Give tokens**: tap someone's face, pick an amount from your stack, confirm; it's handed over when the hand ends.
+- **Hold to peek**: a small switch left of the table; with it on, your cards stay face down until you hold them.
+- **Rooms**: Friends › Play › Poker › Create a room. Every friend gets "X opened a poker room" with Join, and the room shows on
+  Friends › Play and in Friends' alerts for a day. The host deals when ready; anyone can join mid-game (from the next hand).
+- **Slow showdown**: whoever bet last shows first, each card turned over one at a time and the hand named, with "Showdown!" until
+  every hand is up; only then do the winning cards light up, the chips move and WINNER shows.
+- **The crab**: once a game, 5 to 7 minutes in (about the same moment on every phone), a ghost crab with horned eyes comes out from
+  under the jungle leaves on the right, scuttles down, climbs the rail, crosses the felt below the pot in little bursts, stopping to
+  look about, and runs off on the left. Drawn on the phone (legs worked out so the feet stay planted), never in the way of a tap.
+- **Commentator** (developer phones only, ••• › Commentator): written jokey lines about every move, the cards, gifts, the crab and
+  slow players, on a board under the top bar and read out in a British voice while sounds are on; never gives the winner away before
+  the reveal. With friends it's switched on for the whole table. No AI: the lines are written into the app, so it works offline.
+- Developers also get ••• › Send the crab now (on that phone only), to see it without waiting.
+- No Firebase rules change (rooms, gifts and the commentator use what the rules already allow).
+- Tests: unit tests for the showdown order, the crab's timing and path heights, the commentator's lines, gifts in the engine and the
+  hole fit; smoke.js opens the chat (emoji and quick chats), the peek switch, the gift panel, the commentator and the crab, and
+  starts the two-phone game through a room.
+
 ## Poker: new cards, no jitter, a bigger table, the dealer's shuffles, Changs and a smoke, a running tally (20 Dec 2026)
 
 Dylan's next list, with his card sheet:
@@ -299,7 +332,7 @@ Dylan's next list, with his card sheet:
   and in the heart (and the lotus ace) were left out: the back's medallion has a sea turtle swimming over the waves instead (Koh Tao
   is Turtle Island), the heart a leaf sprig from the club, and the ace the sheet's plain spade. Checked against the five holes at
   3x: each card fills its hole to within about a pixel.
-- **A bigger table** on tall phones (up to 10% taller and 4% wider), with the dealer and the Changs moved up with it.
+- **A bigger table** on tall phones (up to 10% taller and 4% wider; 1.8% since the fourth list, so the brass corners stay on screen), with the dealer and the Changs moved up with it.
 - **Slower, clearer animations**: cards and chips fly about twice as slowly, each card is turned over more slowly, the dealer's
   end-of-hand takes longer, the winner is on screen longer, and a line above the message says what just happened ("Gecko raised to 40").
 - **Smoother dealer**: each pose fades in over the last and is held at least half a second. She **shuffles a different way each

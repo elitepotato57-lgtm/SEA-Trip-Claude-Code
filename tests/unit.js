@@ -1106,12 +1106,44 @@ test("poker: a buy-in typed in tokens (10 to 25,000 big blinds: up to 250,000), 
   for (const t of [5, 735, 99500, 1e7]){ const h = A.pkPotPile(t); ok(n(h, /class="pk-stk"/g) <= 3 && n(h, /--c:/g) <= 21, t); }
   eq(A.pkChipList(1785), [8, 7, 6, 3, 2]); eq(val(A.pkStackHTML(1785)), 1785); ok(/--c:8;bottom:[^"]*"><\/i><\/span>/.test(A.pkStackHTML(1785)), "the biggest chip on top");
   eq(A.pkTopChip(20), 2); eq(A.pkTopChip(250000), 13);
-  // the board cards lean like the felt's holes (drawn in perspective): the middle one straight, the outer ones out, the same each side
-  eq(A.PK_SLOTS.map((x, i) => A.pkSlotSkew(i)), [-8.98, -4.52, 0, 4.52, 8.98]);
+  // a board card is exactly its hole's shape: as wide as the hole's bottom, leant like the hole, its top cut to the hole's top corners
+  for (let i = 0; i < 5; i++){
+    const f = A.pkHoleFit(i), [tl, tr, bl, br] = A.PK_HOLES[i], t = Math.tan(f.sk * Math.PI / 180) * f.h / 2, near = (a, b) => Math.abs(a - b) < 0.06;
+    ok(near(f.x - f.w / 2 + t, bl) && near(f.x + f.w / 2 + t, br) && near(f.x - t, (tl + tr) / 2) && near(f.h, A.PK_HOLE_Y[1] - A.PK_HOLE_Y[0]), "hole " + i);
+    const pts = f.clip.slice(8, -1).split(",").map(p => p.trim().split(" ").map(parseFloat));
+    const top = pts.filter(p => p[1] === 0).map(p => p[0]);                       // (the straight part, between the rounded corners)
+    ok(Math.abs(Math.max(...top) - Math.min(...top) - (tr - tl - 2 * 6.4) / f.w * 100) < 1 && pts.every(p => p[0] >= -0.01 && p[0] <= 100.01 && p[1] >= 0 && p[1] <= 100), "the top is the hole's width " + i);
+  }
+  ok(A.pkHoleFit(0).sk < -5 && Math.abs(A.pkHoleFit(2).sk) < 0.5 && A.pkHoleFit(4).sk > 5 && Math.abs(A.pkHoleFit(0).sk + A.pkHoleFit(4).sk) < 1, "the outer ones lean out, the middle one straight");
   // the dealer shuffles a different way each hand, every way in turn, and each has its sound
   eq([0, 1, 2, 3, 4, 5, 6, -1].map(A.pkShufOf), ["riffle", "bridge", "overhand", "fan", "cut", "spring", "riffle", "spring"]);
   ok(A.PK_SHUFS.every(w => A.PK_SHUF_SND[w] && A.PK_SHUF_SND[w].length), "every shuffle has a sound");
   ok(/s-fan/.test(A.pkShufHTML("fan", "")) && (A.pkShufHTML("fan", "").match(/<i /g) || []).length === 8, "eight cards in the shuffle");
+});
+test("poker: the showdown turns each hand over in turn, last to bet or raise first, then names the winner", () => {
+  const s = {parts:["a", "b", "c", "d"], btn:"b", street:3, folded:{c:true}, log:[{u:"a", a:"x", st:3}, {u:"d", a:"bet", v:20, st:3}, {u:"a", a:"c", v:20, st:3}]};
+  let p = A.pkSdPlan(s);
+  eq(p.order, ["d", "a", "b"]);
+  ok(p.at("d") < p.at("a") && p.at("a") < p.at("b") && p.win > p.at("b") + 1.4, "one after another, then the winner");
+  // nobody bet on the river: the first still in after the button shows first; your own phone doesn't wait for your own cards
+  p = A.pkSdPlan(Object.assign({}, s, {log:[{u:"d", a:"x", st:3}, {u:"a", a:"x", st:3}, {u:"b", a:"x", st:3}]}), "a");
+  eq(p.order, ["d", "b"]);
+  eq(p.win, A.PK_SD0 + 2 * A.PK_SD_STEP);
+});
+test("poker: the crab comes once a game, five to seven minutes in, at the same moment on every phone", () => {
+  const due = A.pkCrabDue({cfg:{t:1e12}, pid:"p1", k:2});
+  ok(due >= 1e12 + 300e3 && due < 1e12 + 420e3, "between 5 and 7 minutes");
+  eq(A.pkCrabDue({cfg:{t:1e12}, pid:"p1", k:2}), due);
+  ok(A.pkCrabDue({cfg:{t:1e12}, pid:"p1", k:3}) !== due || A.pkCrabDue({cfg:{t:1e12}, pid:"p2", k:2}) !== due, "a different moment each game");
+  // it walks on the felt (8) between the rails (18), on the sand (0) outside them
+  eq([A.pkCrabSurf(60, 496), A.pkCrabSurf(148, 496), A.pkCrabSurf(400, 496), A.pkCrabSurf(606, 496), A.pkCrabSurf(700, 496), A.pkCrabSurf(400, 300)], [0, 18, 8, 18, 0, 0]);
+});
+test("poker: the commentator's lines are filled in, the same on every phone, never the same one twice running", () => {
+  for (const [k, list] of Object.entries(A.PK_CM)) list.forEach(l => ok(l.length <= 110 && !/\{(?!n|v|k|b|s|c|h|to)\w+\}/.test(l), k + ": " + l));
+  const P = {pid:"x", k:1}, a = A.pkCmLine("fold", "3:4", {n:"Gecko"}, P), b = A.pkCmLine("fold", "3:4", {n:"Gecko"}, P);
+  ok(/Gecko/.test(a) && !/[{}]/.test(a) && /^[A-Z]/.test(a), a);
+  ok(a !== b, "not the same line twice running");
+  eq(A.pkCmLine("fold", "3:4", {n:"Gecko"}, {pid:"x", k:1}), a);
 });
 test("poker: the running tally counts the game on the table as it stands, by tokens", () => {
   const tab = {seats:["a", "b", "c"], stacks:{a:250, b:50, c:0}, buys:{a:1, b:1, c:2}};

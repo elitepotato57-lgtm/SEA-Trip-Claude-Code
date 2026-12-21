@@ -185,6 +185,24 @@ async function run(test, ok, eq){
     eq(s.res.pots.map(p => p.amt + ":" + p.elig.join("") + ">" + p.win.join("")).join(" "), "150:bca>a 100:bc>b");
     eq(s.next.stacks, {a:150, b:100, c:50});
   });
+  test("poker: a gift from your own stack: given when the hand ends, from what's left; between hands at once; nothing odd allowed", () => {
+    const cfg = cfgOf(["a", "b", "c"]), tab = A.pkTab0(cfg);                // a button, b small blind, c big blind; order b c a
+    const d = dealOf([["2c", "3d"], ["Kc", "Kd"], ["Ah", "Qh"]], ["4h", "8s", "Jd", "5c", "9h"]);
+    // a gives c 50 halfway through the hand, then folds: it comes off a's stack when the hand ends
+    const s = scripted(tab, cfg, d, [["@", (s, post) => post("a", {a:"g", v:"c", m:50})], ["a", "f"], ["b", "c"], ["c", "x"],
+      ["b", "x"], ["c", "x"], ["b", "x"], ["c", "x"], ["b", "x"], ["c", "x"]]);
+    eq(s.stage, "done"); eq(s.gifts.map(g => g.u + ">" + g.to + g.v).join(), "a>c50");
+    eq(s.stacks.a, 200, "nothing moves during the hand");
+    eq(s.next.stacks, {a:150, b:198, c:252}, "c won the 4 and got the 50"); eq(sumStacks(s.next), 600);
+    // between hands (before the first key) it moves straight away; at most what you have; never to yourself or someone not seated
+    const t = s.next.t0 + 10, ck = fakeCk(d);
+    const s2 = A.pkReplay(s.next, cfg, [["00000", {u:"b", a:"g", v:"a", m:30, t}], ["00001", {u:"a", a:"g", v:"a", m:10, t}],
+      ["00002", {u:"a", a:"g", v:"zz", m:10, t}], ["00003", {u:"c", a:"g", v:"b", m:-5, t}], ["00004", {u:"c", a:"g", v:"b", m:9999, t}]], ck);
+    eq(s2.tab.stacks, {a:180, b:420, c:0}, "b gave 30; c gave all 252, no more"); eq(sumStacks(s2.tab), 600);
+    // after the hand is over, a gift in its log changes nothing (every phone agrees on what the next hand starts with)
+    const late = s.log2.concat([["99999", {u:"b", a:"g", v:"a", m:20, t:s.tLast + 5e3}]]), s3 = A.pkReplay(tab, cfg, late, fakeCk(d));
+    eq(s3.next.stacks, s.next.stacks);
+  });
   test("poker: an uncalled bet comes back, and a fold wins without showing", () => {
     const cfg = cfgOf(["a", "b"]), tab = A.pkTab0(cfg);
     const d = dealOf([["2c", "7d"], ["Kc", "Kd"]], ["3h", "8s", "Jd", "4c", "9h"]);

@@ -123,8 +123,8 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   `python3 tools/poker-art.py` cuts every picture out of them into `img/poker/*.webp` (precached): `jungle` (the beam, jungle, title, the
   😂 ? ✕ boards and the bar's boards), `table` (its own picture with a shadow; its far end rebuilt wider and straight on 20 Dec 2026 so
   the dealer can lean on it; the tiki face is back in the bottom medallion), `tray` (your cards' tray, the medallion and the stack plaque),
-  `sand`, the Chang (only the source for `changs.webp`: three lying in the sand top left, beside the dealer, moving up with her, `.pk-changs`,
-  drawn by `python3 tools/poker-changs.py`, which also writes `chang-1p.webp` for drinking one) and the ashtray (its smoke drawn in CSS), the seat ring, disc, plate and D badge, the FOLDED stamp, the wooden buttons
+  `sand`, the Chang (only the source for `changs.webp`: three standing up in hollows in the sand top left, with their shadows, beside the dealer, moving up with her, `.pk-changs`,
+  drawn by `python3 tools/poker-changs.py`) and the ashtray (its smoke drawn in CSS), the seat ring, disc and plate (the D, SB and BB buttons and the chat button are `badges.webp`, from `python3 tools/poker-badges.py`), the FOLDED stamp, the wooden buttons
   (`btn-fold` walnut, `btn-check` teak, `btn-raise` light oak, `btn-gold`), the raise board and its knob. **20 Dec 2026 (Dylan's list):**
   the table sits much further down (`--dy`: the tray's top minus 994 mockup pixels, at least 150; `pkY` for table points, `pkTA` in the
   tray) with the **dealer** opposite you, leaning on the far rail: a girl in ten poses from Dylan's sheet (`python3 tools/poker-dealer.py`
@@ -137,14 +137,15 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   adds up to it), and each chip that moves flips over in 3D (`pkCoinHTML`). **Cards** (20 Dec 2026, second round): Dylan's "Tropical Driftwood & Tattoo"
   sheet (`tools/poker-art/deck.jpg`, kept out of git; `python3 tools/poker-deck.py` → `card.webp` linen paper, `card-wear.webp` over the
   ink, `WEAR` 0.4, `suits.webp` the four carved suits (the heart's lotus replaced by a leaf sprig from the club: no Buddhist imagery),
-  `courts.webp` J Q K figures with the sheet's suit marks painted out, one for every suit, `back.webp` the carved teak back with a turtle
+  `courts.webp` J Q K: Dylan's own court pictures (`tools/poker-art/courts-sheet.jpg`, kept out of git), 12 figures, one for every suit and rank (`--ct` in `pkCardHTML`;
+  the queen of diamonds' lotus swapped for a coral hibiscus), `back.webp` the carved teak back with a turtle
   in the medallion instead of the lotus); charcoal spades and clubs, crimson hearts, amber diamonds (`.di`), the carved suit in the middle (`.ace` bigger),
-  board cards filling the felt's five holes (63 x 75 mockup pixels, each leaning like its hole: `pkSlotSkew`, `PK_SLOT_K`; a skew, as a
-  3D tilt drew blurry), rank and suit drawn in CSS, turned over as they land (`.pk-cbk`; `.pk-cb`
+  board cards filling the felt's five holes to the pixel (`PK_HOLES`, `PK_HOLE_Y`, `pkHoleFit`, `pkHoleStyle`: the hole's bottom width, its lean as a
+  skew, as a 3D tilt drew blurry, and its top corners as a clip-path), rank and suit drawn in CSS, turned over as they land (`.pk-cbk`; `.pk-cb`
   is the camera button). The whole game is in **Cinzel** (`fonts/`, SIL OFL; only the poker sheet: `--pk-font` on `.sheet.pk-beach`; the
   memes keep Impact). Flights use transform only (GAP 0.22 s, FLY 0.62, COIN 0.7: slowed on 20 Dec 2026 so you can follow them). **Sounds** are made on the phone (`pkSnd`: deal, flip,
-  riffle, chip, stack, all in, check knock, fold, click, turn, tick, win; `pkAmbience`: the sea and wind in the palms while sounds are
-  on); a wooden button goes down onto its base with a click and an 8 ms buzz where phones can (`pkPress`). On the phone
+  riffle, chip, lift, stack, all in, check knock, fold, click, turn, tick, win, the crab's sand and scuttle; `pkAmbience`: the sea while sounds are
+  on, no wind since 20 Dec 2026); a wooden button goes down onto its base with a click and an 8 ms buzz where phones can (`pkPress`). On the phone
   `--u` is one mockup pixel (756 across, `min(100cqw/756, (100cqh − lift)/1494)` on the sheet, `container-type:size`), the jungle is pinned to the
   top and the tray to the bottom (`--tray`, `--lift` for the home line), sand in between with soft fades; everything that changes is placed
   in mockup pixels (`pkU`, `pkAt`, `pkTA` in the tray, `PK_SLOTS`, `PK_POT`, `PK_DEAL`, `PK_MINE`…) and the real header buttons sit over their
@@ -168,20 +169,49 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   **20 Dec 2026, second round (Dylan's list):** no more jitter when a play is made: the table and the buttons are **patched in place**
   (`pkPatch`: elements keyed by `data-k`, else tag and first class; an element's running animation keeps its delay; `pkUnbind` clears
   old handlers), never rebuilt. The **table grows** where the screen has room (`pkFit` → `PK_GROW`, `--tkx`/`--tky` on the sheet: up
-  to 4% wider and 10% taller, from its bottom edge; `pkMx`/`pkMy` move every table point with it, `pkXY`; the dealer and the Changs
+  to 1.8% wider (the brass corners stay on screen) and 10% taller, from its bottom edge; `pkMx`/`pkMy` move every table point with it, `pkXY`; the dealer and the Changs
   move up with the far rail; the board cards stay the holes' size). Slower, clearer: what just happened is said above the message
   (`pkDidTxt`, `.pk-did`: "Gecko raised to 40", "The flop"), the WINNER and the dealer's end-of-hand poses are spread out, the hand
-  stays up 7.5 s after a showdown (4.8 s after a fold). The dealer's poses **fade into each other** (the new one over the old, which
+  stays up 8.7 s after a showdown's slow reveal (4.8 s after a fold). The dealer's poses **fade into each other** (the new one over the old, which
   goes once covered; each held at least half a second, `P.poseAt`) and she **shuffles a different way each hand** (`PK_SHUFS`:
   riffle, bridge, overhand, fan, three-pile cut, spring; `pkShufOf`, `pkShufHTML`, each with its sound `PK_SHUF_SND`; a random start
   per table, `P.shufOff`). **Tap the Changs, the cigarette or the spliff** (`pkFx`, this phone only): you have it, seen through your own
-  eyes (the bottle tipped up to your mouth with glugs; the cigarette or spliff with its end glowing and the smoke breathed out), then
-  drunk (the whole sheet sways: `rotate`/`translate`/`scale` on the sheet from requestAnimationFrame, never `animation`, which the sheet
+  eyes (drawn on canvases since 20 Dec 2026, third round: `pkBottleArt`, a Chang bent in perspective with its beer going down, and glugs;
+  `pkFxStick`, the cigarette or spliff with its ember, ash and the smoke breathed out, `pkSmoke`), then
+  drunk (only the beer moves the screen: the whole sheet sways, `rotate`/`translate`/`scale` on the sheet from requestAnimationFrame, never `animation`, which the sheet
   uses), stoned (a red tint, `.pk-fx-tint`, straight on the sheet so it can mix with the game; heavy eyelids top and bottom, `.fx-eye`,
   a blink) or relaxed (warm light, slow breathing); `pkFxStop` on leaving. **Running tally** (`PK_TALLY` sign on the sand right of the
   dealer, tap for everyone's): the leaderboard with the game on the table counted as it stands (`pkWithLive`, `pkLiveNets`); against
   bots kept on the phone by name (`pk-tally` in localStorage, `pkTallySave` after each hand, `pkTallyLocalRows`), shown in the bots
   lobby, the ••• menu and the final screen.
+  **20 Dec 2026, third round (Dylan's list):** **Rooms**: Friends › Play › Poker opens `pkRoomsOpen` (rooms open, Create a room, practise
+  against bots). `pkRoomCreate` makes a party with every friend in `m` (`room:1`) and sends each an `invites/` entry with `r:1` ("X opened
+  a poker room", Join; hidden after a day, `PK_ROOM_MS`); open rooms are listed there, on Friends › Play and in the Friends alerts
+  (`pkRoomInvites`, `pkRoomsPaint`); the lobby lists who's joined (`j`), the host deals when ready, anyone can join mid-game (next hand).
+  No rules change. **Who's who**: wooden D, SB and BB buttons by the seats (`.pk-pos`, from `s.btn`, `s.sbU`, `s.bbU`); the turn seat has a
+  big gold glow (`.pk-glow`). **Chat button** in the sand right of the table (`#pkChat`, `PK_CHATB`): 8 emoji (`MM_EMOJI`, ids `e0`-`e7`)
+  and up to 5 quick chats of your own, 15 letters each (`pkChats`, `pk-chats` in localStorage, `PK_CHAT_N`, `MM_CHAT_MAX`; sent as
+  `t:<text>`), popping up over your seat like the memes (1.2 s apart). **Peek**: a switch in the sand left of the table (`#pkPeek`,
+  `PK_PEEKT`, `pk-peek`): your cards stay face down until you hold them (`pkPeekHold`). **Give tokens**: tap someone's face
+  (`pkGiftOpen`): an amount up to your stack (`PK_GIFTS`) or typed, then confirm; a log entry `{a:"g", v:to, m:chips}`, given when the
+  hand ends (`pkApplyEv`, `s.gifts`; chips fly across). **Chip sounds** (`lift`, `chip`, `stack`) for bets, sweeps, wins and gifts, and
+  chips **dropping** onto the stacks (`.pk-stk i.dr`). **Cards** arc up and drop with a bounce as they fly (`pkFlyC`); turning one over
+  lifts it, flips it with a slight twist and drops it back (`pkLift`, `pkFlipA/B`). **Slow showdown** (`pkSdPlan`, `PK_SD0`,
+  `PK_SD_STEP`, `PK_SD_CARD`): once the board has landed, whoever bet last shows first, each card is turned over in turn (`.pk-c.sd`) and
+  the hand named, with "Showdown!" until all are up; only then do the winning five light up (`.hlw`, drawn afresh so the glow's timing is
+  right), the chips go and the WINNER ribbon shows (`winAt` is added to every winner timing and the dealer's). Your own phone doesn't wait
+  for your own cards. (`pkPatch` now also starts an animation that has only just been given a start.) **The crab**
+  (`js/poker-extra.js`): once a game, 5 to 7 minutes in (`pkCrabDue`, from the game's start and id, so every phone at about the same
+  time; `pk-crab` in localStorage keeps it to once), a horn-eyed ghost crab drawn on the phone (`pkCrabDraw`: legs worked out so the
+  feet stay put, `PK_CRAB_LEGS`; shell, claws, stalk eyes with horns, shadows) comes out from under the jungle's leaves on the right
+  (`pkCrabLeaves`: only the leaves of jungle.webp are drawn back over it), climbs the right rail, crosses the felt just below the pot in
+  bursts (`PK_CRAB_PATH`; `pkCrabSurf`, the rail and felt heights measured off table.webp) and runs off on the left: a canvas under the
+  stage (`.pk-crab`), never tappable, with little scurry sounds; skipped for reduced motion. **The commentator** (also js/poker-extra.js; developers only:
+  ••• › Commentator, `S.dev`): written lines (`PK_CM`), no AI; with friends it's switched on for the whole table (`parties/{pid}/cm`
+  {on,by,t}), against bots on this phone (`pk-cm`); each line is picked the same on every phone (`pkCmLine`), queued by importance
+  (`pkCmSay`, `pkCmPump`), shown on a board under the top bar (`.pk-cm`) and read out in a British voice while sounds are on
+  (`pkCmSpeak`; `pkCmPrime` on the first tap, for iPhones): moves, cards, gifts, the crab, slow players (`pkCmThink`), and the winner only
+  after the reveal. Developers also get ••• › Send the crab now (this phone only).
   **Poker against bots** (Dylan, 19 Dec 2026): Friends › Play › Poker against bots (`openPokerBots`, shown even without Firebase): 1-5 bots
   (`PK_BOT_NAMES`), the whole table on the phone (`ctx.local` → `PK.local`: hand logs in memory, `pkLocListen`/`pkLocAdd`; `pkSend`'s 4th
   argument sends as a bot; secrets in memory). The bots run the real engine (`pkBots`: `pkMyMove` for their shuffles and shares, a turn

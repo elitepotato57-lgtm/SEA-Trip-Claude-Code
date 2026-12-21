@@ -2,7 +2,7 @@
 """The poker cards (Dylan's "Tropical Driftwood & Tattoo" card sheet, 20 Dec 2026: "replace the cards with the set attached").
 Run from the repo root:  python3 tools/poker-deck.py   (CHECK=<folder> also saves PNGs to look at)
 
-Input (not in the repository, like the mockups; keep it in tools/poker-art/):
+Input (not in the repository, like the mockups; keep them in tools/poker-art/):
   deck.jpg   Dylan's card sheet, 864 x 1152: the carved teak back, the four suits, the ace of spades, the king of hearts,
              the queen of diamonds, the jack of clubs, the ten of diamonds and the eight of hearts
 Writes, in img/poker/:
@@ -11,8 +11,9 @@ Writes, in img/poker/:
   suits.webp      the sheet's four carved suits side by side, see-through round them: clubs, diamonds, hearts, spades (the
                   order of js/poker-core.js PK_SUIT). The heart's lotus is replaced by a spray of the club's leaves (no
                   Buddhist imagery in the app)
-  courts.webp     the jack, queen and king inside their frames, side by side, with the sheet's own suit marks painted out (the
-                  app puts the card's own suit in the corner, so one picture does for every suit)
+  courts.webp     the twelve jacks, queens and kings from courts-sheet.jpg (Dylan's court-card sheet, 864 x 1152, 20 Dec 2026),
+                  whole cards as drawn, as ink to print on the linen paper: clubs, diamonds, hearts, spades, each J Q K. The queen
+                  of diamonds' lotus is replaced by a coral hibiscus (no Buddhist imagery in the app)
   back.webp       the carved teak back, with a turtle (Koh Tao is Turtle Island) in the middle in place of the lotus
 The ranks and the small suits are drawn by the app (css/app.css), in Cinzel."""
 import os
@@ -25,7 +26,7 @@ OUT = os.path.join(ROOT, "img", "poker")
 CHECK = os.environ.get("CHECK")
 CARD_W, CARD_H = 200, 280                 # the card picture (big enough for your own two cards on a sharp phone)
 SUIT = 160                                # each suit picture
-COURT_W, COURT_H = 150, 240               # each court picture (the figure inside its frame)
+COURT_W, COURT_H = 180, 248               # each court card (the whole card, as on the sheet)
 BACK_W, BACK_H = 200, 286                 # the back
 
 def box_blur(a, r, axis):
@@ -146,45 +147,66 @@ for k in "cdhs":
     suit_cells.append((resize(can, SUIT, SUIT), np.asarray(Image.fromarray((ca * 255).astype(np.uint8)).resize((SUIT, SUIT), Image.LANCZOS)).astype(np.float32) / 255))
 save(np.concatenate([c[0] for c in suit_cells], 1), "suits.webp", alpha=np.concatenate([c[1] for c in suit_cells], 1), q=88)
 
-# ---------- the courts: each figure inside its frame line, the sheet's suit marks painted out, printed on our paper ----------
-def fill_holes(m):
-    im = Image.fromarray((~m * 255).astype(np.uint8), "L").copy()
-    ImageDraw.floodfill(im, (0, 0), 128)
-    return np.asarray(im) != 128
-# (the box round each figure; then the suit marks: their boxes and which colour is the mark)
-COURTS = {
-    "j": ((258, 746, 397, 966), [((268, 755, 303, 795), "blue"), ((357, 914, 391, 953), "blue"), ((258, 746, 264, 800), "dark")]),
-    "q": ((58, 748, 194, 966), [((66, 757, 98, 798), "amber"), ((156, 912, 189, 953), "amber")]),
-    "k": ((668, 448, 803, 668), [((672, 456, 710, 493), "red"), ((760, 622, 798, 660), "red")]),
-}
-def mark_of(a, kind):
-    lum = a @ np.array([.299, .587, .114], np.float32)
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    if kind == "red": return (r - g > 40) & (r > 110)
-    if kind == "amber": return (r - b > 55) & (lum < 215)
-    if kind == "dark": return lum < 200                                              # a bit of the corner letter
-    return (np.abs(r - b) < 16) & (np.abs(r - g) < 16) & (lum < 200)          # the clubs are grey
-mid = BLANK[CARD_H // 2 - 60:CARD_H // 2 + 60, CARD_W // 2 - 40:CARD_W // 2 + 40]
+# ---------- the courts: Dylan's court-card sheet (20 Dec 2026, third round: "replace the jacks, queens and kings with the attached
+#            photos, replication exactly"), each whole card as drawn, its corner letters and suits too ----------
+CS = np.asarray(Image.open(os.path.join(ROOT, "tools", "poker-art", "courts-sheet.jpg")).convert("RGB")).astype(np.float32)
+# each card's outline on the sheet (left, top, right, bottom: measured), by row and column
+CT_X = {"s": (35, 220), "h": (237, 423), "d": (440, 626), "c": (643, 828)}
+CT_Y = {"k": (197, 452), "q": (512, 766), "j": (826, 1080)}
+CT_IN = 2                                                 # just inside the card's own edge (the app rounds the corners again)
+lumf = lambda a: a @ np.array([.299, .587, .114], np.float32)
+
+# The queen of diamonds holds a lotus: no Buddhist imagery in the app, so she holds a hibiscus instead, the one from the queen of
+# spades' hair (traced round by hand, 1.6 times the size, coral), and whatever of the lotus it doesn't cover is painted over
+HIB_BOX = (82, 558, 132, 610)
+HIB = [(21, 11), (24, 9.5), (29, 9.5), (32, 11), (33, 15), (32.5, 17), (34, 16.8), (38, 17.3), (40.3, 20), (40.3, 24), (37.5, 26.8),
+       (34, 27.5), (35.5, 29.5), (36.3, 33), (35.5, 37), (32.5, 39.3), (28, 39.3), (26, 37.5), (24.5, 40.3), (22, 42.6), (18, 42.8),
+       (14.8, 41.3), (13.8, 38), (14.5, 34.6), (12.5, 34.3), (9.8, 33.8), (8.2, 31), (8.2, 27), (9.3, 23.8), (11.8, 22.6), (10.8, 19),
+       (11.8, 15.8), (14, 14.2), (17, 14.6), (19, 12.8)]
+HIB_C, HIB_AT, HIB_SC, HIB_TINT = (24.5, 26), (524, 692), 1.6, np.array([1, 0.8, 0.7], np.float32)
+LOTUS = (492, 668, 556, 716)
+def hibiscus(S):
+    x0, y0, x1, y1 = HIB_BOX
+    src = S[y0:y1, x0:x1].copy(); H, W = src.shape[:2]
+    m = Image.new("L", (W * 4, H * 4), 0); ImageDraw.Draw(m).polygon([(x * 4, y * 4) for x, y in HIB], fill=255)
+    fa = np.asarray(m.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
+    bw, bh = round(W * HIB_SC), round(H * HIB_SC)
+    big = np.asarray(Image.fromarray(src.clip(0, 255).astype(np.uint8)).resize((bw, bh), Image.LANCZOS)).astype(np.float32)
+    ba = np.asarray(Image.fromarray((fa * 255).astype(np.uint8)).resize((bw, bh), Image.LANCZOS)).astype(np.float32) / 255
+    px, py = round(HIB_AT[0] - HIB_C[0] * HIB_SC), round(HIB_AT[1] - HIB_C[1] * HIB_SC)
+    # the lotus's petals (pink) that the flower won't cover, and their outline, filled in from round them
+    lx0, ly0, lx1, ly1 = LOTUS
+    sub = S[ly0:ly1, lx0:lx1]
+    r, g, b = sub[..., 0], sub[..., 1], sub[..., 2]
+    pink = (r - g > 20) & (b - g > -14) & (r > 175) & (b > 140)
+    cover = np.zeros((S.shape[0], S.shape[1]), np.float32); cover[py:py + bh, px:px + bw] = ba
+    cover = cover[ly0:ly1, lx0:lx1]
+    bad = dilate(pink & (cover < 0.6), 1)
+    bad = bad | (dilate(bad, 1) & (lumf(sub) < 120) & (cover < 0.6))
+    fill = sub.copy()
+    for _ in range(60):
+        k = blur(np.where(bad[..., None], 0, fill), 1); w = blur((~bad).astype(np.float32)[..., None], 1)
+        fill = np.where(bad[..., None], k / np.maximum(w, 1e-4), sub)
+    sub[:] = fill
+    big = big * np.where(lumf(big)[..., None] > 120, HIB_TINT, 1)
+    reg = S[py:py + bh, px:px + bw]
+    reg[:] = reg * (1 - ba[..., None]) + big * ba[..., None]
+hibiscus(CS)
+# Each card as ink: the sheet's card colour divided out (so it prints on our linen paper, multiplied in the app), outside the
+# rounded corners plain card. Side by side in the app's order: clubs, diamonds, hearts, spades (js/poker-core.js), each J Q K.
+yy, xx = np.mgrid[0:COURT_H, 0:COURT_W].astype(np.float32)
+RC = 9 * COURT_W / 180
+qx, qy = np.maximum(np.maximum(RC - xx, xx - (COURT_W - 1 - RC)), 0), np.maximum(np.maximum(RC - yy, yy - (COURT_H - 1 - RC)), 0)
+corner = np.clip(RC + 0.5 - np.hypot(qx, qy), 0, 1)[..., None]
 court_cells = []
-for k in "jqk":
-    (x0, y0, x1, y1), marks = COURTS[k]
-    fig = sheet[y0:y1, x0:x1].copy()
-    for (mx0, my0, mx1, my1), kind in marks:
-        sub = fig[my0 - y0:my1 - y0, mx0 - x0:mx1 - x0]
-        m = dilate(fill_holes(dilate(mark_of(sub, kind), 1)), 2)
-        lum = sub @ np.array([.299, .587, .114], np.float32)
-        paper_here = np.median(sub[~m & (lum > 200)], 0) if (~m & (lum > 200)).sum() > 20 else np.array([240, 232, 214], np.float32)
-        noise = rng.normal(0, 1.5, sub.shape).astype(np.float32)
-        sm = blur(m.astype(np.float32)[..., None], 1)
-        sub[:] = sub * (1 - sm) + (paper_here + noise) * sm
-    # the sheet's card colour taken out, so what's left is ink, then printed on our paper
-    lum = fig @ np.array([.299, .587, .114], np.float32)
-    tone = np.median(fig[lum > np.percentile(lum, 85)], 0)
-    ink = np.clip(fig / tone, 0, 1.03)
-    pic = resize(ink * 255, COURT_W, COURT_H) / 255
-    under = resize(mid, COURT_W, COURT_H)
-    court_cells.append(under * pic)
-save(np.concatenate(court_cells, 1), "courts.webp", q=86)
+for su in "cdhs":
+    for k in "jqk":
+        (x0, x1), (y0, y1) = CT_X[su], CT_Y[k]
+        card = CS[y0 + CT_IN:y1 - CT_IN, x0 + CT_IN:x1 - CT_IN]
+        tone = np.median(card[lumf(card) > np.percentile(lumf(card), 70)], 0)
+        ink = np.clip(resize(card, COURT_W, COURT_H) / tone, 0, 1)
+        court_cells.append((ink * corner + (1 - corner)) * 255)
+save(np.concatenate(court_cells, 1), "courts.webp", q=88)
 
 # ---------- the back: the carved teak, a turtle in the round medallion in place of the lotus ----------
 BX0, BY0, BX1, BY1 = 39, 184, 342, 620                  # just inside the back's own edge (the app rounds the corners again)

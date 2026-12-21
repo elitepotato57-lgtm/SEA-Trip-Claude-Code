@@ -408,7 +408,7 @@ function paintFriendsLive(){
 }
 function paintFrAlerts(el){
   const inv = Object.entries(frInvites).filter(([uid, v]) => v && v.p && frState().list[uid] && typeof GAMES !== "undefined" && GAMES[v.g]);
-  el.innerHTML = inv.map(([uid, v]) => `<div class="callout fr-alert">${frAvatar(uid, 32)}<div><b>${esc(frNameOf(uid))}</b> wants to play ${esc(GAMES[v.g].n)}</div><button class="btn small primary" type="button" data-frplay="${esc(v.p)}">Play</button></div>`).join("")
+  el.innerHTML = inv.filter(([uid, v]) => !v.r || frNow() - (+v.t || 0) < 864e5).map(([uid, v]) => `<div class="callout fr-alert">${frAvatar(uid, 32)}<div><b>${esc(frNameOf(uid))}</b> ${v.r ? "opened a poker room" : `wants to play ${esc(GAMES[v.g].n)}`}</div><button class="btn small primary" type="button" data-frplay="${esc(v.p)}">${v.r ? "Join" : "Play"}</button></div>`).join("")
     + (frReqs || []).map(r => `<div class="callout fr-alert">${frAvatar(r.uid, 32, r.n)}<div><b>${esc(r.n)}</b> added you</div><button class="btn small primary" type="button" data-frback="${esc(r.c || "")}">Add back</button><button class="icon-btn" type="button" data-frign="${esc(r.uid)}" aria-label="Ignore ${esc(r.n)}">${icon("x","i s")}</button></div>`).join("");
   el.querySelectorAll("[data-frplay]").forEach(b => b.onclick = () => openParty(b.dataset.frplay));
   el.querySelectorAll("[data-frback]").forEach(b => b.onclick = () => frAdd(b.dataset.frback).then(n => { toast(`Added ${n}`); frReqs = frReqs.filter(r => r.c !== b.dataset.frback); frLoop(); renderFriendsPage(); }, frFail));

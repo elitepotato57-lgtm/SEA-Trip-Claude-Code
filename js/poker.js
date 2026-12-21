@@ -143,6 +143,8 @@ function pkStop(){
   PK = null;
   clearInterval(P.timer); clearTimeout(P.poseT); clearTimeout(P.botWake);
   pkAmbience(false); pkFxStop();
+  if (P.crab && typeof pkCrabEnd === "function") pkCrabEnd(P);
+  if (typeof pkCmStop === "function") pkCmStop(P);
   [P.live, P.prev].forEach(H => { if (H && H.stop) H.stop(); });
 }
 function pkBoot(ctx, k, cfg){
@@ -150,7 +152,7 @@ function pkBoot(ctx, k, cfg){
   PK = {pid:ctx.pid, k, cfg:Object.assign({}, cfg, {seats:gmArr(cfg.seats)}), me:ctx.me, ctx, box:null, built:false, actSig:"",
     n:1, tab:null, live:null, prev:null, showUntil:0, sent:{}, pend:{}, clock:{off:0, rt:Infinity, at:0, seen:-Infinity},
     fx:new Map(), ui:{raise:false, v:0, menu:false, added:0}, busy:"", loading:true, msg:"", recorded:false, ticks:0, timer:0, warned:false,
-    shufOff:Math.floor(Math.random() * PK_SHUFS.length)};
+    shufOff:Math.floor(Math.random() * PK_SHUFS.length), openAt:Date.now()};
   const P = PK;
   P.timer = setInterval(pkTick, 1000);
   // practice against bots: the whole table is on this phone (no database), the bots are played by this phone
@@ -228,6 +230,20 @@ function pkClock(k, e, now, live){
   if (m){ if (m.rt < P.clock.rt || now - P.clock.at > 600e3){ P.clock.rt = m.rt; P.clock.off = e.t - m.mid; P.clock.at = now; } delete P.pend[k]; }
   else if (live) P.clock.seen = Math.max(P.clock.seen, e.t - now);
 }
+// the showdown, slowly (Dylan, 20 Dec 2026): whoever bet or raised last shows first (else the first after the button), then round
+// the table; each player's two cards are turned over one at a time and their hand named, and only once everyone's is up is the
+// winner announced. at: when each player starts turning theirs over (seconds after the hand ended); win: when the winner is announced.
+// skip: your own phone doesn't wait for your own cards, which it shows anyway
+const PK_SD0 = 0.7;                 // the first hand starts turning over
+const PK_SD_STEP = 2;               // then the next, every 2 seconds
+const PK_SD_CARD = 0.65;            // the second card after the first
+function pkSdPlan(s, skip){
+  const i0 = s.parts.indexOf(s.btn), round = s.parts.slice(i0 + 1).concat(s.parts.slice(0, i0 + 1)), live = round.filter(u => !s.folded[u]);
+  let i = 0;
+  for (let j = s.log.length - 1; j >= 0; j--){ const e = s.log[j]; if (e.st === s.street && (e.a === "bet" || e.a === "r")){ i = Math.max(0, live.indexOf(e.u)); break; } }
+  const order = live.slice(i).concat(live.slice(0, i)).filter(u => u !== skip);
+  return {order, at:u => PK_SD0 + Math.max(0, order.indexOf(u)) * PK_SD_STEP, win:PK_SD0 + order.length * PK_SD_STEP};
+}
 const pkNow = () => Date.now() + (PK.clock.rt < Infinity ? PK.clock.off : isFinite(PK.clock.seen) ? PK.clock.seen : 0);
 function pkUpdate(){
   const P = PK; if (!P || P.loading || !P.live) return;
@@ -244,7 +260,7 @@ function pkUpdate(){
     if (P.prev && P.prev.stop) P.prev.stop();
     const s = H.s, shown = s.stage === "done" || s.stage === "void";
     if (shown) P.prev = H; else { P.prev = null; if (H.stop) H.stop(); }
-    P.showUntil = Date.now() + (!shown ? 0 : s.res && s.res.showdown ? 7500 : 4800);
+    P.showUntil = Date.now() + (!shown ? 0 : s.res && s.res.showdown ? 8700 + pkSdPlan(s, P.me).win * 1000 : 4800);
     const n = H.n + 1, next = s.next;
     pkSave(n, next);
     if (!P.local){ if (pkGameOver(next, P.cfg)) pkRecord(next); pkBoardSave(next); } else pkTallySave(next);
@@ -325,6 +341,8 @@ function pkTick(){
   // practice: a bot keeps the time on you, as the others' phones would
   else if (P.local) for (const b of P.bots){ const wb = pkWatch(s, Date.now(), b); if (wb){ pkSend(wb, `watch:${s.stage}:${s.street}:${s.tLast}`, H.n, b); break; } }
   if (P.ticks % 3 === 0) pkRender();
+  if (typeof pkCmThink === "function") pkCmThink();                                // the commentator (js/poker-extra.js)
+  if (P.ticks % 4 === 0 && typeof pkCrabCheck === "function") pkCrabCheck();         // the crab, once a game (js/poker-extra.js)
 }
 /* ---------- practice against bots (Dylan, 19 Dec 2026): the table, the shuffles and the bots all on this phone ---------- */
 const PK_BOT_NAMES = ["Gecko", "Monkey", "Hornbill", "Turtle", "Parrot", "Crab", "Gibbon"];
@@ -489,7 +507,8 @@ function pkPatchNode(a, b){
     const old = a.getAttribute(at.name);
     if (old === at.value) continue;
     if (at.name === "style"){
-      if (pkNoDelay(old) === pkNoDelay(at.value)) continue;                     // only the clock moved on
+      // only the clock moved on (but an animation that's only now been given its start, such as the winning cards lighting up, is set)
+      if (pkNoDelay(old) === pkNoDelay(at.value) && !(!/animation-delay/.test(old || "") && /animation-delay/.test(at.value))) continue;
       const d = (old || "").match(/animation-delay:\s*-?[\d.]+s/);
       a.setAttribute("style", d && /animation-delay/.test(at.value) ? pkNoDelay(at.value) + ";" + d[0] : at.value);
     } else a.setAttribute(at.name, at.value);
@@ -500,7 +519,7 @@ const pkU = v => `calc(${Math.round(v * 10) / 10} * var(--u))`;
 const PK_TRAY_Y = 994;                                                                // the mockups' row where the tray starts
 /* The table is a little bigger where the phone has room (Dylan, 20 Dec 2026: "make the table slightly bigger to have more room"):
    up to 10% taller, growing upwards from its bottom edge at the tray (the dealer, who leans on the far rail, moves up with it),
-   and up to 4% wider, as wide as it goes without its rim leaving the screen. PK_GROW is [wider, taller], worked out by pkFit from
+   and up to 1.8% wider, as wide as it goes with its brass corners still on the screen (Dylan circled one cut off, 20 Dec 2026). PK_GROW is [wider, taller], worked out by pkFit from
    the size of the screen; everything on the table goes through pkMx / pkMy (the tray doesn't grow). */
 let PK_GROW = [1, 1];
 const PK_TK_BASE = 995;                                                               // the table's bottom edge, which stays put
@@ -511,7 +530,7 @@ function pkTkFor(w, h, lift = 0){
   const dyU = Math.max(150, (h - lift) / u - 1344);                                  // the table's drop below the mockups
   // her hair is 75 mockup pixels below the top of her box; it stays at least 15 under the bar (264)
   const grow = Math.max(0, Math.min(65, dyU + 75 - 279));
-  return [+(1 + 0.04 * grow / 65).toFixed(4), +(1 + grow / 654).toFixed(4)];
+  return [+(1 + 0.018 * grow / 65).toFixed(4), +(1 + grow / 654).toFixed(4)];        // (wider only so far that the brass corners stay on screen)
 }
 function pkFit(box){
   const sh = box && box.closest(".sheet"); if (!sh) return;
@@ -523,12 +542,41 @@ const pkXY = (x, y) => [pkU(y >= PK_TRAY_Y ? x : pkMx(x)), pkY(y)];
 const pkAt = (x, y) => { const [l, t] = pkXY(x, y); return `left:${l};top:${t}`; };
 const pkTA = (x, y) => `left:${pkU(x)};top:${pkU(y - PK_TRAY_Y)}`;                   // a place in the tray
 const PK_SLOTS = [226, 302, 378, 454, 530], PK_BOARD_Y = 602.5;                      // the five holes in the sand for the cards
-// the holes are drawn in perspective, so the outer ones lean out: a card in hole i leans by this much (degrees; measured)
-const PK_SLOT_K = 0.00104;                                                                   // how far the holes lean out, per mockup pixel from the middle
-const pkSlotSkew = i => +(Math.atan((PK_SLOTS[i] - 378) * PK_SLOT_K * PK_GROW[0] / PK_GROW[1]) * 180 / Math.PI).toFixed(2);
+/* The holes are drawn in perspective: narrower at the top, the outer ones leaning out. Each hole's left and right edge where its top
+   and bottom are (PK_HOLE_Y), measured on the table picture to a tenth of a pixel (20 Dec 2026, third round: Dylan wants the cards
+   to fit "down to the pixel"). A card in a hole is as wide as the hole's bottom, leant like the hole (skewX) and cut to the hole's
+   exact outline, rounded corners and all (a clip-path in percentages of the card, so it fits on every screen; a 3D tilt would do the
+   same but phones draw it blurry). The table's growth (PK_GROW) is included. pkHoleFit gives the card's middle, size, lean and outline. */
+const PK_HOLES = [[201.8, 262.9, 187.1, 253.7], [274.3, 335.4, 265.9, 331.9], [347.1, 408.1, 344.2, 411.0], [419.1, 480.8, 423.1, 489.1], [491.8, 552.6, 501.1, 567.2]];
+const PK_HOLE_Y = [564.5, 640.5], PK_HOLE_R = 6.5;                                    // (the holes' corners are rounded this much)
+function pkHoleFit(i){
+  const [tl, tr, bl, br] = PK_HOLES[i].map(pkMx), yt = pkMy(PK_HOLE_Y[0]), yb = pkMy(PK_HOLE_Y[1]);
+  const H = yb - yt, w = br - bl, ins = Math.max(0, (w - (tr - tl)) / 2), k = ((bl + br) - (tl + tr)) / 2 / H;
+  const r2 = v => Math.round(v * 100) / 100;
+  // the outline in the card's own (unleant) square: a trapezoid, each corner rounded by an arc touching both its sides
+  const P = [[ins, 0], [w - ins, 0], [w, H], [0, H]], pts = [];
+  P.forEach((c, j) => {
+    const a = P[(j + 3) % 4], b = P[(j + 1) % 4];
+    const u1 = [a[0] - c[0], a[1] - c[1]], u2 = [b[0] - c[0], b[1] - c[1]], n1 = Math.hypot(...u1), n2 = Math.hypot(...u2);
+    const e1 = [u1[0] / n1, u1[1] / n1], e2 = [u2[0] / n2, u2[1] / n2], ang = Math.acos(e1[0] * e2[0] + e1[1] * e2[1]);
+    const d = PK_HOLE_R / Math.tan(ang / 2), bis = [e1[0] + e2[0], e1[1] + e2[1]], nb = Math.hypot(...bis);
+    const o = [c[0] + bis[0] / nb * PK_HOLE_R / Math.sin(ang / 2), c[1] + bis[1] / nb * PK_HOLE_R / Math.sin(ang / 2)];
+    const s1 = [c[0] + e1[0] * d, c[1] + e1[1] * d], s2 = [c[0] + e2[0] * d, c[1] + e2[1] * d];
+    let a1 = Math.atan2(s1[1] - o[1], s1[0] - o[0]), a2 = Math.atan2(s2[1] - o[1], s2[0] - o[0]);
+    if (a2 < a1) a2 += 2 * Math.PI;
+    if (a2 - a1 > Math.PI) a1 += 2 * Math.PI;                                         // (the short way round)
+    for (let t = 0; t <= 4; t++){ const q = a1 + (a2 - a1) * t / 4; pts.push([o[0] + PK_HOLE_R * Math.cos(q), o[1] + PK_HOLE_R * Math.sin(q)]); }
+  });
+  return {x: r2(((tl + tr) / 2 + (bl + br) / 2) / 2), y: r2((yt + yb) / 2), w: r2(w), h: r2(H), sk: r2(Math.atan(k) * 180 / Math.PI),
+    clip: `polygon(${pts.map(([x, y]) => `${r2(x / w * 100)}% ${r2(y / H * 100)}%`).join(",")})`};
+}
+// a card lying in hole i: where it goes and its shape
+const pkHoleStyle = i => { const f = pkHoleFit(i); return `left:${pkU(f.x)};top:calc(${f.y} * var(--u) + var(--dy));width:${pkU(f.w)};height:${pkU(f.h)};--sk:${f.sk}deg;--clip:${f.clip}`; };
 const PK_DEAL = [378, 352], PK_POT = [378, 468], PK_MYBET = [378, 838], PK_PLACE = [378, 690], PK_MSG = [378, 772];
 const PK_TALLY = [668, 246];                                            // the running tally's sign, on the sand right of the dealer
-const PK_MINE = [[189, 1104], [322, 1105]], PK_MYFACE = [448, 1115], PK_MYSTACK = [570, 1115];
+const PK_MINE = [[189, 1104], [322, 1105]], PK_MYFACE = [453.5, 1116.5], PK_MYSTACK = [570, 1115];
+// in the sand just above the tray: the chat button (right of the table's bottom corner) and the peek switch (where Dylan drew it)
+const PK_CHATB = [548, 950], PK_PEEKT = [86, 952];
 // where the others sit (the middle of the face), going round to my left (I'm at the bottom, the dealer at the top), then where
 // their bet goes; with more people the seats and bets are smaller (PK_SEAT_SCALE). Found by laying out every seat with its cards,
 // plate, label and a bet of 9,999 and moving them until nothing covers anything (20 Dec 2026); from 5 others the bets may cover
@@ -559,7 +607,8 @@ function pkWinY(spots, ss, won){
 }
 // cards: Dylan's "Tropical Driftwood & Tattoo" set (tools/poker-deck.py: img/poker/card.webp, card-wear.webp over the ink, suits.webp,
 // courts.webp, back.webp), the rank in Cinzel and a small suit in the top corner, the same upside down at the bottom, the sheet's
-// carved suit in the middle (bigger on an ace); the jack, queen and king are its figures. Crimson hearts, amber diamonds.
+// carved suit in the middle (bigger on an ace). Crimson hearts, amber diamonds. The jacks, queens and kings are the twelve cards of
+// Dylan's court-card sheet, whole, their corners as drawn (20 Dec 2026, third round), printed on the same linen paper.
 // flip: the card is turned over as it lands (the animation-delay for it), from its back to its face
 const pkSuitRed = c => (c & 3) === 1 || (c & 3) === 2;
 const PK_SUITC = "cdhs";
@@ -567,7 +616,8 @@ function pkCardHTML(c, cls = "", st = "", flip = "", key = ""){
   const at = (key ? ` data-k="${key}"` : "") + (st ? ` style="${st}"` : "");
   if (c == null || c < 0) return `<span class="pk-c back ${cls}"${at} role="img" aria-label="A card, face down"></span>`;
   const r = c >> 2, su = PK_SUITC[c & 3], court = r >= 9 && r <= 11, ix = `<b class="pk-ix">${pkRankTxt(c)}<i class="pk-su ${su}"></i></b>`;
-  const face = `<span class="pk-cf${court ? " ct" : r === 12 ? " ace" : ""}"${court ? ` style="--ct:${r - 9}"` : ""}>${ix}${court ? "" : `<em class="pk-pip ${su}"></em>`}${ix.replace("pk-ix", "pk-ix bt")}</span>`;
+  const face = court ? `<span class="pk-cf ct" style="--ct:${(c & 3) * 3 + r - 9}"></span>`
+    : `<span class="pk-cf${r === 12 ? " ace" : ""}">${ix}<em class="pk-pip ${su}"></em>${ix.replace("pk-ix", "pk-ix bt")}</span>`;
   return `<span class="pk-c${pkSuitRed(c) ? " red" : ""}${su === "d" ? " di" : ""}${flip ? " flip" : ""} ${cls}"${at} role="img" aria-label="${esc(pkCardName(c))}"><span class="pk-cw"${flip ? ` style="${flip}"` : ""}>${face}${flip ? `<span class="pk-cbk"></span>` : ""}</span></span>`;
 }
 const pkDeckAnim = () => `<div class="pk-shuf" aria-hidden="true">${pkCardHTML(null)}${pkCardHTML(null)}${pkCardHTML(null)}</div>`;
@@ -585,11 +635,12 @@ function pkChipList(tokens, most = 7){
   return out;
 }
 // a stack of chips lying on the table (the list from the bottom up)
-const pkStackOf = list => `<span class="pk-stk" style="height:${pkU(23.1 + (list.length - 1) * 2.81)}">${list.map((c, k) => `<i style="--c:${c};bottom:${pkU(k * 2.81)}"></i>`).join("")}</span>`;
+// (drop: for each chip, when it drops onto the stack, or "" for a chip that was already there)
+const pkStackOf = (list, drop = () => "") => `<span class="pk-stk" style="height:${pkU(23.1 + (list.length - 1) * 2.81)}">${list.map((c, k) => (d => `<i data-k="c${k}"${d ? ` class="dr"` : ""} style="--c:${c};bottom:${pkU(k * 2.81)}${d ? ";" + d : ""}"></i>`)(drop(k))).join("")}</span>`;
 // a bet: its chips in one stack, the biggest on top
-const pkStackHTML = tokens => { const l = pkChipList(tokens); return l.length ? `<span class="pk-stks" aria-hidden="true">${pkStackOf(l.reverse())}</span>` : ""; };
+const pkStackHTML = (tokens, drop) => { const l = pkChipList(tokens); return l.length ? `<span class="pk-stks" aria-hidden="true">${pkStackOf(l.reverse(), drop)}</span>` : ""; };
 // the pot: up to three stacks, a kind of chip in each (the biggest in the middle), growing with the pot
-function pkPotPile(tokens){
+function pkPotPile(tokens, drop = () => ""){
   const stacks = [];
   for (const c of pkChipList(tokens, 21)){
     const top = stacks[stacks.length - 1];
@@ -598,7 +649,7 @@ function pkPotPile(tokens){
   }
   if (!stacks.length) return "";
   const order = stacks.length === 3 ? [stacks[1], stacks[0], stacks[2]] : stacks;
-  return `<span class="pk-pile" aria-hidden="true">${order.map(st => pkStackOf(st.reverse())).join("")}</span>`;
+  return `<span class="pk-pile" aria-hidden="true">${order.map((st, i) => pkStackOf(st.reverse(), k => drop(i, k))).join("")}</span>`;
 }
 // a chip flying (on its own, turning over as it goes): its face both sides and its edge
 const pkCoinHTML = c => `<b class="pk-coin" style="--c:${c}"><s></s><s></s></b>`;
@@ -695,7 +746,7 @@ function pkDlrPose(o){
   let pose = "idle";
   if (o.hi > 0){ pose = "luck"; wake = o.hi; }
   else if (o.over && o.won){ const a = o.age("win"), f = o.fast ? 0.75 : 1;
-    pose = until(a, 0.9 * f) ? "count" : until(a, 2.1 * f) ? "collect" : until(a, 4 * f) ? "win" : until(a, 4.8 * f) ? "clear" : "shuffle"; }
+    pose = until(a, 0) ? "idle" : until(a, 0.9 * f) ? "count" : until(a, 2.1 * f) ? "collect" : until(a, 4 * f) ? "win" : until(a, 4.8 * f) ? "clear" : "shuffle"; }
   else if (o.over) pose = until(o.age("end"), 0.6) ? "clear" : "shuffle";
   else if (o.shuffling) pose = o.n === 1 && until(o.age("shuf"), 1.4) ? "luck" : "shuffle";
   else if (o.dealing >= 0 && until(o.age("deal"), o.dealing)) pose = "deal";
@@ -743,7 +794,10 @@ function pkRender(){
   P.turnEnd = betting && s.toAct ? Date.now() + tLeft : 0; P.turnU = betting ? s.toAct : null;
   // the turn: a ring running down from green through yellow to red round the face, and the seconds left
   const ring = u => betting && s.toAct === u ? `<svg class="pk-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" style="animation-duration:${lim / 1000}s;animation-delay:-${((lim - tLeft) / 1000).toFixed(1)}s"/></svg><b class="pk-secs" aria-hidden="true"></b>` : "";
-  const btnU = s.parts.length ? s.btn : null, dealer = u => btnU === u ? `<span class="pk-dealer" title="Dealer">D</span>` : "";
+  // who's who: wooden D, SB and BB buttons by the dealer and the blinds (Dylan, 20 Dec 2026)
+  const btnU = s.parts.length ? s.btn : null, sbU = s.parts.length ? s.sbU : null, bbU = s.parts.length ? s.bbU : null;
+  const dealer = u => { const t = [[btnU, 0, "Dealer"], [sbU, 1, "Small blind"], [bbU, 2, "Big blind"]].filter(([w]) => w === u);
+    return t.length ? `<span class="pk-pos">${t.map(([, b, n]) => `<i style="--b:${b}" role="img" aria-label="${n}" title="${n}"></i>`).join("")}</span>` : ""; };
   // animations are timed from when this phone first saw the thing happen, so a redraw carries on where it was
   // (what was already there when the table opened isn't animated)
   if (P.fx.size > 400) P.fx = new Map([...P.fx].filter(([k]) => +k.split(":")[0] >= H.n - 1));
@@ -763,17 +817,27 @@ function pkRender(){
   const order = dealt ? (i => s.parts.slice(i + 1).concat(s.parts.slice(0, i + 1)))(s.parts.indexOf(s.btn)) : [];
   const holeIn = (u, k) => (order.indexOf(u) + k * order.length) * GAP + FLY;      // when u's first (0) or second (1) card lands
   const boardK = i => i < 3 ? i * 0.35 : 0;
+  const board = s.cards.slice(0, 5), shuffling = !over && (s.stage === "keys" || s.stage === "shuffle");
+  // the showdown: once the last card on the board has landed, each hand is turned over in turn, then the winner (pkSdPlan)
+  const sd = showdown ? pkSdPlan(s, me) : null;
+  const sdOff = sd ? Math.max(0, ...board.map((c, i) => c == null ? 0 : boardK(i) + FLY + 0.6 - fxAge("b" + i) + fxAge("win"))) : 0;
+  const sdAt = u => sd ? sdOff + sd.at(u) : 0, winAt = sd ? sdOff + sd.win : 0;
+  const winNow = winners.size > 0 && (!sd || fxAge("win") >= winAt);
+  // the five cards that won light up as the winner is announced
+  const hlD = sd ? fx("win", winAt, 0.5) : "", hlOf = c => winFive.has(c) ? (hlD ? " hl hlw" : " hl") : "", hlSt = c => winFive.has(c) && hlD ? hlD : "";
+  // (a card that lights up is drawn afresh, so its glow starts from now rather than from an old animation's start)
+  const hlK = c => winFive.has(c) && hlD ? "h" : "";
   const seatHTML = (u, sp) => {
     const [x, y] = sp, folded = inHand(u) && s.folded[u], away = !!view.out[u] && !inHand(u), [say, si] = inHand(u) ? lastSay(u) : [null, -1], shown = shownOf(u);
     const allin = inHand(u) && s.allin[u] && !folded && !over, turn = betting && s.toAct === u;
     // their two cards land one at a time; at a showdown they're turned over
-    const cards = shown ? `<div class="pk-hole open">${shown.map((c, k) => pkCardHTML(c, "sm" + (winFive.has(c) ? " hl" : ""), "", showdown ? fx("show:" + u, 0.3 + k * 0.25, 0.6) : "")).join("")}</div>`
+    const cards = shown ? `<div class="pk-hole open">${shown.map((c, k) => pkCardHTML(c, "sm" + (showdown ? " sd" : "") + hlOf(c), hlSt(c), showdown ? fx("show:" + u, sdAt(u) + k * PK_SD_CARD, 0.85) : "", "o" + k + hlK(c))).join("")}</div>`
       : inHand(u) && dealt && !folded ? `<div class="pk-hole">${[0, 1].map(k => { const d = fx("deal", holeIn(u, k), 0.15); return pkCardHTML(null, "sm" + (d ? " in" : ""), d); }).join("")}</div>` : "";
     const pop = si >= 0 ? fx("l" + si, 0, 0.45) : "", sayT = say ? pkSayTxt(say, cfg) : "";
-    const label = showdown && best[u] ? `<div class="pk-say hand" title="${esc(best[u].name)}">${esc(pkShort(best[u]))}</div>`
-      : say && !over && !folded ? `<div data-k="say${si}" class="pk-say ${pkSayKind(say)}${sayT.length > 6 ? " s" : ""}${pop ? " pop" : ""}"${pop ? ` style="${pop}"` : ""}>${esc(sayT)}</div>` : "";
-    return `<div data-k="s:${esc(u)}" class="pk-seat${x > 378 ? " r" : ""}${turn ? " turn" : ""}${folded ? " fold" : ""}${away ? " out" : ""}${winners.has(u) ? " win" : ""}" style="${pkAt(x, y)};--ss:${ss}">
-      ${cards}<div class="pk-av${pkPic(u) ? " ph" : ""}" data-cu="${esc(u)}">${pkFace(u, (ctx.party.m || {})[u])}${ring(u)}${dealer(u)}${folded ? `<i class="pk-folded" role="img" aria-label="Folded"></i>` : ""}</div>
+    const label = showdown && best[u] ? (d => `<div data-k="hand" class="pk-say hand${d ? " pop" : ""}" title="${esc(best[u].name)}"${d ? ` style="${d}"` : ""}>${esc(pkShort(best[u]))}</div>`)(fx("hand:" + u, sdAt(u) + PK_SD_CARD + 0.8, 0.45))
+      : say && !over && !folded && !((say.a === "sb" || say.a === "bb") && !say.all) ? `<div data-k="say${si}" class="pk-say ${pkSayKind(say)}${sayT.length > 6 ? " s" : ""}${pop ? " pop" : ""}"${pop ? ` style="${pop}"` : ""}>${esc(sayT)}</div>` : "";
+    return `<div data-k="s:${esc(u)}" class="pk-seat${x > 378 ? " r" : ""}${turn ? " turn" : ""}${folded ? " fold" : ""}${away ? " out" : ""}${winNow && winners.has(u) ? " win" : ""}" style="${pkAt(x, y)};--ss:${ss}">
+      ${cards}${turn ? `<i class="pk-glow" data-k="glow" aria-hidden="true"></i>` : ""}<div class="pk-av${pkPic(u) ? " ph" : ""}" data-cu="${esc(u)}">${pkFace(u, (ctx.party.m || {})[u])}${ring(u)}${dealer(u)}${folded ? `<i class="pk-folded" role="img" aria-label="Folded"></i>` : ""}</div>
       <div class="pk-plate${folded && !over ? " solo" : ""}"><div class="pk-nm">${nameOf(u)}</div>${folded && !over ? ""
         : `<div class="pk-st${away ? " out" : turn ? " think" : ""}">${away ? "Away" : turn ? "Thinking…" : allin ? "All in" : PK_TK + esc(pkAmtS(stackOf(u) || 0, cfg))}</div>`}</div>${label}</div>`;
   };
@@ -784,10 +848,10 @@ function pkRender(){
   const betHTML = u => {
     const b = betting && inHand(u) ? s.bets[u] : 0; if (!b) return "";
     const [cx, cy] = betSpot(u), even = b >= s.curBet || s.allin[u], li = lastIn(u), d = li >= 0 ? fx("l" + li, COIN - 0.05, 0.4) : "";
-    return `<div data-k="bet:${esc(u)}:${li}" class="pk-bet ${even ? "even" : "short"}${d ? " new" : ""}" style="${pkAt(cx, cy)}${u === me && seated ? "" : `;--bs:${ss}`}${d ? ";" + d : ""}">${pkStackHTML(b * tok)}<span>${esc(pkShortNum(Math.round(b * tok)))}</span></div>`;
+    const drop = k => fx(`bs${u}:${b}:${k}`, COIN - 0.08 + k * 0.035, 0.4);
+    return `<div data-k="bet:${esc(u)}:${li}" class="pk-bet ${even ? "even" : "short"}${d ? " new" : ""}" style="${pkAt(cx, cy)}${u === me && seated ? "" : `;--bs:${ss}`}${d ? ";" + d : ""}">${pkStackHTML(b * tok, drop)}<span>${esc(pkShortNum(Math.round(b * tok)))}</span></div>`;
   };
   const pot = s.parts.reduce((a, u) => a + s.put[u] - (betting ? s.bets[u] : 0), 0) - (over ? pkUncalled(s)[1] : 0);
-  const board = s.cards.slice(0, 5), shuffling = !over && (s.stage === "keys" || s.stage === "shuffle");
   let flights = "";
   if (dealt) for (let j = 0; j < order.length * 2; j++){
     const u = order[j % order.length], k = j < order.length ? 0 : 1, mine = u === me && seated;
@@ -802,14 +866,24 @@ function pkRender(){
   const potNow = s.parts.reduce((a, u) => a + s.put[u], 0) - (over ? pkUncalled(s)[1] : 0);
   if (over && winners.size && potNow) for (const w of winners){
     const c = pkTopChip(potNow * tok / winners.size);
-    for (let k = 0; k < 5; k++) flights += fly("fw" + k + w, "coin win", POT, posOf(w), fx("win", 1.1 + k * 0.12, 0.9), pkCoinHTML(c));
-    flights += fly("fk" + w, "spark", posOf(w), posOf(w), fx("win", 2, 1.5), "✦✧✦");
+    for (let k = 0; k < 5; k++) flights += fly("fw" + k + w, "coin win", POT, posOf(w), fx("win", winAt + 1.1 + k * 0.12, 0.9), pkCoinHTML(c));
+    flights += fly("fk" + w, "spark", posOf(w), posOf(w), fx("win", winAt + 2, 1.5), "✦✧✦");
   }
+  // gifts: three chips from the giver to whoever gets them, and what was given floating up over each seat
+  let gifts = "";
+  (s.gifts || []).forEach((g, i) => {
+    if (!(g.v > 0) || !seats.includes(g.u) || !seats.includes(g.to)) return;
+    const d = fx("g" + i, 0, 1.2); if (!d) return;
+    // (your own seat is in the tray, so yours floats up from just above it)
+    const at = u => u === me && seated ? pt([453, 955]) : posOf(u), a = at(g.u), b = at(g.to), amt = esc(pkShortNum(Math.round(g.v * tok))), c = pkTopChip(g.v * tok);
+    for (let k = 0; k < 3; k++) flights += fly(`fg${i}:${k}`, "coin", a, b, fx("g" + i, k * 0.12, COIN), pkCoinHTML(c));
+    gifts += `<b class="pk-gift out" data-k="go${i}" style="left:${a[0]};top:${a[1]};${fx("g" + i, 0, 1.8)}">−${PK_TK}${amt}</b><b class="pk-gift" data-k="gi${i}" style="left:${b[0]};top:${b[1]};${fx("g" + i, COIN, 1.8)}">+${PK_TK}${amt}</b>`;
+  });
   // the dealer's pose (her picture isn't part of the redraw: only which pose shows changes)
   const turnId = betting && s.toAct ? `t${s.street}:${s.log.length}` : "";
   // (a shuffle counts from when this phone first saw it, even on a table just opened: there's nothing it could have missed)
   if (shuffling && !P.fx.has(H.n + ":shuf")) P.fx.set(H.n + ":shuf", now);
-  const dp = pkDlrPose({hi:P.dlrHi > now ? (P.dlrHi - now) / 1000 : 0, over, won:winners.size > 0, fast:!(s.res && s.res.showdown), shuffling, n:H.n, age:fxAge,
+  const dp = pkDlrPose({hi:P.dlrHi > now ? (P.dlrHi - now) / 1000 : 0, over, won:winners.size > 0, fast:!(s.res && s.res.showdown), shuffling, n:H.n, age:id => fxAge(id) - (id === "win" ? winAt : 0),
     dealing:dealt ? order.length * 2 * GAP + FLY : -1, boardEnds:board.map((c, i) => c == null ? null : ["b" + i, boardK(i) + FLY + 0.7]).filter(Boolean),
     sweep:sweepSt >= 0 && !over ? "sw" + sweepSt : "", turnId});
   const dlr = $("#pkDealer", box);
@@ -832,7 +906,8 @@ function pkRender(){
   const myBest = myCards && board.length >= 3 && !s.folded[me] ? pkBest(myCards.concat(board)) : null;
   const myLine = myIn && s.folded[me] ? "Folded" : myBest ? esc(pkShort(myBest)) : myIn && !dealt ? "Shuffling…" : view.out[me] && !myIn ? "Back next hand" : "";
   const myTurn = betting && s.toAct === me;
-  pkSounds(H, s, over, winners, order, board, myTurn, fxAge, {shuffling, sweepSt, GAP, FLY, COIN, boardK});
+  pkSounds(H, s, over, winners, order, board, myTurn, fxAge, {shuffling, sweepSt, GAP, FLY, COIN, boardK, winAt, sd:sd ? sd.order.map(u => sdAt(u)) : [], swept:sweepSt >= 0 ? Object.keys(swept(sweepSt)).length : 0});
+  if (typeof pkCmTick === "function") pkCmTick(H, s, {fxAge, dealt, board, over, winners, winAt, showdown, best, potNow, pot});
   // the top bar: blinds and the hand on the mockups' boards; the button beside Hand is the camera (with friends) or the sound
   const snd = `<button class="pk-mb pk-snd" type="button" id="pkSnd" aria-pressed="${pkSndOn()}" aria-label="Sounds ${pkSndOn() ? "on" : "off"}">${pkSndOn() ? "🔊" : "🔇"}</button>`;
   const cam = !P.local && typeof pkCamBarHTML === "function" ? pkCamBarHTML() : "";
@@ -857,28 +932,32 @@ function pkRender(){
   const did = didTxt ? `<b class="pk-did" data-k="${didK}">${didTxt}</b>` : "";
   const winY = win ? pkWinY(others.map(spotOf), ss, i => winners.has(others[i])) : 0;
   // the pot goes to the winner as the hand ends
-  const potGo = over && winners.size ? fx("win", 1.1, 0.45) : "", potTok = Math.round(pot * tok);
-  const potHTML = pot && !(over && winners.size && !potGo) ? `<div class="pk-pot${potGo ? " gone" : ""}" style="${pkAt(...PK_POT)}${others.length > 4 ? `;--bs:${Math.max(ss, .9)}` : ""}${potGo ? ";" + potGo : ""}">${pkPotPile(potTok)}<small>Pot</small>${esc(pkShortNum(potTok))}</div>` : "";
+  const potGo = over && winners.size ? fx("win", winAt + 1.1, 0.45) : "", potTok = Math.round(pot * tok);
+  const potHTML = pot && !(over && winners.size && !potGo) ? `<div class="pk-pot${potGo ? " gone" : ""}" style="${pkAt(...PK_POT)}${others.length > 4 ? `;--bs:${Math.max(ss, .9)}` : ""}${potGo ? ";" + potGo : ""}">${pkPotPile(potTok, (i, k) => fx(`pc${i}:${k}`, COIN - 0.05 + i * 0.06 + k * 0.03, 0.4))}<small>Pot</small>${esc(pkShortNum(potTok))}</div>` : "";
   const placeCls = place.length > 12 ? " xl" : place.length > 8 ? " long" : "";
   const html = `${bar}
     ${(t => `<button class="pk-tally" type="button" id="pkTally" data-k="tally" style="${pkAt(...PK_TALLY)}" aria-label="Running tally: ${t > 0 ? "up" : t < 0 ? "down" : "level at"} ${esc(fmtNum(Math.abs(t)))} tokens over all your ${P.local ? "practice " : ""}games. Tap for everyone’s"><small>Tally</small><b class="${t > 0 ? "up" : t < 0 ? "down" : ""}">${esc(pkSigned(t))}</b></button>`)(pkMyTally())}
     <div class="pk-place${placeCls}" style="${pkAt(...PK_PLACE)}"><b>${esc(place)}</b><small><i class="pk-orn" aria-hidden="true"></i>♠\uFE0E Hold’em <span>♥\uFE0E</span><i class="pk-orn r" aria-hidden="true"></i></small></div>
     ${potHTML}
     ${dp.pose === "shuffle" ? pkShufHTML(shufWay, pkAt(378, 404)) : ""}
-    <div class="pk-board">${board.map((c, i) => c == null ? "" : pkCardHTML(c, winFive.has(c) ? "hl" : "", `${pkAt(PK_SLOTS[i], PK_BOARD_Y)};--sk:${pkSlotSkew(i)}deg`, fx("b" + i, boardK(i) + FLY - 0.02, 0.6), "b" + i)).join("")}</div>
-    ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, winY)};${fx("win", 1.3, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
+    <div class="pk-board">${board.map((c, i) => c == null ? "" : pkCardHTML(c, hlOf(c).trim(), pkHoleStyle(i) + (hlSt(c) ? ";" + hlSt(c) : ""), fx("b" + i, boardK(i) + FLY - 0.02, 0.6), "b" + i + hlK(c))).join("")}</div>
+    ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, winY)};${fx("win", winAt + 1.3, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
+      : ""}${win ? (sd && !winNow ? `<div class="pk-msg" style="${pkAt(...PK_MSG)}" aria-live="polite">Showdown!</div>` : "")
       : myTurn ? `<div data-k="yt${s.street}:${s.log.length}" class="pk-msg pk-yt" style="${pkAt(...PK_MSG)};${fx("yt" + s.street + ":" + s.log.length, 0, 0.5)}" aria-live="polite">${did}Your turn</div>`
       : `<div class="pk-msg${over && winners.has(me) ? " good" : ""}" style="${pkAt(...PK_MSG)}" aria-live="polite">${did}${msg}${waiting}</div>`}
     ${others.map((u, i) => seatHTML(u, spots[i] || [378, 640])).join("")}
     ${others.map(betHTML).join("")}${seated ? betHTML(me) : ""}
-    ${flights}`;
+    ${flights}${gifts}`;
   // the tray: your two cards (turned over as they land), your face in the medallion and your tokens on the plaque
   const big = myLine.length > 12 ? " long" : "", amt = myIn && s.allin[me] && !s.folded[me] && !over ? "All in" : seated ? pkAmt(stackOf(me) || 0, cfg) : "Watching";
   const num = /^[\d,]+$/.test(amt);
-  const mine = `<div class="pk-my${myIn && s.folded[me] ? " fold" : ""}${winners.has(me) ? " win" : ""}${myTurn ? " turn" : ""}">
-      <div class="pk-mycards">${myIn && dealt ? (myCards ? myCards.map((c, i) => pkCardHTML(c, "big" + (winFive.has(c) ? " hl" : ""), pkTA(...PK_MINE[i]), fx("deal", holeIn(me, i) - 0.02, 0.6), "m" + i)).join("")
+  const peek = pkPeekOn() && !!myCards && !over && !s.folded[me];
+  const mine = `<div class="pk-my${myIn && s.folded[me] ? " fold" : ""}${winNow && winners.has(me) ? " win" : ""}${myTurn ? " turn" : ""}${peek ? " peek" : ""}${peek && P.peeking ? " peeking" : ""}">
+      <button type="button" class="pk-chatb" id="pkChat" style="${pkTA(...PK_CHATB)}" aria-label="Say something: emoji and quick chats" aria-haspopup="dialog"></button>
+      <button type="button" class="pk-peekt" id="pkPeek" role="switch" aria-checked="${pkPeekOn()}" style="${pkTA(...PK_PEEKT)}" aria-label="Hold to peek at your cards"><i aria-hidden="true"></i><span aria-hidden="true">Peek</span></button>
+      <div class="pk-mycards">${myIn && dealt ? (myCards ? myCards.map((c, i) => pkCardHTML(c, "big" + hlOf(c), pkTA(...PK_MINE[i]) + (hlSt(c) ? ";" + hlSt(c) : ""), fx("deal", holeIn(me, i) - 0.02, 0.6), "m" + i + hlK(c))).join("")
         : PK_MINE.map((p, i) => (d => pkCardHTML(null, "big" + (d ? " in" : ""), pkTA(...p) + (d ? ";" + d : ""), "", "m" + i))(fx("deal", holeIn(me, i), 0.15))).join("")) : ""}</div>
-      ${seated ? `<div class="pk-av me${pkPic(me) ? " ph" : ""}" data-cu="${esc(me)}" style="${pkTA(...PK_MYFACE)}">${pkFace(me, (ctx.party.m || {})[me] || frState().name || "Me")}${ring(me)}${dealer(me)}</div>` : ""}
+      ${myTurn ? `<i class="pk-glow me" data-k="glow" style="${pkTA(...PK_MYFACE)}" aria-hidden="true"></i>` : ""}${seated ? `<div class="pk-av me${pkPic(me) ? " ph" : ""}" data-cu="${esc(me)}" style="${pkTA(...PK_MYFACE)}">${pkFace(me, (ctx.party.m || {})[me] || frState().name || "Me")}${ring(me)}${dealer(me)}</div>` : ""}
       <div class="pk-mystack${amt.length > 7 ? " long" : amt.length > 5 ? " mid" : ""}" style="${pkTA(...PK_MYSTACK)}"><b>${num ? PK_TK : ""}${esc(amt)}</b>${myLine ? `<span class="${big}">${myLine}</span>` : ""}</div></div>`;
   if (H.loaded) H.fxReady = true;
   // the table is only redrawn when something on it changed (not for the clock going round), so nothing flickers
@@ -911,13 +990,18 @@ function pkSounds(H, s, over, winners, order, board, myTurn, fxAge, t){
   s.log.forEach((e, i) => once("l" + i, () => {
     if (e.a === "f" || e.a === "to") pkSnd("fold");
     else if (e.a === "x") pkSnd("check");
-    else if (chipIn.has(e.a) && e.v > 0) pkSnd(e.all ? "allin" : "chip", t.COIN - 0.06);
+    else if (chipIn.has(e.a) && e.v > 0){ pkSnd("lift"); pkSnd(e.all ? "allin" : "chip", t.COIN - 0.06); }
   }));
   if (order.length) once("deal", () => { for (let j = 0; j < order.length * 2; j++) pkSnd("deal", j * t.GAP); });
   board.forEach((c, i) => { if (c != null) once("b" + i, () => { pkSnd("deal", t.boardK(i)); pkSnd("flip", t.boardK(i) + t.FLY + 0.15); }); });
-  if (t.sweepSt >= 0) once("sw" + t.sweepSt, () => pkSnd("stack", t.COIN - 0.1));
-  if (over && winners.size) once("win", () => { pkSnd("stack", 1.6); if (winners.has(P.me)) pkSnd("win", 1.1); });
+  // each bet swept into the pot clacks onto it, then the pot settles; each chip to the winner lands on their stack
+  if (t.sweepSt >= 0) once("sw" + t.sweepSt, () => { const n = t.swept || 1; for (let k = 0; k < n; k++){ pkSnd("lift", k * 0.09); pkSnd("chip", k * 0.09 + t.COIN - 0.08); } pkSnd("stack", n * 0.09 + t.COIN); });
+  // at a showdown each card turned over flicks, one at a time, before the winner's chips
+  if (over && winners.size) once("win", () => { const n = winners.size, w = t.winAt || 0;
+    t.sd.forEach(a => { pkSnd("flip", a + 0.3); pkSnd("flip", a + PK_SD_CARD + 0.3); });
+    for (let k = 0; k < 5 * n; k++) pkSnd("chip", w + 1.1 + (k % 5) * 0.12 + 0.85); pkSnd("stack", w + 2.6); if (winners.has(P.me)) pkSnd("win", w + 1.1); });
   if (myTurn) once(`turn:${s.street}:${s.log.length}`, () => pkSnd("turn"));
+  (s.gifts || []).forEach((g, i) => once("g" + i, () => { for (let k = 0; k < 3; k++){ pkSnd("lift", k * 0.12); pkSnd("chip", k * 0.12 + t.COIN - 0.06); } }));
 }
 // the line in the middle of the table
 function pkStatus(s, H, view, over){
@@ -990,7 +1074,7 @@ function pkPre(){
   else pkDo(L.check ? "x" : "c");
 }
 // a few words to the table after a hand, shown in a bubble over your seat on everyone's phone
-const pkQuickHTML = () => `<div class="pk-qrow" role="group" aria-label="Say something">${MM_QUICK.map((t, i) => `<button type="button" class="pk-q" data-q="${i}">${esc(t)}</button>`).join("")}</div>`;
+const pkQuickHTML = () => `<div class="pk-qrow" role="group" aria-label="Say something">${pkChats().map((t, i) => `<button type="button" class="pk-q" data-q="${i}">${esc(t)}</button>`).join("")}</div>`;
 // a wooden button on the tray, where the mockups have them: l (walnut, Fold), m (teak, Check or Call), r (light oak, Raise), g (gold:
 // Raise while the raise board is open), w (a wide gold one in the middle). It's a board on a darker base: pressed, the board goes
 // down onto it with a click (pkPress). Longer words get smaller letters
@@ -1051,6 +1135,8 @@ function pkMenuHTML(view){
     ${cam ? `<button type="button" role="menuitem" data-pkm="camoff">Turn your camera off</button>` : ""}
     <button type="button" role="menuitem" data-pkm="ranks">What beats what</button>
     <button type="button" role="menuitem" data-pkm="fair">How the dealing stays fair</button>
+    ${S.dev === true && typeof pkCmOn === "function" ? `<button type="button" role="menuitem" data-pkm="cm">🎙️ Commentator ${pkCmOn() ? "off" : "on"}${P.local ? "" : " (for everyone)"}</button>
+      <button type="button" role="menuitem" data-pkm="crab">🦀 Send the crab now (this phone)</button>` : ""}
     ${host && !pkGameOver(view, P.cfg) ? `<button type="button" role="menuitem" data-pkm="end">End the game after this hand</button>` : ""}</div>`;
 }
 // the end of the game: who's up and who's down in tokens, then the running leaderboard
@@ -1076,6 +1162,15 @@ function pkBindTable(){
   const sn = $("#pkSnd", box); if (sn) sn.onclick = e => { e.stopPropagation(); pkSndToggle(); };
   box.querySelectorAll("[data-pkm]").forEach(b => b.onclick = e => { e.stopPropagation(); pkMenu(b.dataset.pkm); });
   const tl = $("#pkTally", box); if (tl) tl.onclick = e => { e.stopPropagation(); pkPress(); pkShowTally(); };
+  box.querySelectorAll("#pkView .pk-av[data-cu]").forEach(el => el.onclick = e => { e.stopPropagation(); pkPress(); pkGiftOpen(el.dataset.cu); });
+  const cb = $("#pkChat", box); if (cb){ pkUnbind([cb]); cb.onclick = e => { e.stopPropagation(); pkPress(); pkChatOpen(); }; }
+  const pt = $("#pkPeek", box); if (pt){ pkUnbind([pt]); pt.onclick = e => { e.stopPropagation(); pkPress(); pkPeekSet(!pkPeekOn()); }; }
+  const mc = $("#pkMine .pk-mycards", box);
+  if (mc){
+    pkUnbind([mc]);
+    mc.onpointerdown = e => { if (!pkPeekOn()) return; e.preventDefault(); try { mc.setPointerCapture(e.pointerId); } catch(x){} pkPeekHold(true); };
+    mc.onpointerup = mc.onpointercancel = () => pkPeekHold(false);
+  }
 }
 function pkMenu(w){
   const P = PK; P.ui.menu = false;
@@ -1085,6 +1180,8 @@ function pkMenu(w){
   else if (w === "camoff" && typeof pkCamStop === "function"){ pkCamStop(true); P.viewKey = ""; }
   else if (w === "ranks") pkShowRanks();
   else if (w === "fair") pkShowFair();
+  else if (w === "cm" && typeof pkCmToggle === "function") pkCmToggle();
+  else if (w === "crab" && typeof pkCrabGo === "function"){ pkRender(); setTimeout(() => { if (PK === P) pkCrabGo(); }, 300); return; }
   else if (w === "end") askConfirm("End the game after this hand? Everyone sees who’s up and who’s down.", "End the game").then(y => { if (y && PK) pkTable("end"); });
   pkRender();
 }
@@ -1099,6 +1196,99 @@ function pkDo(a, x){
   H.opt = {e:Object.assign({}, e, {u:P.me, t:pkNow()}), len:s.log.length, street:s.street, at:Date.now()};
   pkSend(e, `act:${s.street}:${s.log.length}`);
   pkUpdate();
+}
+/* ---------- say something, peek, give (Dylan, 20 Dec 2026, third round) ----------
+   The chat button in the sand: the eight emoji and your own five quick chats (each at most 15 letters, kept on this phone; the
+   usual ones to start with), popping up above your seat on every phone (as memes do: js/memes.js). Hold to peek: with the switch
+   in the sand on, your cards lie face down in the tray and lift while you hold them. Tap someone's seat to give them tokens from
+   your own stack: the gift is an entry in the hand's log (a:"g", v: who, m: chips), given when the hand ends (pkApplyEv). */
+const PK_CHAT_N = 5;
+function pkChats(){
+  const a = lsGet("pk-chats", null);
+  return (Array.isArray(a) ? a : MM_QUICK).map(mmClean).filter(Boolean).slice(0, PK_CHAT_N);
+}
+const pkChatSave = list => lsSet("pk-chats", list.map(mmClean).filter(Boolean).slice(0, PK_CHAT_N));
+const pkChatClose = () => { const el = $("#pkChatP"); if (el) el.remove(); };
+function pkChatOpen(mode){
+  const P = PK; if (!P) return;
+  const sh = P.box.closest(".sheet"); if (!sh) return;
+  if (!mode && $("#pkChatP")){ pkChatClose(); return; }
+  pkChatClose(); pkGiftClose();
+  const list = pkChats(), edit = mode === "edit";
+  sh.insertAdjacentHTML("beforeend", `<div class="pk-chatp" id="pkChatP" role="dialog" aria-label="${edit ? "Your quick chats" : "Say something"}">
+    ${edit ? `<b>Your quick chats</b><p>Up to ${PK_CHAT_N}, each up to ${MM_CHAT_MAX} letters. They pop up above your seat for everyone at the table.</p>
+      ${Array.from({length:PK_CHAT_N}, (_, i) => `<input type="text" maxlength="${MM_CHAT_MAX}" data-qi="${i}" value="${esc(list[i] || "")}" aria-label="Quick chat ${i + 1}" autocomplete="off" enterkeyhint="done">`).join("")}
+      <div class="pk-chatbar"><button type="button" data-qa="reset">The usual ones</button><button type="button" class="go" data-qa="save">Save</button></div>`
+    : `<div class="pk-emo" role="group" aria-label="Emoji">${MM_EMOJI.map((e, i) => `<button type="button" data-emo="${i}" aria-label="Send ${e}">${e}</button>`).join("")}</div>
+      <div class="pk-qc" role="group" aria-label="Quick chats">${list.map((t, i) => `<button type="button" data-qc="${i}">${esc(t)}</button>`).join("")}</div>
+      <div class="pk-chatbar"><button type="button" data-qa="edit">Make your own</button><button type="button" data-qa="close">Close</button></div>`}</div>`);
+  const el = $("#pkChatP");
+  el.onclick = e => e.stopPropagation();
+  el.querySelectorAll("[data-emo]").forEach(b => b.onclick = () => pkChatSend("e" + b.dataset.emo));
+  el.querySelectorAll("[data-qc]").forEach(b => b.onclick = () => pkChatSend("t:" + list[+b.dataset.qc]));
+  el.querySelectorAll("[data-qa]").forEach(b => b.onclick = () => {
+    const a = b.dataset.qa;
+    if (a === "close") pkChatClose();
+    else if (a === "edit") pkChatOpen("edit");
+    else if (a === "reset"){ pkChatSave(MM_QUICK); pkChatOpen("edit"); }
+    else if (a === "save"){ pkChatSave([...el.querySelectorAll("[data-qi]")].map(i => i.value)); pkChatOpen("list"); toast("Saved your quick chats"); }
+  });
+  el.querySelectorAll("[data-qi]").forEach(i => i.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); const n = el.querySelector(`[data-qi="${+i.dataset.qi + 1}"]`); if (n) n.focus(); else i.blur(); } });
+}
+function pkChatSend(id){
+  const P = PK; if (!P) return;
+  pkPress(); pkChatClose();
+  P.quickSent = P.quickN; mmSend(P.ctx, id);
+  pkRender();
+}
+// hold to peek: the switch, and holding your cards
+const pkPeekOn = () => lsGet("pk-peek", false) === true;
+function pkPeekSet(on){ lsSet("pk-peek", !!on); if (PK){ PK.peeking = false; PK.viewKey = ""; pkRender(); } }
+function pkPeekHold(on){
+  const P = PK; if (!P || P.peeking === on) return;
+  P.peeking = on;
+  const m = P.box.querySelector(".pk-my"); if (m) m.classList.toggle("peeking", on);
+  if (on) pkSnd("flip");
+}
+// someone's seat, tapped: who they are, and give them tokens
+const PK_GIFTS = [10, 50, 100, 500, 1000, 5000];
+const pkGiftClose = () => { const el = $("#pkGiftP"); if (el) el.remove(); };
+function pkGiftOpen(u){
+  const P = PK; if (!P || u === P.me) return;
+  const sh = P.box.closest(".sheet"); if (!sh) return;
+  if ($("#pkGiftP") && $("#pkGiftP").dataset.u === u){ pkGiftClose(); return; }
+  pkGiftClose(); pkChatClose();
+  const view = (P.live && P.live.s && P.live.s.tab) || {}, seats = view.seats || [], cfg = P.cfg, tok = pkTok(cfg);
+  const H = P.prev || P.live, s = H && H.s, mine = Math.max(0, (seats.includes(P.me) && (P.live && P.live.s && P.live.s.over ? P.live.s.next : view).stacks[P.me]) || 0) * tok;
+  // (the plain name: esc() puts it on the page, the confirm box escapes it itself)
+  const name = frState().list[u] ? frNameOf(u) : ((P.ctx.party.m || {})[u] || "Friend"), cam = typeof pkCamHas === "function" && pkCamHas(u);
+  const opts = PK_GIFTS.filter(t => t <= mine);
+  sh.insertAdjacentHTML("beforeend", `<div class="pk-chatp gift" id="pkGiftP" data-u="${esc(u)}" role="dialog" aria-label="${esc(name)}">
+    <div class="pk-gh">${frAvatar(u, 40, (P.ctx.party.m || {})[u])}<div><b>${esc(name)}</b><small>${PK_TK}${esc(pkAmt(((s && (s.over ? s.next : s.tab).stacks[u]) || 0), cfg))} tokens</small></div></div>
+    ${seats.includes(P.me) && seats.includes(u) && mine >= tok ? `<p>Give ${esc(name)} tokens from your own stack (you have ${esc(fmtNum(mine))}). They get them when this hand ends.</p>
+      <div class="pk-qc">${opts.map(t => `<button type="button" data-gv="${t}">${PK_TK}${esc(fmtNum(t))}</button>`).join("")}</div>
+      <div class="pk-gown"><input type="number" inputmode="numeric" min="${tok}" max="${mine}" step="${tok}" id="pkGv" placeholder="Other amount" aria-label="How many tokens to give"><button type="button" class="go" id="pkGgo">Give</button></div>`
+      : `<p>${seats.includes(P.me) ? "You've no tokens to give right now." : "Take a seat to give tokens."}</p>`}
+    <div class="pk-chatbar">${cam ? `<button type="button" data-ga="cam">See them big</button>` : ""}<button type="button" data-ga="close">Close</button></div></div>`);
+  const el = $("#pkGiftP");
+  el.onclick = e => e.stopPropagation();
+  const give = t => {
+    t = Math.floor(+t / tok) * tok;
+    if (!(t >= tok)){ toast(`At least ${fmtNum(tok)} tokens`); return; }
+    if (t > mine){ toast(`You've only ${fmtNum(mine)} tokens`); return; }
+    askConfirm(`Give ${name} ${fmtNum(t)} tokens from your stack? You can't take them back.`, `Give ${fmtNum(t)}`).then(y => { if (y && PK === P){ pkGift(u, t / tok); pkGiftClose(); } });
+  };
+  el.querySelectorAll("[data-gv]").forEach(b => b.onclick = () => give(+b.dataset.gv));
+  const go = $("#pkGgo", el); if (go) go.onclick = () => give(+($("#pkGv", el).value || 0));
+  el.querySelectorAll("[data-ga]").forEach(b => b.onclick = () => { pkGiftClose(); if (b.dataset.ga === "cam" && typeof pkCamBig === "function") pkCamBig(u); });
+}
+// the gift goes in the hand being played (or the next one, if this one's over); it's given when that hand ends
+function pkGift(to, chips){
+  const P = PK; if (!P || !P.live) return;
+  const L = P.live, n = L.s && L.s.over ? L.n + 1 : L.n;
+  pkSend({a:"g", v:to, m:Math.floor(chips)}, `gift:${to}:${Date.now()}`, n);
+  pkPress(); pkSnd("chip", 0.1);
+  toast(`${fmtNum(Math.round(chips * pkTok(P.cfg)))} tokens to ${gmName(P.ctx, to)} at the end of this hand`);
 }
 // a wooden button going down: a click, and a buzz on phones that can (not iPhones)
 function pkPress(){ pkAudioWake(); pkSnd("click"); try { if (navigator.vibrate) navigator.vibrate(8); } catch(e){} }
@@ -1123,7 +1313,7 @@ function pkBindAct(){
     P.pre = P.pre && P.pre.k === k ? null : {k, n:P.live.n, st:s.street, bet:s.curBet};
     pkRender();
   });
-  box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { P.quickSent = P.quickN; mmSend(P.ctx, "q" + b.dataset.q); pkRender(); });
+  box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { const t = pkChats()[+b.dataset.q]; if (t) pkChatSend("t:" + t); });
   const r = $("#pkR", box); if (!r) return;
   // the slider lies along the raise board: the left end is the smallest raise, the right end is all in, and it moves slowly at
   // first (most raises are small) and quicker towards the end
@@ -1187,13 +1377,13 @@ function pkInvite(ctx){
   const old = $("#gmRules"); if (old) old.remove();
   const f = frState(), sent = new Set();
   const paint = () => {
-    const m = ctx.party.m || {}, list = Object.entries(f.list).filter(([u]) => !m[u] || sent.has(u)).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n)));
+    const m = ctx.party.m || {}, j = ctx.party.j || {}, list = Object.entries(f.list).filter(([u]) => !m[u] || !j[u] || sent.has(u)).sort((a, b) => String(a[1].n).localeCompare(String(b[1].n)));
     const seats = PK && PK.tab ? PK.tab.seats.length : Object.keys(m).length;
     const el = $("#pkInv"); if (!el) return;
     el.innerHTML = `<h3>Invite friends</h3>
       <p class="note">${seats >= PK_SEATS ? "The table is full (8), so they’ll watch until a seat comes free." : "They get a popup, and take a seat from the next hand."}</p>
       ${list.length ? `<div class="flags gm-pick">${list.map(([u, x]) => `<button class="chip" type="button" data-pkinv="${esc(u)}" aria-pressed="${sent.has(u)}"${sent.has(u) ? " disabled" : ""}>${frAvatar(u, 20)} ${esc(x.n)}${sent.has(u) ? " ✓" : ""}</button>`).join("")}</div>`
-        : `<p class="note">Everyone on your friends list is in this game already. Add more friends in Friends › Add friend.</p>`}
+        : `<p class="note">Everyone on your friends list is at the table already. Add more friends in Friends › Add friend.</p>`}
       <button class="btn primary wide" type="button" id="gmRulesOk">Done</button>`;
     el.querySelectorAll("[data-pkinv]").forEach(b => b.onclick = async () => {
       const u = b.dataset.pkinv; b.disabled = true;
@@ -1206,6 +1396,55 @@ function pkInvite(ctx){
   paint();
 }
 
+/* ---------- rooms (Dylan, 20 Dec 2026, third round): Create a room, and every friend on your list can see it (a popup, Friends,
+   Friends › Play and the Poker menu) and join it; the host deals when they want, and anyone can join later, mid-game (Take a
+   seat). A room is a party with every friend in it (parties/{pid}/m, so they can open it; j is who's opened it), room:1, and an
+   invite to each friend (invites/{uid}/{host}, r:1). Nothing new in the database rules. ---------- */
+const PK_ROOM_MS = 864e5;                                                            // a room's invite shows for a day
+const pkRoomInvites = () => Object.entries(typeof frInvites === "object" && frInvites || {})
+  .filter(([u, v]) => v && v.p && v.g === "poker" && frState().list[u] && frNow() - (+v.t || 0) < PK_ROOM_MS).sort((a, b) => b[1].t - a[1].t);
+async function pkRoomCreate(btn){
+  const f = frState(); if (btn) btn.disabled = true;
+  try {
+    const me = await frMe(), pid = "p" + frNow().toString(36) + Math.random().toString(36).slice(2, 6);
+    const m = {[me.uid]:f.name || "Me"}; Object.entries(f.list).forEach(([u, x]) => { m[u] = (x && x.n) || "Friend"; });
+    await frDb("PUT", `parties/${pid}`, {g:"poker", h:me.uid, m, j:{[me.uid]:true}, k:1, room:1, at:{".sv":"timestamp"}});
+    await Promise.all(Object.keys(m).filter(u => u !== me.uid).map(u => frDb("PUT", `invites/${u}/${me.uid}`, {g:"poker", n:f.name || "A friend", t:{".sv":"timestamp"}, p:pid, r:1}).catch(() => {})));
+    gmRemember(pid, "poker", []);
+    openParty(pid);
+  } catch(e){ if (btn) btn.disabled = false; frFail(e); }
+}
+// the rooms friends have open, each with how it's going (it reads the party: you're in it, as one of their friends)
+async function pkRoomsPaint(el, rooms = pkRoomInvites()){
+  if (!el) return;
+  if (!rooms.length){ el.innerHTML = `<p class="note">None right now. When a friend opens a room it pops up, and shows here.</p>`; return; }
+  const rows = await Promise.all(rooms.map(async ([u, v]) => [u, v, await frDb("GET", `parties/${v.p}`).catch(() => undefined)]));
+  if (!el.isConnected) return;
+  const me = frMyId();
+  const live = rows.filter(([u, v, p]) => p !== null);
+  rows.filter(([u, v, p]) => p === null).forEach(([u]) => { if (me) frDb("DELETE", `invites/${me}/${u}`).catch(() => {}); });    // it's gone
+  el.innerHTML = live.length ? live.map(([u, v, p]) => {
+    const n = p ? Object.keys(p.j || {}).filter(x => (p.m || {})[x]).length : 0, on = !!(p && p.s && p.s.c);
+    const st = p === undefined ? "No signal? Tap to try" : on ? `Playing · ${n} at the table · join for the next hand` : `Waiting to deal · ${n} in`;
+    return `<div class="fr-row pk-room">${frAvatar(u, 36)}<div><b>${esc(frNameOf(u))}’s room</b><div class="note">${esc(st)}</div></div><button class="btn small" type="button" data-pkroom="${esc(v.p)}">Join</button></div>`;
+  }).join("") : `<p class="note">None right now. When a friend opens a room it pops up, and shows here.</p>`;
+  el.querySelectorAll("[data-pkroom]").forEach(b => b.onclick = () => openParty(b.dataset.pkroom));
+}
+// Friends › Play › Poker: rooms to join, or make your own
+function pkRoomsOpen(){
+  const g = GAMES.poker, friends = Object.keys(frState().list).length;
+  openSheet(`<div class="sheet-head"><div><h2 id="pkr-t">${g.ic} Poker</h2><div class="note">Texas Hold’em for play tokens</div></div>
+      <div class="row gm-headbtns"><button class="icon-btn gm-help" type="button" id="gmHelp" aria-label="How to play">?</button><button class="icon-btn" data-close aria-label="Close">${icon("x")}</button></div></div>
+    <div class="gm pk-rooms"><h3>Rooms open</h3><div id="pkRoomList"><p class="note">Looking…</p></div>
+      <button class="btn primary wide" type="button" id="pkRoomNew"${friends ? "" : " disabled"}>Create a room</button>
+      <p class="note">${friends ? "Everyone on your friends list can see your room and join it. You deal when you’re ready; anyone can join later, even mid-game." : "Add a friend first (Friends › Add friend): they’re who can see your room and join it."}</p>
+      <button class="btn wide" type="button" id="pkRoomBots">🤖 Practise against bots</button></div>`, "pkr-t");
+  $("#gmHelp").onclick = () => gmShowRules("poker", $("#sheetRoot .sheet"));
+  if (!gmSeen("poker")) gmShowRules("poker", $("#sheetRoot .sheet"));
+  $("#pkRoomNew").onclick = () => pkRoomCreate($("#pkRoomNew"));
+  $("#pkRoomBots").onclick = () => openPokerBots();
+  pkRoomsPaint($("#pkRoomList"));
+}
 /* ---------- help: what beats what, and how the dealing stays fair ---------- */
 function pkOverlay(html){
   const sh = $("#sheetRoot .sheet"); if (!sh) return;
@@ -1321,7 +1560,7 @@ function pkShowBoard(){
 
 /* ---------- sounds: made on the phone (Web Audio), nothing to download; the speaker button turns them off. A wooden table on the
    sand (Dylan, 20 Dec 2026): cards slide and flick on the felt, wooden chips clack and stack, a check is two knocks on the wood,
-   the buttons click, and the sea and a little wind go on quietly behind. ---------- */
+   the buttons click, and the sea goes on quietly behind. ---------- */
 let pkAC = null, pkNB = null, pkAmb = null;
 const pkSndOn = () => lsGet("pk-snd", true) !== false;
 function pkAudio(){
@@ -1332,6 +1571,7 @@ function pkAudio(){
 }
 // iPhones only allow sound after a tap: the first tap on the table wakes it up (and starts the sea)
 function pkAudioWake(){
+  if (typeof pkCmPrime === "function") pkCmPrime();
   const a = pkAudio(); if (!a) return;
   if (a.state === "suspended") a.resume().then(() => pkAmbience()).catch(() => {}); else pkAmbience();
 }
@@ -1373,19 +1613,23 @@ function pkSnd(kind, delay = 0){
     pkBurst(a, x + 0.02, 0.22, 1600, 0.7, 0.1, "bandpass", 600); pkKnock(a, x + 0.3, 0.12);
   }
   else if (kind === "chip"){ pkClack(a, t, 0.3); pkClack(a, t + 0.05 + Math.random() * 0.02, 0.18); }
+  else if (kind === "lift"){ pkClack(a, t, 0.12); pkBurst(a, t + 0.01, 0.03, 2600, 1.5, 0.04, "bandpass", 1800); }
   else if (kind === "stack"){ pkBurst(a, t, 0.22, 1300, 0.9, 0.07, "bandpass", 2200); for (let i = 0; i < 6; i++) pkClack(a, t + 0.04 + i * 0.045 + Math.random() * 0.015, 0.2 - i * 0.015); }
   else if (kind === "allin"){ pkBurst(a, t, 0.4, 600, 0.6, 0.12, "lowpass", 300); for (let i = 0; i < 12; i++) pkClack(a, t + 0.03 + i * 0.035 + Math.random() * 0.02, 0.24); }
   else if (kind === "check"){ pkKnock(a, t, 0.5); pkKnock(a, t + 0.16, 0.42); }
   else if (kind === "fold"){ pkBurst(a, t, 0.17, 2400, 0.7, 0.13, "bandpass", 800); pkBurst(a, t + 0.14, 0.06, 420, 1, 0.16, "lowpass"); }
   else if (kind === "click"){ pkBurst(a, t, 0.012, 3000, 2.5, 0.35); pkTone(a, t, 320, 0.05, "triangle", 0.22, 190); pkBurst(a, t + 0.002, 0.03, 900, 3, 0.2); }
   else if (kind === "turn") [784, 1047].forEach((f, i) => { pkTone(a, t + i * 0.13, f, 0.35, "sine", 0.14); pkTone(a, t + i * 0.13, f * 4, 0.08, "sine", 0.03); });
+  // the crab: a scurry of little feet on the sand or the felt, and clicks on the wooden rail
+  else if (kind === "sand") for (let i = 0; i < 9; i++) pkBurst(a, t + i * 0.055 + Math.random() * 0.02, 0.02, 2600 + Math.random() * 1500, 1.2, 0.035);
+  else if (kind === "scuttle") for (let i = 0; i < 8; i++) pkBurst(a, t + i * 0.07 + Math.random() * 0.025, 0.006, 5200 + Math.random() * 1800, 4, 0.06);
   else if (kind === "tick"){ pkTone(a, t, 1250, 0.03, "sine", 0.12); pkBurst(a, t, 0.01, 3500, 3, 0.08); }
   else if (kind === "win"){
     [523, 659, 784, 1047].forEach((f, i) => { pkTone(a, t + i * 0.1, f, 0.45, "sine", 0.13); pkTone(a, t + i * 0.1, f * 4, 0.1, "sine", 0.025); });
     for (let i = 0; i < 10; i++) pkClack(a, t + 0.35 + i * 0.05 + Math.random() * 0.02, 0.2);
   }
 }
-// the beach behind the table, very quietly, while it's open with the sound on: the sea coming in every eight seconds or so, and wind
+// the beach behind the table, very quietly, while it's open with the sound on: the sea coming in every eight seconds or so
 function pkAmbience(on = !!PK && pkSndOn()){
   const a = pkAC;
   if (!on || !a || a.state !== "running"){
@@ -1405,13 +1649,9 @@ function pkAmbience(on = !!PK && pkSndOn()){
   seaF.type = "lowpass"; seaF.frequency.value = 650; seaG.gain.value = 0.03;
   sea.connect(seaF).connect(seaG).connect(out);
   const seaL = lfo(0.12, 0.024, seaG.gain), seaL2 = lfo(0.12, 300, seaF.frequency);
-  // the wind in the palms: a band of noise that wanders
-  const wind = loop(), windF = a.createBiquadFilter(), windG = a.createGain();
-  windF.type = "bandpass"; windF.frequency.value = 520; windF.Q.value = 0.6; windG.gain.value = 0.012;
-  wind.connect(windF).connect(windG).connect(out);
-  const windL = lfo(0.07, 260, windF.frequency);
-  const src = [sea, wind, seaL, seaL2, windL], t0 = a.currentTime;
-  sea.start(t0); wind.start(t0, 2.7); [seaL, seaL2, windL].forEach(o => o.start(t0));
+  // (no wind in the palms any more: Dylan, 20 Dec 2026)
+  const src = [sea, seaL, seaL2], t0 = a.currentTime;
+  sea.start(t0); [seaL, seaL2].forEach(o => o.start(t0));
   pkAmb = {out, src};
 }
 
@@ -1431,7 +1671,8 @@ function pkLobby(box, ctx){
   const c = gmCache.pk || (gmCache.pk = {buy:100, rb:true, own:null});
   const sb = PK_SB, cfg = {sb}, buy = c.own != null ? pkBuyChips(c.own, sb) : c.buy * PK_BB;
   pkBeach(box);
-  box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-panel">${Object.keys(party.m).map(u => `<div class="fr-row">${frAvatar(u, 36, party.m[u])}<div><b>${gmName(ctx, u)}</b><div class="note">${joined.includes(u) ? "At the table" : "Invited, not opened it yet"}</div></div>${joined.includes(u) ? icon("check", "i s") : ""}</div>`).join("")}</div>
+  const room = !!party.room, who = room ? joined : Object.keys(party.m);
+  box.innerHTML = `<div class="gm-lobby pk-lobby"><div class="pk-panel">${room ? `<h3 class="pk-rh">${host ? "Your room" : `${gmName(ctx, party.h)}’s room`} · ${joined.length} in</h3>` : ""}${who.map(u => `<div class="fr-row">${frAvatar(u, 36, party.m[u])}<div><b>${gmName(ctx, u)}</b><div class="note">${joined.includes(u) ? "At the table" : "Invited, not opened it yet"}</div></div>${joined.includes(u) ? icon("check", "i s") : ""}</div>`).join("")}</div>
     ${host ? `<div class="pk-set pk-panel">
       <div class="field"><span>Everyone starts with (tokens; blinds ${esc(pkAmt(1, cfg))} and ${esc(pkAmt(2, cfg))})</span><div class="flags">${PK_BUYS.map(b => `<button class="chip" type="button" data-pkb="${b}" aria-pressed="${c.own == null && b === c.buy}">${PK_TK}${esc(pkAmt(b * PK_BB, cfg))}</button>`).join("")}<button class="chip" type="button" id="pkOwn" aria-pressed="${c.own != null}">Your own amount</button></div>
         ${c.own != null ? `<label class="pk-own">${PK_TK}<input type="number" inputmode="numeric" id="pkOwnV" min="0" step="any" value="${c.own || ""}" placeholder="${esc(fmtNum(PK_BUYS[1] * PK_BB * sb))}" aria-label="How many tokens everyone starts with"></label>
@@ -1439,7 +1680,8 @@ function pkLobby(box, ctx){
       <button class="switch" type="button" id="pkRb" aria-pressed="${c.rb}"><i></i>Buy back in when you run out</button>
       <p class="note" id="pkSum">${esc(pkAmt(buy, cfg))} tokens each. Play tokens: nobody pays anyone anything.</p></div>` : ""}
     <div class="pk-panel" id="pkBoard">${pkBoardHTML(Object.keys(party.m), ctx)}</div>
-    <p class="note pk-wait">${host ? (joined.length >= 2 ? "Deal when everyone’s here (late arrivals can take a seat)." : "Waiting for someone to open their invite (a popup when their app is open).") : "Waiting for the host to deal…"}</p>
+    <p class="note pk-wait">${room ? (host ? (joined.length >= 2 ? "Deal when you’re ready: anyone can still join, even mid-game." : "Your friends can see this room (a popup, and in Friends › Play). Deal once someone’s joined.") : `Waiting for ${gmName(ctx, party.h)} to deal…`)
+      : host ? (joined.length >= 2 ? "Deal when everyone’s here (late arrivals can take a seat)." : "Waiting for someone to open their invite (a popup when their app is open).") : "Waiting for the host to deal…"}</p>
     ${host ? `<button class="btn primary wide pk-wood go" type="button" id="pkDeal" ${joined.length >= 2 ? "" : "disabled"}>Deal${joined.length >= 2 ? ` (${Math.min(joined.length, PK_SEATS)} players)` : ""}</button>` : ""}</div>`;
   pkBoardLoad(Object.keys(party.m), ctx);
   if (!host) return;
@@ -1472,9 +1714,10 @@ function paintPoker(box, ctx, s){
   if (PK.box !== box){ PK.box = box; PK.built = false; }
   pkRender();
 }
-/* ---------- the Changs, the spliff and the cigarette (Dylan, 20 Dec 2026): tap one and you have it, seen through your own eyes,
-   then a few seconds of feeling it: drunk (everything sways), stoned (a little red, your eyelids heavy at the top and bottom of
-   the screen) or relaxed (warm, slow breathing). On this phone only: nothing is sent to anyone. ---------- */
+/* ---------- the Changs, the spliff and the cigarette (Dylan, 20 Dec 2026): tap one and you have it, seen through your own eyes
+   (drawn on a canvas as the table draws them, third round), then a few seconds of feeling it: drunk (only the beer moves the
+   screen: your head tips back to drink, then everything sways), stoned (a little red, heavy eyelids) or relaxed (warm). The smoke
+   is drawn too: a wisp off the lit end, then the cloud you breathe out. On this phone only: nothing is sent to anyone. ---------- */
 let pkFxOn = null;
 function pkFxStop(){
   const r = pkFxOn; if (!r) return;
@@ -1504,83 +1747,254 @@ function pkFxSnd(kind, delay = 0, crackle = false){
   else if (kind === "exhale") pkBreathSnd(a, t, 1.8, 1300, 500, 0.08);
   else if (kind === "hic"){ pkTone(a, t, 520, 0.09, "triangle", 0.12, 900); pkBurst(a, t, 0.05, 1500, 2, 0.08); }
 }
+// a puff of smoke to draw with: soft, uneven, made once (so every puff is the same picture, turned and stretched differently)
+let pkSmokeImg = null;
+function pkSmoke(){
+  if (pkSmokeImg) return pkSmokeImg;
+  const c = document.createElement("canvas"); c.width = c.height = 160;
+  const g = c.getContext("2d"); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++){
+    const r = 18 + rnd() * 34, a = rnd() * Math.PI * 2, d = rnd() * 42, x = 80 + Math.cos(a) * d, y = 80 + Math.sin(a) * d;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(244,242,238,${0.16 + rnd() * 0.12})`); gr.addColorStop(0.6, "rgba(236,234,230,.06)"); gr.addColorStop(1, "rgba(230,228,224,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 160, 160);
+  }
+  return (pkSmokeImg = c);
+}
+// the Chang to drink from, drawn once at full size (the table's own bottle is too small a picture to hold up to your eyes): green
+// glass full of beer, the gold neck band, the white oval label with its name, the light down the glass. Upright: cap at the top.
+let pkBottleImg = null;
+function pkBottleArt(){
+  if (pkBottleImg) return pkBottleImg;
+  const BW = 200, BH = 740, c = document.createElement("canvas"); c.width = BW; c.height = BH;
+  const g = c.getContext("2d"), m = BW / 2, R = BW * 0.47;
+  const half = v => v < 0.035 ? 0.31 : v < 0.3 ? 0.24 + 0.04 * (v - 0.035) / 0.265 : v < 0.45 ? 0.28 + 0.72 * (t => t * t * (3 - 2 * t))((v - 0.3) / 0.15) : v < 0.975 ? 1 : 1 - 0.08 * (v - 0.975) / 0.025;
+  g.beginPath();
+  for (let i = 0; i <= 200; i++){ const v = i / 200; g.lineTo(m + half(v) * R, v * BH); }
+  for (let i = 200; i >= 0; i--){ const v = i / 200; g.lineTo(m - half(v) * R, v * BH); }
+  g.closePath(); g.save(); g.clip();
+  // the glass with beer behind it: dark olive at the sides, warmer in the middle
+  const gl = g.createLinearGradient(m - R, 0, m + R, 0);
+  [[0, "#062A08"], [0.16, "#0F4A12"], [0.42, "#2C6E1C"], [0.58, "#346F1D"], [0.84, "#124A12"], [1, "#052206"]].forEach(([o, k]) => gl.addColorStop(o, k));
+  g.fillStyle = gl; g.fillRect(0, 0, BW, BH);
+  // the cap: crimped gold
+  const cap = g.createLinearGradient(m - R * 0.31, 0, m + R * 0.31, 0);
+  [[0, "#6B4B12"], [0.35, "#F3D27A"], [0.6, "#C99A35"], [1, "#5A3D0C"]].forEach(([o, k]) => cap.addColorStop(o, k));
+  g.fillStyle = cap; g.fillRect(0, 0, BW, BH * 0.037);
+  g.fillStyle = "rgba(60,40,10,.5)"; for (let i = 0; i < 9; i++) g.fillRect(m - R * 0.31 + i * R * 0.0775, BH * 0.03, 2, BH * 0.007);
+  // the neck band: gold with a green line
+  const nb = (y0, y1, body) => { g.fillStyle = body; g.fillRect(0, y0 * BH, BW, (y1 - y0) * BH); };
+  const gold = g.createLinearGradient(0, 0, BW, 0); [[0, "#8A6A22"], [0.4, "#F6E2A2"], [0.7, "#D8B35A"], [1, "#7A5A18"]].forEach(([o, k]) => gold.addColorStop(o, k));
+  nb(0.12, 0.25, gold); nb(0.165, 0.2, "#1D6B2A"); nb(0.172, 0.193, "#E9D9A8");
+  // the label: a white oval with a green rim and the name, and a gold band under it
+  g.save(); g.translate(m + R * 0.22, BH * 0.66); g.scale(0.78, 1);
+  g.fillStyle = "#1C6A2A"; g.beginPath(); g.ellipse(0, 0, R * 0.9, BH * 0.13, 0, 0, 7); g.fill();
+  g.fillStyle = "#F3EEDC"; g.beginPath(); g.ellipse(0, 0, R * 0.82, BH * 0.118, 0, 0, 7); g.fill();
+  g.strokeStyle = "#C9A24A"; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, R * 0.76, BH * 0.108, 0, 0, 7); g.stroke();
+  g.fillStyle = "#17652A"; g.font = `italic bold ${Math.round(BW * 0.25)}px Georgia, "Times New Roman", serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("Chang", 0, -BH * 0.012);
+  g.fillStyle = "#B58A2E"; g.fillRect(-R * 0.45, BH * 0.045, R * 0.9, 3);
+  g.restore();
+  nb(0.835, 0.865, gold); nb(0.845, 0.855, "#1D6B2A");
+  // round: shade the labels and the glass towards the sides, then the light down it
+  const sh = g.createLinearGradient(m - R, 0, m + R, 0);
+  [[0, "rgba(0,0,0,.55)"], [0.2, "rgba(0,0,0,.12)"], [0.45, "rgba(0,0,0,0)"], [0.75, "rgba(0,0,0,.1)"], [1, "rgba(0,0,0,.6)"]].forEach(([o, k]) => sh.addColorStop(o, k));
+  g.fillStyle = sh; g.fillRect(0, 0, BW, BH);
+  const hl = g.createLinearGradient(m - R, 0, m + R, 0);
+  [[0.2, "rgba(255,255,255,0)"], [0.27, "rgba(255,255,255,.55)"], [0.31, "rgba(255,255,255,.12)"], [0.35, "rgba(255,255,255,0)"],
+   [0.72, "rgba(255,255,255,0)"], [0.79, "rgba(255,255,255,.18)"], [0.85, "rgba(255,255,255,0)"]].forEach(([o, k]) => hl.addColorStop(o, k));
+  g.fillStyle = hl; g.fillRect(0, 0, BW, BH);
+  g.restore();
+  return (pkBottleImg = c);
+}
+/* what you hold, drawn as the table's are (the ashtray's cigarette and spliff: white paper and a tan filter, a cream paper cone with
+   a card crutch): seen from your own eyes, so its near end (at your mouth, the bottom middle)
+   is big and its far end small. a, b: the near and far ends; wa, wb: how thick there; lit: how bright the end burns (0 to 1) */
+function pkFxStick(g, kind, a, b, wa, wb, lit, t){
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+  const pt = (s, w) => [a[0] + dx * s + nx * w, a[1] + dy * s + ny * w], wAt = s => wa + (wb - wa) * s;
+  const band = (s0, s1, fill) => {
+    g.beginPath();
+    const p0 = pt(s0, wAt(s0) / 2), p1 = pt(s1, wAt(s1) / 2), p2 = pt(s1, -wAt(s1) / 2), p3 = pt(s0, -wAt(s0) / 2);
+    g.moveTo(...p0); g.lineTo(...p1); g.lineTo(...p2); g.lineTo(...p3); g.closePath();
+    // round, so lit from the top left: light on one side, shade on the other
+    const m = pt((s0 + s1) / 2, 0), w = wAt((s0 + s1) / 2) / 2, gr = g.createLinearGradient(m[0] + nx * w, m[1] + ny * w, m[0] - nx * w, m[1] - ny * w);
+    fill.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fill();
+  };
+  const spl = kind === "spliff";
+  g.save();
+  g.shadowColor = "rgba(20,10,4,.35)"; g.shadowBlur = wa * 0.5; g.shadowOffsetY = wa * 0.12;
+  if (spl){
+    band(0, 0.13, [[0, "#B49A72"], [0.35, "#E6D7B8"], [0.7, "#D8C6A2"], [1, "#8E7552"]]);                                // the card crutch
+    band(0.12, 0.91, [[0, "#BFB194"], [0.3, "#F7F1E2"], [0.62, "#EFE6D1"], [1, "#A99A7C"]]);                              // the paper
+  } else {
+    band(0, 0.3, [[0, "#9A5C22"], [0.32, "#E7A45A"], [0.62, "#D48A3E"], [1, "#7C4517"]]);                                 // the filter
+    band(0.3, 0.91, [[0, "#C9C6BF"], [0.3, "#FFFFFF"], [0.65, "#F2F0EA"], [1, "#B7B3AA"]]);                               // the paper
+  }
+  g.shadowColor = "transparent";
+  // a little detail: the filter's cork flecks and its gold line; the spliff's twist of paper and its seam
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  if (!spl){
+    g.fillStyle = "rgba(120,60,20,.35)";
+    for (let i = 0; i < 46; i++){ const s = rnd() * 0.28, w = (rnd() - 0.5) * wAt(s) * 0.85, p = pt(s, w); g.beginPath(); g.arc(p[0], p[1], wAt(s) * (0.012 + rnd() * 0.02), 0, 7); g.fill(); }
+    g.strokeStyle = "rgba(196,150,60,.85)"; g.lineWidth = Math.max(1, wAt(0.3) * 0.05);
+    g.beginPath(); g.moveTo(...pt(0.3, wAt(0.3) / 2)); g.lineTo(...pt(0.3, -wAt(0.3) / 2)); g.stroke();
+  } else {
+    g.strokeStyle = "rgba(150,130,96,.35)"; g.lineWidth = Math.max(1, wa * 0.03);
+    g.beginPath(); g.moveTo(...pt(0.13, -wAt(0.13) * 0.18)); g.lineTo(...pt(0.98, wAt(0.98) * 0.12)); g.stroke();
+    g.fillStyle = "rgba(90,110,60,.18)";
+    for (let i = 0; i < 30; i++){ const s = 0.2 + rnd() * 0.75, p = pt(s, (rnd() - 0.5) * wAt(s) * 0.7); g.beginPath(); g.arc(p[0], p[1], wAt(s) * 0.03, 0, 7); g.fill(); }
+  }
+  // the lit end: the paper browned and charred where it burns, a glowing ring (bright when you breathe in), then grey ash to the tip
+  const fl = 0.85 + 0.15 * Math.sin(t * 37) * Math.sin(t * 13), hot = lit * fl;
+  band(0.9, 0.918, [[0, "#6B4A2A"], [0.35, "#A27A50"], [1, "#3A2614"]]);
+  band(0.912, 0.93, [[0, "#1C120C"], [0.4, "#3A2A20"], [1, "#120A06"]]);
+  band(0.926, 0.948, [[0, `rgb(${120 + hot * 80},${30 + hot * 40},10)`], [0.35, `rgb(255,${110 + hot * 110},${30 + hot * 90})`], [0.7, `rgb(${230 + hot * 25},${80 + hot * 80},20)`], [1, `rgb(${110 + hot * 60},25,8)`]]);
+  band(0.944, 1, [[0, "#6E6A64"], [0.3, "#C9C4BC"], [0.6, "#A8A39B"], [1, "#55514C"]]);
+  g.fillStyle = "rgba(70,66,60,.4)";
+  for (let i = 0; i < 26; i++){ const s = 0.95 + rnd() * 0.048, p = pt(s, (rnd() - 0.5) * wAt(s) * 0.8); g.beginPath(); g.arc(p[0], p[1], wAt(s) * (0.02 + rnd() * 0.03), 0, 7); g.fill(); }
+  const e = pt(1, 0), we = wAt(1);
+  g.save(); g.translate(e[0], e[1]); g.rotate(Math.atan2(uy, ux));
+  const capG = g.createLinearGradient(0, -we / 2, 0, we / 2);
+  capG.addColorStop(0, "#77736D"); capG.addColorStop(0.4, "#BDB8B0"); capG.addColorStop(1, "#4F4B46");
+  g.fillStyle = capG; g.beginPath(); g.ellipse(0, 0, we * 0.16, we * 0.5, 0, -Math.PI / 2, Math.PI / 2); g.fill();
+  g.restore();
+  // its glow on the paper and in the air round it
+  const em = pt(0.937, 0), wm = wAt(0.937), rr = wm * (1 + hot * 1.8);
+  const glow = g.createRadialGradient(em[0], em[1], 0, em[0], em[1], rr);
+  glow.addColorStop(0, `rgba(255,150,60,${0.15 + hot * 0.5})`); glow.addColorStop(1, "rgba(255,110,40,0)");
+  g.globalCompositeOperation = "lighter"; g.fillStyle = glow; g.beginPath(); g.arc(em[0], em[1], rr, 0, 7); g.fill(); g.globalCompositeOperation = "source-over";
+  g.restore();
+  return e;
+}
 function pkFx(kind){
   const P = PK, sh = P && P.box && P.box.closest(".sheet"); if (!sh) return;
   pkFxStop(); pkAudioWake();
-  const W = sh.clientWidth, Hh = sh.clientHeight, calm = pkCalm();
+  const W = sh.clientWidth, Hh = sh.clientHeight, calm = pkCalm(), spl = kind === "spliff", beer = kind === "chang";
   const layer = document.createElement("div");
   layer.className = "pk-fx k-" + kind; layer.setAttribute("aria-hidden", "true");
-  const held = kind === "chang" ? `<i class="fx-bottle"></i>` : `<i class="fx-stick"><b class="fx-paper"></b><b class="fx-end"></b><b class="fx-em"></b></i>`;
-  const puffs = kind === "chang" ? 0 : kind === "spliff" ? 8 : 4;
-  layer.innerHTML = `<i class="fx-vig"></i>${kind === "spliff" ? `<i class="fx-eye"></i>` : ""}${held}${"<s class=\"fx-puff\"></s>".repeat(puffs)}`;
+  layer.innerHTML = `<i class="fx-vig"></i>${spl ? `<i class="fx-eye"></i>` : ""}<canvas class="fx-cv"></canvas>${beer ? `<canvas class="fx-cv bt"></canvas>` : ""}`;
   // (the tint is on its own, straight on the sheet: it mixes its colour with the game under it, which it can't from inside the layer)
   const tint = document.createElement("i"); tint.className = "pk-fx-tint k-" + kind; tint.setAttribute("aria-hidden", "true");
   sh.appendChild(tint); sh.appendChild(layer);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), cvs = [...layer.querySelectorAll(".fx-cv")].map(cv => {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); const x = cv.getContext("2d"); x.scale(dpr, dpr); return x;
+  });
+  // (the bottle has its own canvas: so close to your eyes it's a little out of focus, the smoke isn't)
+  const g0 = cvs[0], gb = cvs[1] || cvs[0];
+  let g = g0;
   const r = pkFxOn = {sheet:sh, layer, tint, anims:[], raf:0, t0:performance.now()};
   const an = (el, frames, o) => { if (!el || !el.animate) return; const x = el.animate(frames, Object.assign({fill:"both", easing:"ease-in-out"}, o)); r.anims.push(x); return x; };
-  const $l = s => layer.querySelector(s);
-  // what's in your hand: it comes up from the bottom right to your mouth (the bottom middle of the screen), then goes again
-  let use = 0;                                                                                 // how long having it takes, in seconds
-  if (kind === "chang"){
-    const bh = Math.min(Hh * 0.82, W * 1.9), bw = bh * 58 / 132, b = $l(".fx-bottle");
-    Object.assign(b.style, {width:bw + "px", height:bh + "px"});
-    const at = (x, y, a) => `translate(${x - bw / 2}px,${y}px) rotate(${a}deg)`;
-    use = 3.2;
-    an(b, [{transform:at(W * 1.25, Hh * 1.3, 245)}, {transform:at(W * 0.55, Hh * 1.03, 202), offset:0.2}, {transform:at(W * 0.5, Hh * 1.02, 189), offset:0.34},
-      {transform:at(W * 0.5, Hh * 1.01, 181), offset:0.55}, {transform:at(W * 0.5, Hh * 1.0, 176), offset:0.7}, {transform:at(W * 0.56, Hh * 1.04, 200), offset:0.84},
-      {transform:at(W * 1.25, Hh * 1.35, 248)}], {duration:use * 1000});
-    [1.05, 1.4, 1.75, 2.1].forEach(t => pkFxSnd("glug", t));
-  } else {
-    const spl = kind === "spliff", L = W * (spl ? 0.6 : 0.56), T = W * (spl ? 0.09 : 0.08), s = $l(".fx-stick");
-    Object.assign(s.style, {width:L + "px", height:T + "px"});
-    const at = (x, y, a) => `translate(${x}px,${y - T / 2}px) rotate(${a}deg)`;
-    use = spl ? 3.4 : 2.8;
-    an(s, [{transform:at(W * 1.1, Hh * 1.1, -14)}, {transform:at(W * 0.4, Hh + T * 0.1, -32), offset:0.24}, {transform:at(W * 0.4, Hh, -30), offset:0.62},
-      {transform:at(W * 0.58, Hh * 1.02, -24), offset:0.8}, {transform:at(W * 1.15, Hh * 1.18, -10)}], {duration:use * 1000});
-    // the end glows as you breathe in
-    an($l(".fx-em"), [{opacity:0.35, transform:"scale(.85)"}, {opacity:0.35, transform:"scale(.85)", offset:0.25}, {opacity:1, transform:"scale(1.25)", offset:0.58},
-      {opacity:0.45, transform:"scale(.9)", offset:0.75}, {opacity:0.35, transform:"scale(.85)"}], {duration:use * 1000});
-    pkFxSnd("drag", use * 0.27, spl); pkFxSnd("exhale", use * 0.82);
-    // then you breathe the smoke out, up across the screen
-    layer.querySelectorAll(".fx-puff").forEach((p, i) => {
-      const sz = W * (spl ? 0.55 + Math.random() * 0.45 : 0.35 + Math.random() * 0.25), dx = (Math.random() - 0.5) * W * 0.7;
-      Object.assign(p.style, {width:sz + "px", height:sz + "px", left:(W - sz) / 2 + "px", top:(Hh * 0.95 - sz / 2) + "px"});
-      an(p, [{opacity:0, transform:"translate(0,0) scale(.25)"}, {opacity:spl ? 0.62 : 0.45, transform:`translate(${dx * 0.3}px,${-Hh * 0.12}px) scale(.8)`, offset:0.18},
-        {opacity:0, transform:`translate(${dx}px,${-Hh * (0.55 + Math.random() * 0.25)}px) scale(${spl ? 2.4 : 1.8})`}],
-        {duration:(spl ? 3600 : 2800) + Math.random() * 600, delay:(use * 0.84 + i * 0.16) * 1000, easing:"cubic-bezier(.2,.6,.4,1)"});
-    });
-  }
-  // then how it feels, for this many seconds after
-  const feel = kind === "chang" ? 9 : kind === "spliff" ? 11 : 8, start = use * (kind === "chang" ? 0.75 : 0.85), total = start + feel;
-  const ms = s => s * 1000, f = t => Math.min(1, Math.max(0, t / total));
-  if (kind === "spliff"){
-    an(tint, [{opacity:0}, {opacity:0, offset:f(start)}, {opacity:1, offset:f(start + 1.5)}, {opacity:1, offset:f(total - 2)}, {opacity:0}], {duration:ms(total), easing:"linear"});
-    // heavy eyelids: the opening narrows, droops, blinks once, and opens again at the end
+  const $l = sel => layer.querySelector(sel);
+  const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const lerp = (p, q, k) => p + (q - p) * k;
+  // a path through key moments: [time, value...]; the value in between, eased
+  const path = (keys, t) => { let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++; const [t0, ...v0] = keys[i], [t1, ...v1] = keys[i + 1]; const k = ease((t - t0) / ((t1 - t0) || 1)); return v0.map((v, j) => lerp(v, v1[j], k)); };
+  const smoke = [], img = pkSmoke();
+  const puff = (x, y, vx, vy, s0, s1, a0, life) => smoke.push({x, y, vx, vy, s0, s1, a0, life, age:0, rot:Math.random() * 6.3, spin:(Math.random() - 0.5) * 0.6});
+  // how long having it takes, then how it feels
+  const use = beer ? 4.2 : spl ? 5.2 : 4.6, feel = beer ? 9 : spl ? 11 : 8, start = use * (beer ? 0.8 : 0.85), total = start + feel;
+  const ms = x => x * 1000, f = t => Math.min(1, Math.max(0, t / total));
+  if (beer){
+    [1.35, 1.75, 2.15, 2.55, 2.95].forEach(t => pkFxSnd("glug", t));
+    [start + 2.6, start + 6.1].forEach(t => pkFxSnd("hic", t));
+  } else { pkFxSnd("drag", 1.0, spl); pkFxSnd("exhale", 2.95); }
+  // the feeling: a warm tint (the beer), a red one and heavy eyelids (the spliff), a warm calm (the cigarette)
+  an(tint, [{opacity:0}, {opacity:0, offset:f(start)}, {opacity:1, offset:f(start + 1.5)}, {opacity:1, offset:f(total - 2.5)}, {opacity:0}], {duration:ms(total), easing:"linear"});
+  if (spl){
     // (its height, not a squash, so the dark round it always reaches the edges of the screen)
-    const e = (s, t) => ({height:s * 100 + "%", offset:f(t)});
+    const e = (sz, t) => ({height:sz * 100 + "%", offset:f(t)});
     an($l(".fx-eye"), [e(1.5, 0), e(1.5, start - 0.4), e(0.84, start + 1.1), e(0.74, start + 3.5), e(0.06, start + 4), e(0.8, start + 4.6), e(0.7, start + 7.5), e(1.5, total)],
       {duration:ms(total), easing:"ease-in-out"});
-  } else {
-    an(tint, [{opacity:0}, {opacity:0, offset:f(start)}, {opacity:1, offset:f(start + 1.5)}, {opacity:1, offset:f(total - 2.5)}, {opacity:0}], {duration:ms(total), easing:"linear"});
   }
-  // the edges darken as it comes on, and breathe (slowly for the cigarette)
   an($l(".fx-vig"), [{opacity:0}, {opacity:0.9, offset:Math.min(0.3, f(use * 0.4))}, {opacity:0.55, offset:f(start + 1)}, {opacity:0.85, offset:f(start + 3)}, {opacity:0.5, offset:f(start + 5)}, {opacity:0.8, offset:f(start + 7)}, {opacity:0}],
     {duration:ms(total), easing:"ease-in-out"});
-  if (kind === "chang") [start + 2.6, start + 6.1].forEach(t => pkFxSnd("hic", t));
-  // the screen itself: swaying when drunk, drifting when stoned, a slow breath when relaxed
+  // the bottle, drawn on a canvas of its own each moment (the beer moving inside it), then onto the screen in perspective: its neck
+  // at your mouth is near and big, its bottom up in the sky far away and smaller
+  const art = beer && pkBottleArt(), bc = document.createElement("canvas"); bc.width = 200; bc.height = 740; const bg = bc.getContext("2d");
+  const bw = W * 0.78, bh = Hh * 0.66, K = 1.1;
+  // (bottle: x, y of the neck at your mouth and its turn; stick: the lit end's x, y, then the end at your lips, off the bottom)
+  const BOT = [[0, W * 1.3, Hh * 1.5, 235], [0.9, W * 0.54, Hh * 1.07, 205], [1.3, W * 0.5, Hh * 1.04, 196], [3.1, W * 0.49, Hh * 1.03, 190], [3.5, W * 0.58, Hh * 1.09, 208], [4.2, W * 1.35, Hh * 1.55, 238]];
+  const STK = [[0, W * 1.16, Hh * 1.02, W * 1.08, Hh * 1.46], [0.9, W * 0.57, Hh * 0.77, W * 0.47, Hh * 1.22], [2.3, W * 0.565, Hh * 0.755, W * 0.47, Hh * 1.2],
+    [2.9, W * 0.74, Hh * 0.86, W * 0.7, Hh * 1.3], [3.9, W * 0.74, Hh * 0.86, W * 0.7, Hh * 1.3], [use, W * 1.2, Hh * 1.05, W * 1.15, Hh * 1.5]];
+  let last = 0;
+  const draw = e => {
+    const dt = Math.min(0.05, e - last); last = e;
+    cvs.forEach(x => x.clearRect(0, 0, W, Hh)); g = g0;
+    if (e < use){
+      if (beer){
+        g = gb;
+        const [x, y, ang] = path(BOT, e), drank = ease((e - 1.3) / 1.8);
+        {
+          const BW = 200, BH = 740;
+          bg.globalCompositeOperation = "source-over"; bg.clearRect(0, 0, BW, BH); bg.drawImage(art, 0, 0);
+          bg.globalCompositeOperation = "source-atop";
+          // tipped up, the beer runs down to the neck: the clear glass at the bottom of the bottle (now the top) grows as you drink
+          const air = BH * (0.18 + 0.5 * drank), sy = BH - air + Math.sin(e * 9) * 3;
+          const ag = bg.createLinearGradient(0, BH, 0, sy);
+          ag.addColorStop(0, "rgba(110,190,100,.34)"); ag.addColorStop(0.9, "rgba(105,180,95,.28)"); ag.addColorStop(1, "rgba(200,255,190,.08)");
+          bg.fillStyle = ag; bg.fillRect(0, sy, BW, air + 6);
+          // its surface, a bright wobbling line, foam on it, and bubbles rising up through the beer to it
+          bg.fillStyle = "rgba(250,255,225,.55)"; bg.fillRect(0, sy - 3, BW, 5);
+          bg.fillStyle = "rgba(255,252,235,.35)"; for (let i = 0; i < 14; i++){ bg.beginPath(); bg.arc(20 + i * 12 + Math.sin(e * 5 + i) * 3, sy - 6 - (i % 3) * 3, 3 + (i % 4), 0, 7); bg.fill(); }
+          bg.fillStyle = "rgba(255,250,215,.75)";
+          for (let i = 0; i < 40; i++){
+            const ph = (i * 0.137 + e * (0.35 + (i % 5) * 0.07)) % 1, bx = 40 + ((i * 37) % 60) / 60 * 120 + Math.sin(e * 6 + i) * 3, by = 120 + (sy - 130) * ph;
+            bg.beginPath(); bg.arc(bx, by, 1.2 + (i % 3) * 0.9, 0, 7); bg.fill();
+          }
+          g.save(); g.translate(x, y); g.rotate(ang * Math.PI / 180);
+          g.imageSmoothingQuality = "high";
+          // in perspective: a strip at a time, each narrower and closer to the next the further it is from you
+          const n = 120, Y = v => bh * v * (1 + K) / (1 + K * v);
+          for (let j = 0; j < n; j++){
+            const v0 = j / n, v1 = (j + 1) / n, sc = 1 / (1 + K * (v0 + v1) / 2), w = bw * sc;
+            g.drawImage(bc, 0, v0 * 740, 200, 740 / n + 0.5, -w / 2, Y(v0), w, Y(v1) - Y(v0) + 0.8);
+          }
+          g.restore();
+        }
+        g = g0;
+      } else {
+        const [fx, fy, nx, ny] = path(STK, e);
+        // (a real one at your lips is mostly below your eyes: you see its far half and the lit end, close and big)
+        const wa = W * (spl ? 0.13 : 0.16), wb = W * (spl ? 0.095 : 0.068);
+        const lit = e < 1.0 ? 0.25 : e < 2.3 ? 0.25 + 0.75 * ease((e - 1.0) / 0.7) : 0.25 + 0.75 * (1 - ease((e - 2.3) / 0.8));
+        const tip = pkFxStick(g, kind, [nx, ny], [fx, fy], wa, wb, lit, e);
+        // a thin wisp off the lit end, all the time
+        if (Math.random() < dt * 22) puff(tip[0], tip[1], (Math.random() - 0.3) * 8, -26 - Math.random() * 18, W * 0.018, W * (spl ? 0.2 : 0.14), 0.42, 2.4);
+      }
+    }
+    // breathing out: a cloud from your mouth, up and out across the view
+    if (!beer && e > 2.95 && e < 4.2 && Math.random() < dt * (spl ? 34 : 24)){
+      const k = (e - 2.95) / 1.25;
+      puff(W * (0.5 + (Math.random() - 0.5) * 0.16), Hh * 1.02, (Math.random() - 0.5) * W * 0.45, -Hh * (0.26 + Math.random() * 0.22) * (1 - k * 0.4),
+        W * 0.14, W * (spl ? 1.1 : 0.85) * (0.7 + Math.random() * 0.5), spl ? 0.62 : 0.5, 3.2 + Math.random() * 1.4);
+    }
+    for (let i = smoke.length - 1; i >= 0; i--){
+      const p = smoke[i]; p.age += dt;
+      if (p.age > p.life){ smoke.splice(i, 1); continue; }
+      const k = p.age / p.life;
+      p.vx += Math.sin(e * 1.7 + i) * 6 * dt; p.vy *= 1 - 0.55 * dt; p.vx *= 1 - 0.4 * dt;          // (it curls and slows)
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+      const sz = p.s0 + (p.s1 - p.s0) * (1 - (1 - k) * (1 - k));
+      g.save(); g.globalAlpha = p.a0 * Math.min(1, p.age / 0.25) * (1 - k) * (1 - k * 0.3);
+      g.translate(p.x, p.y); g.rotate(p.rot); g.drawImage(img, -sz / 2, -sz / 2, sz, sz); g.restore();
+    }
+  };
+  // only the beer moves the screen (Dylan, 20 Dec 2026): your head tips back as you drink, then you sway
   const tick = now => {
     if (pkFxOn !== r) return;
     const e = (now - r.t0) / 1000;
-    if (e > total + 0.2){ pkFxStop(); return; }
-    const k = Math.max(0, Math.min(1, (e - start) / 1.6, (total - e) / 2.5));
-    const A = k * k * (3 - 2 * k), tau = Math.PI * 2;
-    if (!calm && A > 0){
-      let rot = 0, tx = 0, ty = 0, sc = 1;
-      if (kind === "chang"){ rot = 2.6 * Math.sin(tau * e / 3.2) + 0.8 * Math.sin(tau * e / 1.3); tx = 16 * Math.sin(tau * e / 2.4 + 1); ty = 7 * Math.sin(tau * e / 1.7); sc = 1.06; }
-      else if (kind === "spliff"){ rot = 1.1 * Math.sin(tau * e / 5.5); tx = 7 * Math.sin(tau * e / 4.1 + 0.5); ty = 4 * Math.sin(tau * e / 3.3); sc = 1.03; }
-      else { sc = 1.012 - 0.012 * Math.cos(tau * e / 4.4); ty = 3 * Math.sin(tau * e / 4.4); }
-      Object.assign(sh.style, {rotate:(rot * A).toFixed(3) + "deg", translate:`${(tx * A).toFixed(2)}px ${(ty * A).toFixed(2)}px`, scale:(1 + (sc - 1) * A).toFixed(4)});
-    } else Object.assign(sh.style, {rotate:"", translate:"", scale:""});
+    if (e > total + 0.2 && !smoke.length){ pkFxStop(); return; }
+    if (!calm || !beer) draw(e);
+    if (beer && !calm){
+      const tilt = ease((e - 0.9) / 0.6) * (1 - ease((e - 3.1) / 0.6));                           // (head back while it's at your mouth)
+      const k = Math.max(0, Math.min(1, (e - start) / 1.6, (total - e) / 2.5)), A = k * k * (3 - 2 * k), tau = Math.PI * 2;
+      // (zoomed in just enough that the sheet's edges never come into view)
+      const rot = A * (1.6 * Math.sin(tau * e / 3.2) + 0.5 * Math.sin(tau * e / 1.3)), tx = A * 10 * Math.sin(tau * e / 2.4 + 1);
+      const ty = A * 6 * Math.sin(tau * e / 1.7) + tilt * Hh * 0.03, sc = 1 + 0.115 * A + 0.065 * tilt;
+      if (A > 0 || tilt > 0) Object.assign(sh.style, {rotate:rot.toFixed(3) + "deg", translate:`${tx.toFixed(2)}px ${ty.toFixed(2)}px`, scale:sc.toFixed(4)});
+      else Object.assign(sh.style, {rotate:"", translate:"", scale:""});
+    }
     r.raf = requestAnimationFrame(tick);
   };
   r.raf = requestAnimationFrame(tick);

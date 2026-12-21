@@ -728,7 +728,9 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       fb.tick(1000);                                                         // a new invite is newer than the last
       await A.pg.click(`#pageview [data-game="${id}"]`); await A.pg.waitForTimeout(600);
       const rules = await A.pg.$("#gmRules"); if (rules) await A.pg.click("#gmRulesOk");
-      await A.pg.click(`[data-gmpick="${uidB}"]`); await A.pg.click("#gmGo"); await A.pg.waitForTimeout(1000);
+      // poker is played in rooms (Dylan, 20 Dec 2026): Create a room, and every friend gets the popup
+      if (id === "poker"){ await A.pg.click("#pkRoomNew"); await A.pg.waitForTimeout(1000); }
+      else { await A.pg.click(`[data-gmpick="${uidB}"]`); await A.pg.click("#gmGo"); await A.pg.waitForTimeout(1000); }
       await B.pg.waitForSelector('#confirmRoot [data-cfm="1"]', {timeout:10000}).catch(() => {});
       const ask = await B.pg.evaluate(() => (document.querySelector("#cfm-t") || {}).textContent || "");
       await B.pg.click('#confirmRoot [data-cfm="1"]').catch(() => {}); await B.pg.waitForTimeout(1200);
@@ -802,10 +804,12 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     ok(shot.mine === 1 && shot.myTurn, "the shot lands on the other phone's fleet, and it's their turn " + JSON.stringify(shot));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
     // Poker: Dylan picks the buy-in in play tokens and deals; each phone sees only its own two cards; they check it down; both phones agree
-    await startWith("poker");
+    const roomAsk = await startWith("poker");
     const lobby = await A.pg.evaluate(() => ({beach:!!document.querySelector(".sheet.pk-beach"), board:/Leaderboard/.test((document.querySelector("#pkBoard") || {}).textContent || ""), deal:!!document.querySelector("#pkDeal:not([disabled])"), sam:/Waiting for the host/.test(document.querySelector("#gmBox").textContent)}));
-    const lobbyB = await B.pg.evaluate(() => /Waiting for the host/.test((document.querySelector("#gmBox") || {}).textContent || ""));
-    ok(lobby.beach && lobby.board && lobby.deal && lobbyB, "Poker: on the beach; the host deals, the others wait; the leaderboard is in the lobby " + JSON.stringify({lobby, lobbyB}));
+    const lobbyB = await B.pg.evaluate(() => /Waiting for Dylan to deal/.test((document.querySelector("#gmBox") || {}).textContent || ""));
+    const room = await A.pg.evaluate(() => (document.querySelector(".pk-rh") || {}).textContent || "");
+    ok(lobby.beach && lobby.board && lobby.deal && lobbyB && /opened a poker room/.test(roomAsk) && /^Your room · 2 in/.test(room),
+      "Poker: Dylan creates a room, Sam gets the popup and joins; on the beach; the host deals, the others wait; the leaderboard is in the lobby " + JSON.stringify({lobby, lobbyB, roomAsk, room}));
     // the host types their own buy-in: 1,500 tokens at 5/10 is 300 small blinds each; the lobby goes up to 250,000
     await A.pg.click("#pkOwn"); await A.pg.fill("#pkOwnV", "1500");
     const own = await A.pg.evaluate(() => ({note:document.querySelector("#pkOwnN").textContent, sum:document.querySelector("#pkSum").textContent,
@@ -850,7 +854,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     // inviting someone to a game that's going: the ••• menu has Invite friends (Sam, the only friend, is at the table already)
     await A.pg.click("#pkMenu"); await A.pg.click('[data-pkm="invite"]'); await A.pg.waitForTimeout(200);
     const inv = await A.pg.evaluate(() => (document.querySelector("#pkInv") || {}).textContent || "");
-    ok(/Invite friends/.test(inv) && /in this game already/.test(inv), "Poker: anyone at the table can invite friends from the ••• menu mid-game " + JSON.stringify(inv.slice(0, 120)));
+    ok(/Invite friends/.test(inv) && /at the table already/.test(inv), "Poker: anyone at the table can invite friends from the ••• menu mid-game " + JSON.stringify(inv.slice(0, 120)));
     await A.pg.click("#gmRulesOk");
     // faces: both turn on the (pretend) camera and microphone; each sees the other's face in their seat and hears them
     for (const P of [A, B]) await P.pg.evaluate(() => pkCamStart());
@@ -913,6 +917,29 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       seen:document.querySelectorAll("#gmBox .pk-seat").length, title:document.querySelector("#gm-t").textContent}));
     const pkDb = Object.keys((fb.root.poker || {})).filter(k => /^local/.test(k)).length;
     ok(pkBot.n >= 2 && pkBot.sum === 400 && pkBot.seats === 2 && pkBot.w <= 393 && /practice/.test(pkBot.title) && pkDb === 0, "Poker against bots: a hand plays through on the phone alone, tokens kept, nothing sent to the database " + JSON.stringify({pkBot, pkDb}));
+    // round 4 (Dylan, 20 Dec 2026): the chat button (8 emoji, quick chats), the peek switch, tokens for another player from their face,
+    // and on a developer phone the commentator and the crab
+    await A.pg.click("#pkChat"); await A.pg.waitForTimeout(300);
+    const pkChat = await A.pg.evaluate(() => ({emo:document.querySelectorAll("#pkChatP [data-emo]").length, quick:document.querySelectorAll("#pkChatP [data-qc]").length,
+      w:Math.round((document.querySelector("#pkChatP") || {getBoundingClientRect:() => ({right:999})}).getBoundingClientRect().right)}));
+    await A.pg.click("#pkChatP [data-emo='1']"); await A.pg.waitForTimeout(400);
+    const pkEmo = await A.pg.evaluate(() => (document.querySelector("#mmPop .mm-pop") || {}).textContent || "");
+    const peek0 = await A.pg.getAttribute("#pkPeek", "aria-checked");
+    await A.pg.click("#pkPeek"); await A.pg.waitForTimeout(200);
+    const peek1 = await A.pg.getAttribute("#pkPeek", "aria-checked");
+    await A.pg.click("#pkPeek");
+    await A.pg.click("#pkView .pk-av[data-cu]"); await A.pg.waitForTimeout(300);
+    const pkGift = await A.pg.evaluate(() => ({open:!!document.querySelector("#pkGiftP"), amts:document.querySelectorAll("#pkGiftP [data-gv]").length}));
+    await A.pg.evaluate(() => { if (typeof pkGiftClose === "function") pkGiftClose(); S.dev = true; });
+    await A.pg.click("#pkMenu"); await A.pg.waitForTimeout(200);
+    const cmItem = await A.pg.evaluate(() => !!document.querySelector('[data-pkm="cm"]') && !!document.querySelector('[data-pkm="crab"]'));
+    await A.pg.click('[data-pkm="cm"]'); await A.pg.waitForTimeout(700);
+    const pkCm = await A.pg.evaluate(() => (document.querySelector(".pk-cm.on") || {}).textContent || "");
+    await A.pg.click("#pkMenu"); await A.pg.waitForTimeout(200); await A.pg.click('[data-pkm="crab"]'); await A.pg.waitForTimeout(1800);
+    const pkCrab = await A.pg.evaluate(() => { const c = document.querySelector(".pk-crab"); return c ? {w:c.width, z:getComputedStyle(c).zIndex, pe:getComputedStyle(c).pointerEvents} : null; });
+    await A.pg.evaluate(() => { S.dev = false; lsSet("pk-cm", false); if (typeof pkCmStop === "function") pkCmStop(); });
+    ok(pkChat.emo === 8 && pkChat.quick >= 1 && pkChat.w <= 393 && /😎/.test(pkEmo) && peek0 !== peek1 && pkGift.open && pkGift.amts >= 1 && cmItem && pkCm.length > 10 && pkCrab && pkCrab.w > 0 && pkCrab.pe === "none",
+      "Poker: emoji and quick chats, the peek switch, giving tokens from a face, and (developers) the commentator and the crab " + JSON.stringify({pkChat, pkEmo, peek0, peek1, pkGift, cmItem, pkCm:pkCm.slice(0, 50), pkCrab}));
     await leave(A); await A.pg.waitForTimeout(500);
     // Guess the price, on your own: a researched price, your guess, the real one
     await A.pg.click('#pageview [data-game="price"]'); await A.pg.waitForTimeout(500);

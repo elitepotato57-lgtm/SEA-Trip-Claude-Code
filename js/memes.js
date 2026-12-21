@@ -40,7 +40,12 @@ const MEMES = [
 ];
 // the quick lines after a poker hand (Dylan, 19 Dec 2026) go the same way as a meme, with ids q0 to q4
 const MM_QUICK = ["Yikes lad", "Get fucked", "Shit", "gg", "Neil deal"];
-const mmById = id => /^q\d$/.test(id) && MM_QUICK[+id[1]] ? {id, q:MM_QUICK[+id[1]]} : MEMES.find(m => m.id === id);
+// your own quick chats (Dylan, 20 Dec 2026: at most 5, each at most 15 letters) go as "t:" and the words; the emoji as e0 to e7
+const MM_EMOJI = ["😬", "😎", "🤣", "😏", "🧐", "💀", "🤡", "😑"];
+const MM_CHAT_MAX = 15;
+const mmClean = t => Array.from(String(t || "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim()).slice(0, MM_CHAT_MAX).join("").trim();
+const mmById = id => typeof id !== "string" ? null : /^q\d$/.test(id) && MM_QUICK[+id[1]] ? {id, q:MM_QUICK[+id[1]]}
+  : /^t:/.test(id) && mmClean(id.slice(2)) ? {id, q:mmClean(id.slice(2))} : /^e\d$/.test(id) && MM_EMOJI[+id[1]] ? {id, q:MM_EMOJI[+id[1]], emo:true} : MEMES.find(m => m.id === id);
 const mmSrc = m => `img/memes/${m.id}.jpg`;
 const memeHTML = (m, cls = "") => `<figure class="mm ${cls}"><img src="${mmSrc(m)}" alt="${esc(m.art)}" decoding="async">${m.t ? `<b class="t">${esc(m.t)}</b>` : ""}${m.b ? `<b class="b">${esc(m.b)}</b>` : ""}</figure>`;
 
@@ -96,7 +101,7 @@ function mmNext(k){
   if (!root){ root = document.createElement("div"); root.id = "mmPop"; document.body.appendChild(root); }
   const sp = mmSpot(x.u), half = x.m.q ? 70 : 64, left = Math.max(8 + half, Math.min(innerWidth - 8 - half, sp.x));
   const inner = x.m.q ? `<div class="mm-q">${esc(x.m.q)}</div>` : memeHTML(x.m, "small");
-  root.insertAdjacentHTML("beforeend", `<div class="mm-pop ${x.m.q ? "quick" : ""} ${sp.seat ? "seat" : ""}" role="status" aria-live="polite" style="left:${left}px;top:${Math.max(8, sp.y - 6)}px;--tail:${(sp.x - left).toFixed(0)}px">${inner}<div class="mm-who">${x.who === "You" ? "You" : x.who}</div></div>`);
+  root.insertAdjacentHTML("beforeend", `<div class="mm-pop ${x.m.q ? "quick" : ""}${x.m.emo ? " emo" : ""} ${sp.seat ? "seat" : ""}" role="status" aria-live="polite" style="left:${left}px;top:${Math.max(8, sp.y - 6)}px;--tail:${(sp.x - left).toFixed(0)}px">${inner}<div class="mm-who">${x.who === "You" ? "You" : x.who}</div></div>`);
   const el = root.lastElementChild; if (!el){ q.on = false; return; }
   if (x.u && typeof pkSnd === "function" && document.querySelector(".pk")) pkSnd(x.m.q ? "chip" : "turn");
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
@@ -122,7 +127,7 @@ function mmPicker(ctx){
 async function mmSend(ctx, id){
   const m = mmById(id); if (!m) return;
   const now = Date.now();
-  if (now - mmLast < 3000){ toast("Give it a few seconds between memes"); return; }
+  if (now - mmLast < (m.q ? 1200 : 3000)){ if (!m.q) toast("Give it a few seconds between memes"); return; }
   mmLast = now;
   const p = $("#mmPick"); if (p) p.remove();
   mmPop(m, "You", ctx.me);

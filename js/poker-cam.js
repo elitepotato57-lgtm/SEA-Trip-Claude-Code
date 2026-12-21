@@ -17,6 +17,8 @@ let PKC = null;
 const pkcPair = (a, b) => a < b ? a + "_" + b : b + "_" + a;
 const pkcCan = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof RTCPeerConnection !== "undefined");
 const pkcOn = () => !!(PKC && PK && PKC.pid === PK.pid);
+// is someone's face coming through
+const pkCamHas = u => !!(pkcOn() && (u === PKC.me ? PKC.stream : PKC.peers[u] && PKC.peers[u].stream));
 
 // the camera button on the table's top bar (beside Hand, as in Dylan's mockups): Faces to start; once on, it mutes and unmutes
 // the microphone, and the ••• menu turns the camera off
@@ -29,7 +31,8 @@ function pkCamBind(box){
   const on = (id, f) => { const el = $("#" + id, box); if (el) el.onclick = e => { e.stopPropagation(); f(); }; };
   on("pkCam", pkCamAsk);
   on("pkMic", () => { PKC.mic = !PKC.mic; PKC.stream.getAudioTracks().forEach(t => t.enabled = PKC.mic); PK.viewKey = ""; pkRender(); });
-  box.querySelectorAll(".pk-av.cam").forEach(el => el.onclick = e => { e.stopPropagation(); pkCamBig(el.dataset.cu); });
+  // (someone else's face opens what you can do for them, which has "See them big"; your own shows big)
+  box.querySelectorAll(".pk-av.cam").forEach(el => el.onclick = e => { e.stopPropagation(); if (PKC && el.dataset.cu !== PKC.me && typeof pkGiftOpen === "function") pkGiftOpen(el.dataset.cu); else pkCamBig(el.dataset.cu); });
 }
 function pkCamAsk(){
   if (lsGet("pkc-ok", false)) return pkCamStart();

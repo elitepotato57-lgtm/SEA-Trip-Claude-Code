@@ -432,6 +432,12 @@ function pkApplyEv(tab, cfg, e){
     if (!tab.seats.includes(e.u)){ if (tab.seats.length >= PK_SEATS || tab.end) return; tab.seats.push(e.u); tab.stacks[e.u] = cfg.buy; tab.buys[e.u] = 1; }
     delete tab.out[e.u];
   } else if (e.a === "end" && e.u === cfg.host) tab.end = true;
+  // a gift (Dylan, 20 Dec 2026): tokens from your own stack to someone else's at the table, at most what you have
+  else if (e.a === "g"){
+    const to = e.v, v = Math.floor(+e.m);
+    if (typeof to !== "string" || to === e.u || !tab.seats.includes(e.u) || !tab.seats.includes(to) || !(v > 0) || tab.end) return;
+    const g = Math.min(v, Math.max(0, tab.stacks[e.u] || 0)); tab.stacks[e.u] -= g; tab.stacks[to] = (tab.stacks[to] || 0) + g;
+  }
 }
 const pkClone = o => JSON.parse(JSON.stringify(o));
 // the pots: one per level of what was put in, for the players still in at that level (out: folded or forfeited)
@@ -474,7 +480,7 @@ function pkReplay(tab0, cfg, list, ck){
   const tab = pkClone(tab0), nextEv = [];
   const s = {stage:"wait", parts:[], btn:null, sbU:null, bbU:null, street:0, stacks:{}, put:{}, bets:{}, folded:{}, allin:{}, acted:{}, curBet:0,
     minRaise:PK_BB, toAct:null, keys:{}, passes:[], deal:{}, board:{1:{}, 2:{}, 3:{}}, cards:[], sec:{}, shown:{}, timed:{}, quit:{}, tLast:tab.t0 || 0,
-    log:[], waitFor:[], why:"", who:null, quiet:[], alarm:false, blinds:false, over:false, endedAt:0, tab, next:null, res:null, pay:null, hands:{}};
+    log:[], waitFor:[], why:"", who:null, quiet:[], alarm:false, blinds:false, over:false, endedAt:0, tab, next:null, res:null, pay:null, hands:{}, gifts:[]};
   const live = () => s.parts.filter(u => !s.folded[u]);
   const pay = (u, a) => { a = Math.max(0, Math.min(a, s.stacks[u])); s.stacks[u] -= a; s.bets[u] += a; s.put[u] += a; if (s.stacks[u] === 0) s.allin[u] = true; return a; };
   const needs = u => !s.folded[u] && !s.allin[u] && (s.bets[u] < s.curBet || (s.acted[u] === undefined && s.parts.some(v => v !== u && !s.folded[v] && !s.allin[v])));
@@ -566,7 +572,9 @@ function pkReplay(tab0, cfg, list, ck){
     if (!e || typeof e !== "object" || typeof e.u !== "string" || typeof e.a !== "string") continue;
     const t = +e.t || 0, u = e.u;
     if (s.over){ if (e.a === "sh" && s.parts.includes(u)) s.shown[u] = true; continue; }
-    if (e.a === "out" || e.a === "in" || e.a === "end"){
+    if (e.a === "out" || e.a === "in" || e.a === "end" || e.a === "g"){
+      // (a gift made during a hand is given when the hand ends, from what's left of the giver's stack then)
+      if (e.a === "g") s.gifts.push({u, to:e.v, v:Math.floor(+e.m) || 0, id, t});
       if (s.stage === "wait"){ pkApplyEv(tab, cfg, e); if (tab.end) end("over", "end", null, t); }
       else nextEv.push(e);
       continue;

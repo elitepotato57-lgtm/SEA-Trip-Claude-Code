@@ -196,6 +196,7 @@ const gmSeen = id => !!(lsGet("gm-seen", {}) || {})[id];
 
 /* ---------- starting a game: pick friends, make the party, invite them ---------- */
 function openGameStart(id){
+  if (id === "poker" && typeof pkRoomsOpen === "function") return pkRoomsOpen();          // poker is played in rooms (20 Dec 2026)
   const g = GAMES[id], f = frState(), list = Object.entries(f.list).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   const pick = new Set();
   openSheet(`<div class="sheet-head"><div><h2 id="gms-t">${g.ic} ${esc(g.n)}</h2><div class="note">${g.max === 2 ? "Pick who to play" : `Pick who to play (up to ${g.max - 1}${g.min === 1 ? ", or just you" : ""})`}</div></div>
@@ -561,13 +562,14 @@ function gmInvited(uid, inv){
   if (!inv || !inv.p || !GAMES[inv.g]) return;
   if (gmPid === inv.p && $("#gmBox")) return;
   if (gmPlaying()){ gmHold(`${frNameOf(uid)} wants to play ${GAMES[inv.g].n}`, () => gmInvited(uid, inv)); return; }
-  askConfirm(`${frNameOf(uid)} wants to play ${GAMES[inv.g].n}`, "Play").then(yes => { if (yes) openParty(inv.p); });
+  askConfirm(inv.r ? `${frNameOf(uid)} opened a poker room` : `${frNameOf(uid)} wants to play ${GAMES[inv.g].n}`, inv.r ? "Join" : "Play").then(yes => { if (yes) openParty(inv.p); });
 }
 
 /* ---------- Friends › Play: the games, your recent games and the Trip tally ---------- */
 const GM_BOTS_TILE = `<div class="gm-list"><button class="gm-tile" type="button" id="gmBots"><span class="gm-tic">🤖</span><span><b>Poker against bots</b><small>Practise on your own · on this phone, works with no signal</small></span>${icon("chevr","i s")}</button></div>`;
 TOOL_PAGES["friends-play"] = root => {
   root.innerHTML = hero({title:"Play", sub:"Games with your mates, for the long bus rides", back:["#tools/friends", "Friends"]}) + `<div class="page friends">${frCfg() ? `<div id="fr-alerts"></div>
+    ${typeof pkRoomsPaint === "function" ? `<div class="block pk-roomsb"><h2>Poker rooms open</h2><div id="gm-rooms"><p class="note">Looking…</p></div></div>` : ""}
     <div class="gm-list">${GAME_ORDER.map(id => { const g = GAMES[id]; return `<button class="gm-tile" type="button" data-game="${id}"><span class="gm-tic">${g.ic}</span><span><b>${esc(g.n)}</b><small>${esc(g.d)} · ${g.max === 2 ? "2 players" : g.min === 1 ? `1–${g.max} players` : `${g.min}–${g.max} players`}</small></span>${icon("chevr","i s")}</button>`; }).join("")}</div>
     ${GM_BOTS_TILE}
     <div id="gm-recent"></div>
@@ -575,6 +577,7 @@ TOOL_PAGES["friends-play"] = root => {
   const bt = $("#gmBots", root); if (bt) bt.onclick = () => openPokerBots();
   if (!frCfg()) return;
   root.querySelectorAll("[data-game]").forEach(b => b.onclick = () => openGameStart(b.dataset.game));
+  if (typeof pkRoomsPaint === "function") pkRoomsPaint($("#gm-rooms", root));
   const rec = (lsGet(GM_RECENT, []) || []).filter(r => GAMES[r.g] && frNow() - r.at < 3 * 864e5);
   if (rec.length) $("#gm-recent").innerHTML = `<div class="block"><h2>Carry on</h2>${rec.map(r => `<button class="fr-row gm-rec" type="button" data-party="${esc(r.pid)}"><span class="gm-tic">${GAMES[r.g].ic}</span><div><b>${esc(GAMES[r.g].n)}</b><div class="note">${r.with.length ? "With " + r.with.map(u => esc(frNameOf(u))).join(", ") : "On your own"} · ${esc(frWhen(r.at))}</div></div>${icon("chevr","i s")}</button>`).join("")}</div>`;
   root.querySelectorAll("[data-party]").forEach(b => b.onclick = () => openParty(b.dataset.party));

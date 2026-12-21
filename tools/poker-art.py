@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "tools", "poker-art")
-OUT = os.path.join(ROOT, "img", "poker")
+OUT = os.environ.get("OUT") or os.path.join(ROOT, "img", "poker")
 CHECK = os.environ.get("CHECK")
 
 def load(n): return np.asarray(Image.open(os.path.join(SRC, n)).convert("RGB")).astype(np.float32)
@@ -351,24 +351,54 @@ def far_end(SC):
     uc = d @ unit([-1, 1]); vc = d @ unit([1, 1]); lenc = np.hypot(*(FAR_L1 - FAR_TL))
     mc = (vc > -3) & (vc < 38) & (uc > -12) & (uc < lenc + 12)
     out[mc] = far_plank(SC, uc, vc)[mc]
-    # the brass corners: the old bottom-left one (135 degrees) turned to fit at the new top-left, the old top-left one at the bottom
-    for Vn, Vo, deg in ((FAR_TL, OLD_L1, 25.17), (FAR_L1, OLD_TL, -45.0)):
+    # the brass corner at the new top-left: the old bottom-left one (135 degrees) turned to fit
+    for Vn, Vo, deg in ((FAR_TL, OLD_L1, 25.17),):
         dx, dy = XXf - Vn[0], YYf - Vn[1]; c, s_ = np.cos(np.radians(-deg)), np.sin(np.radians(-deg))
         src = sample(SC, Vo[0] + c * dx - s_ * dy, Vo[1] + s_ * dx + c * dy)
         k = np.clip((48 - np.hypot(dx, dy)) / 8, 0, 1)
         cw = np.maximum(cw, k)
         out = mix(out, src, k)
+    # where the new corner meets the long side (Dylan circled it, 20 Dec 2026, third round): the side's own plank and rope
+    # carried on up to the corner from one repeat of its pattern further down (50.5 px), meeting the corner's plank on the
+    # line that halves the corner, so the outer edge runs straight and the rope has no gap
+    T_S = unit(np.array([13.8, 797.1]) - FAR_L1); N_S = np.array([T_S[1], -T_S[0]])       # down the side, into the table
+    ds = np.stack([XXf - FAR_L1[0], YYf - FAR_L1[1]], -1); us_ = ds @ T_S; vs_ = ds @ N_S
+    # The side's planks are wider than the corner's (its rope 31 px in, the corner's 25): near the corner they narrow,
+    # as if further away, so the rope runs on round the corner without a step
+    SIDE_K, TAPER = 50.5, 31.0 / 25.0
+    tq = np.clip((us_ - 30) / 30, 0, 1); tq = tq * tq * (3 - 2 * tq)
+    fq = TAPER + (1 - TAPER) * tq
+    vsrc = np.where(vs_ * fq <= 41, vs_ * fq, 41 + (vs_ - 41 / fq))                  # the felt beyond keeps its own size
+    side = sample(SC, FAR_L1[0] + (us_ + SIDE_K) * T_S[0] + vsrc * N_S[0], FAR_L1[1] + (us_ + SIDE_K) * T_S[1] + vsrc * N_S[1])
+    ms = ((us_ > 0.22 * vs_) & (vs_ > -4) & (us_ < 66)).astype(np.float32) * np.clip((66 - us_) / 8, 0, 1) * np.clip((62 - vs_) / 10, 0, 1)
+    rail_s = np.clip((43 - vs_ * fq) / 2, 0, 1)                    # the side's planks and rope; the felt beside them is made
+    out = mix(out, side, ms * rail_s); cw = np.maximum(cw, ms * rail_s)   # again below, with the rest of the new felt
+    felt_s = ((us_ > 0.22 * vs_ - 2) & (us_ < 66) & (vs_ * fq > 41) & (vs_ < 48)).astype(np.float32) * np.clip((66 - us_) / 8, 0, 1)
+    # and its brass: the new top-left corner's plates, opened out from 135 to 155 degrees (each point keeps its distance
+    # from the corner; its angle from the first plank is stretched), over the planks and the rope round the corner
+    def ang(v): return np.arctan2(v[1], v[0])
+    a_out_t, a_in_t = ang(unit(FAR_TL - FAR_L1)), ang(T_S)
+    a_out_s, a_in_s = ang([1.0, 0.0]), ang(unit([-1.0, 1.0]))
+    r_ = np.hypot(ds[..., 0], ds[..., 1]); th = np.mod(np.arctan2(ds[..., 1], ds[..., 0]) - a_out_t + np.pi, 2 * np.pi) - np.pi
+    span_t, span_s = a_in_t - a_out_t, a_in_s - a_out_s
+    th_s = a_out_s + th * span_s / span_t
+    plate = sample(out, FAR_TL[0] + r_ * np.cos(th_s), FAR_TL[1] + r_ * np.sin(th_s))
+    depth = np.minimum(r_ * np.abs(np.sin(th)), r_ * np.abs(np.sin(th - span_t)))
+    inside = (th > -0.05) & (th < span_t + 0.05)
+    near = np.clip(1 - np.abs(th - span_t / 2) / np.radians(28), 0, 1)               # the rope bends deeper at the corner itself
+    kp = inside * np.clip((35 + 14 * near - r_) / 5, 0, 1) * np.clip((31 + 16 * near - depth) / 2, 0, 1)
+    out = mix(out, plate, kp); cw = np.maximum(cw, kp)
     # the right half of the far end is the left half in a mirror (the rest of the table stays as it was)
     mir = np.roll(out[:, ::-1], -1, axis=1)
     out = mix(out, mir, np.clip((XXf - 377.0) * 2, 0, 1) * np.clip((500 - YYf) / 20, 0, 1))
-    cw = np.maximum(cw, cw[:, ::-1])
+    cw = np.maximum(cw, cw[:, ::-1]); felt_s = np.maximum(felt_s, np.roll(felt_s[:, ::-1], -1, axis=1))
     # the felt where the old planks were: a smooth shade fitted to the clean felt (even in x: the table is symmetric),
     # a little darker towards the rim, with the felt's own weave
     deep = [44, 44, 37, 40, 40, 40, 37, 44]                      # how deep the planks are on each edge
     old_in = m_poly(SH, offset_poly(OLD_POLY, deep)) > 0.5
     new_in = m_poly(SH, offset_poly(NEW_POLY, [34, 34, 37, 40, 40, 40, 37, 34]))
-    hole = new_in * ~(old_in & (YY < 600)) * (YY < 470)
-    hole = np.clip(blur(hole[..., None].astype(np.float32), 1)[..., 0] * 1.3, 0, 1) * (new_in > 0.2) * (1 - cw)
+    hole = np.maximum(new_in * ~(old_in & (YY < 600)) * (YY < 470), felt_s)
+    hole = np.clip(blur(hole[..., None].astype(np.float32), 1)[..., 0] * 1.3, 0, 1) * np.maximum(new_in > 0.2, felt_s > 0.5) * (1 - cw)
     kn = erode(old_in, 14) & (YY < 640) & (YY > 360)
     ky, kx = np.where(kn); sel = np.random.default_rng(2).choice(len(ky), min(len(ky), 20000), replace=False); ky, kx = ky[sel], kx[sel]
     def feats(x, y):
@@ -428,7 +458,7 @@ save(trgb[T_Y0:T_Y1], "table.webp", alpha=ta[T_Y0:T_Y1], q=86)
 JUNGLE_H = 640
 gone = m_poly(SH, offset_poly(OLD_POLY, [-28] * 8)) * (YY >= 300)
 ja = (1 - np.clip(blur(gone[..., None], 6)[..., 0] * 1.4, 0, 1)) * np.clip((JUNGLE_H - YY) / 80, 0, 1)
-save(SCENE[:JUNGLE_H], "jungle.webp", alpha=ja[:JUNGLE_H], q=84)
+# (saved after the sand, below: the old table's shadow on the path is filled in first)
 
 # ======================================================================================================================
 # 2. The tray at the bottom (rows TRAY_Y..1344 of the third picture): the cards, your initial, your tokens and the
@@ -497,9 +527,17 @@ def side_line(rows, cols, first):
 (la_, lb_), lp = side_line(range(58, 100), (0, 120), True)
 (ra_, rb2), rp = side_line(range(58, 100), (TH[1] - 120, TH[1]), False)
 print("tray sides: left x = %.3f y + %.1f, right x = %.3f y + %.1f" % (la_, lb_, ra_, rb2))
-left = np.clip(la_ * TYY + lb_, -2, None); right = np.clip(ra_ * TYY + rb2, None, TH[1] + 2)
+# the beams' dark outer faces go too (Dylan circled them, 20 Dec 2026, third round): the sand comes right up to the beams'
+# light tops (their outer edges found by eye: x = 719 + 0.6 (y - 100) on the right, 37 - 0.6 (y - 100) on the left), with
+# the beams' shadow on it
+left = np.clip(np.maximum(la_ * TYY + lb_, 37 - 0.6 * (TYY - 100)), -2, None)
+right = np.clip(np.minimum(ra_ * TYY + rb2, 719 + 0.6 * (TYY - 100)), None, TH[1] + 2)
 TRAY_A = np.clip(TYY - top[None, :] + 1, 0, 1) * np.clip(TXX - left + 1, 0, 1) * np.clip(right + 1 - TXX, 0, 1)
-save(TRAY, "tray.webp", alpha=TRAY_A, q=84)
+d_out = np.maximum(TXX - right, left - TXX).astype(np.float32)
+t_sh = 0.5 * np.exp(-np.maximum(d_out, 0) / 5) * (d_out > -1) * np.clip((TYY - 46) / 6, 0, 1)
+t_a = TRAY_A + (1 - TRAY_A) * t_sh
+TRAY = (TRAY * TRAY_A[..., None] + np.array([56.0, 30.0, 12.0]) * ((1 - TRAY_A) * t_sh)[..., None]) / np.maximum(t_a, 1e-4)[..., None]
+save(TRAY, "tray.webp", alpha=t_a, q=84)
 
 # the sand between the scene and the tray (repeats downwards): each column's colour from where the two meet, fresh grain
 SAND_H = 160
@@ -511,6 +549,25 @@ def quilt_wrap_y(srcs, h, w, tile=30, seed=31):
     return np.concatenate([top, big[tile:h]], 0)
 sand = col[None] + quilt_wrap_y(TSANDS, SAND_H, W) * .9
 save(sand, "sand.webp", q=80)
+
+# the jungle (from section 1b): the old table's shadow on the path, a dark patch right above the dealer's head that Dylan
+# circled (20 Dec 2026, third round), is filled from the sand round it, with the sand picture's grain, before it's saved
+def gb3(a, r): return blur(a, r)
+JB = np.tile(sand, (JUNGLE_H // SAND_H + 1, 1, 1))[:JUNGLE_H]                   # what shows through: the sand picture,
+jy = YY[:JUNGLE_H].astype(np.float32); jx = XX[:JUNGLE_H].astype(np.float32)     # with css/app.css's light wash
+wash = np.clip(1 - (jy - 330) / 470, 0, 1) * .32
+JB = JB * (1 - wash[..., None]) + np.array([255.0, 230, 178]) * wash[..., None]
+JR = SCENE[:JUNGLE_H].astype(np.float32)
+jgreen = np.clip((JR[..., 1] - JR[..., 0] + 2) / 14, 0, 1)
+def softrect(x0, y0, x1, y1, f):
+    return np.clip((jx - x0) / f + .5, 0, 1) * np.clip((x1 - jx) / f + .5, 0, 1) * np.clip((jy - y0) / f + .5, 0, 1) * np.clip((y1 - jy) / f + .5, 0, 1)
+jblob = softrect(334, 266, 444, 306, 12)
+jknown = (jblob < .02) & (jgreen < .5) & (jy > 250) & (jy < 330) & (jx > 290) & (jx < 490)
+jlo = gb3(JR, 2)
+jfill = nblur(jlo, jknown, 6) * .55 + nblur(jlo, jknown, 14) * .45
+jfill = jfill * .6 + jlo[314][None] * .4
+JR = JR + (jfill + (JB - gb3(JB, 2)) * .85 + (JR - jlo) * .25 - JR) * jblob[..., None]
+save(JR, "jungle.webp", alpha=ja[:JUNGLE_H], q=84)
 
 # ======================================================================================================================
 # 3. The pieces the app puts on the table
