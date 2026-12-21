@@ -289,6 +289,23 @@ Three ways to picture the spending were built and photographed at 393 px (tiles 
 a bubble per spend). Dylan chose **Day by day**; it is on Today for everyone (not an experiment, since he asked for it to go live)
 and the other two were removed. Each bar is a trip day coloured by category, against the daily budget, with £ a day per stop.
 
+## Poker: Dylan's list after a recording (21 Dec 2026)
+
+- **The auto fold**: with friends, the next hand's shuffle and deal ran on while your phone was still showing the last one (a slow
+  showdown can stay up over 20 seconds), so if you were first to act your 15 seconds could run out before you saw your cards. Now
+  your phone holds the next hand back until it has finished showing the last one, and if it is your turn the old hand goes at once.
+  Bots already waited; nothing in the Firebase rules changed.
+- **Your turn is far more obvious**: a gold glow pulses round the whole screen, YOUR TURN pulses, and phones that can buzz do.
+- **Chips while thinking**: a seat keeps its tokens on its plate; "Thinking…" now goes under the plate.
+- **Card flips**: no thin sliver of the back left down the middle (each side is hidden once it's edge-on).
+- **Quick chats** only from the chat button, no row after every hand.
+- **One-tap raise**: the raise board is open on your turn above your cards, and the gold button says how much ("Raise 40").
+  Tabs: Min, ½ Pot, Pot, 3x and All in (a pot raise is the bet plus the pot once you've called). `tools/poker-raise.py` redraws
+  the board with five blank tabs; the words are CSS.
+- **16 face memes without words** (grimace, smug, fright, yawn, please, cackle, grin, ouch, gutted, snooty, gasp, despair, sly,
+  fool, wow, cheers): public-domain prints and paintings from the Metropolitan Museum's open access (`tools/meme-faces.py`), under
+  "Just faces" in the 😂 picker, which now scrolls.
+
 ## Poker: blinds that go up with the buy-in (21 Dec 2026)
 
 Dylan: the blinds now go up with what everyone starts with: 1,000 tokens plays 10 and 20, 10,000 plays 100 and 200 (the big blind

@@ -211,12 +211,21 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   (`pkCmSay`, `pkCmPump`), shown on a board under the top bar (`.pk-cm`) and read out in a British voice while sounds are on
   (`pkCmSpeak`; `pkCmPrime` on the first tap, for iPhones): moves, cards, gifts, the crab, slow players (`pkCmThink`), and the winner only
   after the reveal. Developers also get ••• › Send the crab now (this phone only).
+  **21 Dec 2026 (Dylan's list after a recording):** the next hand waits for every phone to finish showing the last one (`pkAuto`
+  holds this phone's key while `P.prev` is on screen), so a slow showdown can't run your 15 s out unseen, and the old hand goes at once
+  if it's your turn (`pkTick`); your turn is far more obvious (`.pk-turnf`, a gold glow pulsing round the screen, YOUR TURN pulsing,
+  a buzz where phones can); a seat keeps its tokens while it thinks ("Thinking…" goes under the plate, `.pk-say.think`); a card's flip
+  has no sliver of its back left down the middle (`pkFlipA/B`, `pkFlipSA`: each side hidden once edge-on); the quick chats are only in the
+  chat button (`pkQuickOn` is off, no row after each hand); the **raise board is open on your turn** above your cards (peek and chat
+  hidden under it) so a raise is one tap on the gold button, which says how much (`pkGoLabel`); its tabs are Min, ½ Pot, Pot, 3x and
+  All in (`pkRaiseQ(curBet, L, pot)`: a pot raise is the bet plus the pot once you've called; a tab sets its amount exactly), on
+  `raise.webp` with five blank tabs from `python3 tools/poker-raise.py` (after poker-art.py; the words are CSS).
   **Poker against bots** (Dylan, 19 Dec 2026): Friends › Play › Poker against bots (`openPokerBots`, shown even without Firebase): 1-5 bots
   (`PK_BOT_NAMES`), the whole table on the phone (`ctx.local` → `PK.local`: hand logs in memory, `pkLocListen`/`pkLocAdd`; `pkSend`'s 4th
   argument sends as a bot; secrets in memory). The bots run the real engine (`pkBots`: `pkMyMove` for their shuffles and shares, a turn
   after ~1.3-2.5 s from `pkBotPick`/`pkBotStrength`) and keep the 15 s timer on you. No database, leaderboard, Trip tally, camera or quick lines (the practice tally instead);
   the 😂 memes work, on this phone only (`ctx.local` in `mmSend`).
-- **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 30 public-domain paintings (Wikimedia Commons and the Met's open access), cropped square to 400 px in
+- **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 46 public-domain pictures (Wikimedia Commons and the Met's open access; the last 16, `face:1`, are funny faces with no caption from the Met, `tools/meme-faces.py`, under "Just faces" in the picker), cropped square to 400 px in
   `img/memes/` (`MEMES`: id, label `n`, top/bottom caption `t`/`b` in meme letters drawn by CSS, painting `art`). The 😂 button in every
   game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s, small, just above the sender's seat or picture (`mmSpot`; else under the header), with their name
   (`mmCheck` from the party listener, `mmFresh`: only newer than seen, never your own, nothing old when a game opens). One per 3 s.

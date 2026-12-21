@@ -36,7 +36,24 @@ const MEMES = [
   {id:"socrates", n:"The rules", t:"Explaining the rules", b:"again", art:"The Death of Socrates · Jacques-Louis David, 1787"},
   {id:"starry", n:"One more game", t:"3am", b:"one more game", art:"The Starry Night · Vincent van Gogh, 1889"},
   {id:"nightwatch", n:"The squad", t:"The lads", b:"turning up for game night", art:"The Night Watch · Rembrandt, 1642"},
-  {id:"merry", n:"GG", t:"Good game", b:"lads", art:"Merry Company on a Terrace · Jan Steen, about 1670"}
+  {id:"merry", n:"GG", t:"Good game", b:"lads", art:"Merry Company on a Terrace · Jan Steen, about 1670"},
+  // just faces, no words (Dylan, 21 Dec 2026): from the Met's open access, cut by tools/meme-faces.py
+  {id:"grimace", n:"Grimace", t:"", b:"", face:1, art:"A Hypocrite and a Slanderer · Franz Xaver Messerschmidt, about 1775"},
+  {id:"smug", n:"Smug", t:"", b:"", face:1, art:"Laughter, Heads Representing the Passions · after Charles Le Brun, 1765"},
+  {id:"fright", n:"Fright", t:"", b:"", face:1, art:"Terror or Fright, Heads Representing the Passions · after Charles Le Brun, 1765"},
+  {id:"yawn", n:"Yawn", t:"", b:"", face:1, art:"A Peasant Yawning · Lucas Vorsterman, 1600s"},
+  {id:"please", n:"Please", t:"", b:"", face:1, art:"A Man Grieving · Joris van Vliet, 1634"},
+  {id:"cackle", n:"Cackle", t:"", b:"", face:1, art:"Laughing Man in a Gorget · Joris van Vliet, 1630s"},
+  {id:"grin", n:"Grin", t:"", b:"", face:1, art:"Laughter · Thomas Rowlandson, 1800"},
+  {id:"ouch", n:"Ouch", t:"", b:"", face:1, art:"Acute Pain · Thomas Rowlandson, 1800"},
+  {id:"gutted", n:"Gutted", t:"", b:"", face:1, art:"Weeping · Thomas Rowlandson, 1800"},
+  {id:"snooty", n:"Snooty", t:"", b:"", face:1, art:"Scorn · Thomas Rowlandson, 1800"},
+  {id:"gasp", n:"Gasp", t:"", b:"", face:1, art:"Anger · Thomas Rowlandson, 1800"},
+  {id:"despair", n:"Despair", t:"", b:"", face:1, art:"Despair · Thomas Rowlandson, 1800"},
+  {id:"sly", n:"Sly", t:"", b:"", face:1, art:"Laughing Peasant · Adriaen van Ostade, 1600s"},
+  {id:"fool", n:"Fool", t:"", b:"", face:1, art:"Laughing Fool · Werner van den Valckert, about 1612"},
+  {id:"wow", n:"Wow", t:"", b:"", face:1, art:"Admiration with Astonishment · Thomas Rowlandson, 1800"},
+  {id:"cheers", n:"Cheers", t:"", b:"", face:1, art:"The Smokers · Adriaen Brouwer, about 1636"}
 ];
 // the quick lines after a poker hand (Dylan, 19 Dec 2026) go the same way as a meme, with ids q0 to q4
 const MM_QUICK = ["Yikes lad", "Get fucked", "Shit", "gg", "Neil deal"];
@@ -118,7 +135,7 @@ function mmPicker(ctx){
   sh.insertAdjacentHTML("beforeend", `<div class="mm-pick" id="mmPick" role="dialog" aria-modal="true" aria-labelledby="mm-pt">
     <div class="mm-card"><div class="mm-head"><div><b id="mm-pt">Send a meme</b><div class="note">It pops up for everyone in the game</div></div>
       <button class="icon-btn" type="button" id="mmX" aria-label="Close">${icon("x")}</button></div>
-    <div class="mm-grid">${MEMES.map(m => `<button type="button" class="mm-cell" data-mm="${m.id}" aria-label="${esc(m.n)}: ${esc([m.t, m.b].filter(Boolean).join(" "))}">${memeHTML(m)}<span>${esc(m.n)}</span></button>`).join("")}</div></div></div>`);
+    <div class="mm-scroll">${[["", MEMES.filter(m => !m.face)], ["Just faces", MEMES.filter(m => m.face)]].map(([h, list]) => `${h ? `<h4 class="mm-h">${h}</h4>` : ""}<div class="mm-grid">${list.map(m => `<button type="button" class="mm-cell" data-mm="${m.id}" aria-label="${esc(m.n)}${m.t || m.b ? ": " + esc([m.t, m.b].filter(Boolean).join(" ")) : " (a face)"}">${memeHTML(m)}<span>${esc(m.n)}</span></button>`).join("")}</div>`).join("")}</div></div></div>`);
   const pick = $("#mmPick");
   $("#mmX").onclick = () => pick.remove();
   pick.onclick = e => { if (e.target === pick) pick.remove(); };

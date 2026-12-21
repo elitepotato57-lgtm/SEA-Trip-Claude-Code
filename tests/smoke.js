@@ -833,9 +833,9 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
       "Poker: your turn has Fold, Check or Call and a 15-second timer; waiting, you can pick Check/Fold, Call or Call any ahead " + JSON.stringify({turnUI, preUI}));
     // the cards turn over as they land, a moment before the dealer finishes dealing: let her finish
     for (let i = 0; i < 20 && !/^(idle|think)$/.test(await turn.pg.evaluate(() => document.querySelector("#pkDealer").dataset.pose)); i++) await turn.pg.waitForTimeout(200);
-    await turn.pg.click("#pkRaise"); await turn.pg.waitForTimeout(200);
+    // the raise board is open on your turn (one tap to raise, Dylan 21 Dec 2026)
     const rz0 =await turn.pg.evaluate(() => { const s = PK.live.s, L = pkLegal(s, PK.me); return {tabs:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.textContent).join(), v:PK.ui.v, min:L.minTo,
-      q3:pkRaiseQ(s.curBet, L)[2][1], amt:document.querySelector("#pkRamt").textContent, want:pkAmt(L.minTo, PK.cfg), dealer:document.querySelectorAll("#pkDealer img").length, pose:document.querySelector("#pkDealer").dataset.pose}; });
+      q3:pkRaiseQ(s.curBet, L, s.parts.reduce((a, u) => a + s.put[u], 0))[2][1], amt:document.querySelector("#pkRamt").textContent, want:pkAmt(L.minTo, PK.cfg), dealer:document.querySelectorAll("#pkDealer img").length, pose:document.querySelector("#pkDealer").dataset.pose}; });
     await turn.pg.click("#pkAct .pk-rq.q2");
     const rz1 = await turn.pg.evaluate(() => ({v:PK.ui.v, amt:document.querySelector("#pkRamt").textContent, want:pkAmt(PK.ui.v, PK.cfg), go:document.querySelector("#pkGo").getAttribute("aria-label"),
       pressed:[...document.querySelectorAll("#pkAct [data-rq]")].map(b => b.getAttribute("aria-pressed")).join()}));
@@ -846,11 +846,10 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     await turn.pg.mouse.move(hz.x + 4, hz.y + hz.height / 2); await turn.pg.mouse.down(); await turn.pg.mouse.move(hz.x + hz.width + 20, hz.y + hz.height / 2, {steps:6}); await turn.pg.mouse.up();
     const rz3 = await turn.pg.evaluate(() => ({v:PK.ui.v, max:pkLegal(PK.live.s, PK.me).maxTo, go:document.querySelector("#pkGo").textContent,
       wide:(r => r.width / r.height)(document.querySelector("#pkR").getBoundingClientRect()), w:document.documentElement.scrollWidth}));
-    ok(rz0.tabs === "Min,2x,3x,All in" && rz0.v === rz0.min && rz0.amt === rz0.want && rz0.dealer === 10 && /^(idle|think)$/.test(rz0.pose)
-      && rz1.v === rz0.q3 && rz1.amt === rz1.want && /^Raise to \d/.test(rz1.go) && rz1.pressed === "false,false,true,false"
+    ok(rz0.tabs === "Min,½ Pot,Pot,3x,All in" && rz0.v === rz0.min && rz0.amt === rz0.want && rz0.dealer === 10 && /^(idle|think)$/.test(rz0.pose)
+      && rz1.v === rz0.q3 && rz1.amt === rz1.want && /^Raise to \d/.test(rz1.go) && rz1.pressed === "false,false,true,false,false"
       && rz2 === rz1.v + 2 && rz3.v === rz3.max && rz3.go === "All in" && rz3.wide > 4 && rz3.w <= 393,
-      "Poker: the dealer waits (10 poses); the raise board has Min, 2x, 3x and All in, + adds a big blind, and the slider goes to all in at the right end " + JSON.stringify({rz0, rz1, rz2, rz3}));
-    await turn.pg.click("#pkBack");
+      "Poker: the dealer waits (10 poses); the raise board is open, with Min, ½ Pot, Pot, 3x and All in, + adds a big blind, and the slider goes to all in at the right end " + JSON.stringify({rz0, rz1, rz2, rz3}));
     // inviting someone to a game that's going: the ••• menu has Invite friends (Sam, the only friend, is at the table already)
     await A.pg.click("#pkMenu"); await A.pg.click('[data-pkm="invite"]'); await A.pg.waitForTimeout(200);
     const inv = await A.pg.evaluate(() => (document.querySelector("#pkInv") || {}).textContent || "");
@@ -887,10 +886,12 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const pkLb = Object.values(fb.root.pkboard || {}).map(g => Object.values(g)[0].n);
     ok(pkLb.length === 2 && pkLb[0] + pkLb[1] === 0 && pkLb.every(n => n % 5 === 0), "Poker: both phones' lines on the leaderboard, in tokens, adding up to nothing " + JSON.stringify(fb.root.pkboard));
     // after the hand: a quick line from Dylan pops up over his seat on Sam's phone
-    const qa = await A.pg.evaluate(() => { const b = document.querySelector('#pkAct [data-q="3"]'); if (!b) return false; b.click(); return true; });
+    // (no row of them after every hand any more: they're in the chat button, Dylan 21 Dec 2026)
+    const qa = await A.pg.evaluate(async () => { if (document.querySelector("#pkAct [data-q]")) return false; document.querySelector("#pkChat").click(); await new Promise(r => setTimeout(r, 300));
+      const b = document.querySelector('#pkChatP [data-qc="3"]'); if (!b) return false; b.click(); return true; });
     let qB = null;
     for (let i = 0; i < 20 && !qB; i++){ await B.pg.waitForTimeout(300); qB = await B.pg.evaluate(() => { const e = document.querySelector("#mmPop .mm-pop.quick"); return e ? {t:e.textContent, seat:e.classList.contains("seat")} : null; }); }
-    ok(qa && qB && /^gg/.test(qB.t) && /Dylan/.test(qB.t) && qB.seat, "Poker: after a hand, a quick line (gg) shows over the sender's seat on the other phone " + JSON.stringify({qa, qB}));
+    ok(qa && qB && /^gg/.test(qB.t) && /Dylan/.test(qB.t) && qB.seat, "Poker: a quick chat (gg) from the chat button, not a row after each hand, shows over the sender's seat on the other phone " + JSON.stringify({qa, qB}));
     await B.pg.waitForTimeout(3200);
     fb.tick(4000);                                                             // the database's clock moves on: the meme is newer than the quick line
     // memes: one sent from a game pops up on the other phone with the sender's name
@@ -901,7 +902,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     let mmB = "";
     for (let i = 0; i < 20 && !mmB; i++){ await B.pg.waitForTimeout(300); mmB = await B.pg.evaluate(() => (document.querySelector("#mmPop .mm-pop") || {}).textContent || ""); }
     const mmAt = await B.pg.evaluate(() => { const e = document.querySelector("#mmPop .mm-pop"); return e ? {seat:e.classList.contains("seat"), w:Math.round(e.getBoundingClientRect().width)} : null; });
-    ok(picker.n === 30 && picker.w <= 393 && /Dylan$/.test(mmB.trim()) && mmAt && mmAt.seat && mmAt.w <= 140, "Memes: 30 to pick from in any game; one Dylan sends pops up small over his seat on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60), mmAt, db:Object.values(fb.root.parties || {}).map(p => p.mm), toast:mmToast}));
+    ok(picker.n === 46 && picker.w <= 393 && /Dylan$/.test(mmB.trim()) && mmAt && mmAt.seat && mmAt.w <= 140, "Memes: all 46 (16 just faces) to pick from in any game; one Dylan sends pops up small over his seat on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60), mmAt, db:Object.values(fb.root.parties || {}).map(p => p.mm), toast:mmToast}));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
     // Poker against bots: all on the phone, a hand plays through to the next one, nothing goes to the database
     await A.pg.click("#gmBots"); await A.pg.waitForTimeout(400);

@@ -13,12 +13,12 @@ function ok(c, msg){ if (!c) throw new Error(msg || "expected true"); }
 function near(a, b, tol, msg){ if (!(Math.abs(a - b) <= tol)) throw new Error(`${msg || "not close"}: got ${a}, wanted ${b} ± ${tol}`); }
 
 /* ---------- memes in the games (js/memes.js) ---------- */
-test("memes: 30, each with its own picture (square, small), a label, a caption that fits and the painting it comes from", () => {
+test("memes: 30 with captions and 16 faces with none, each with its own picture (square, small), a label and the painting it comes from", () => {
   const fs = require("fs"), path = require("path");
-  eq(A.MEMES.length, 30); eq(new Set(A.MEMES.map(m => m.id)).size, 30, "no id twice");
+  eq(A.MEMES.length, 46); eq(new Set(A.MEMES.map(m => m.id)).size, 46, "no id twice"); eq(A.MEMES.filter(m => m.face).length, 16, "16 faces");
   for (const m of A.MEMES){
     ok(/^[a-z0-9]+$/.test(m.id), m.id);
-    ok(m.n && m.n.length <= 18, "label " + m.id); ok(m.t || m.b, "caption " + m.id);
+    ok(m.n && m.n.length <= 18, "label " + m.id); ok(m.face ? !m.t && !m.b : m.t || m.b, "caption, or none on a face: " + m.id);
     ok((m.t + " " + m.b).length <= 34, "caption fits: " + m.id);
     ok(/ · .+\d{4}s?$/.test(m.art), "painting, painter and year: " + m.id);
     const f = path.join(__dirname, "..", A.mmSrc(m)), b = fs.readFileSync(f);
@@ -1086,9 +1086,11 @@ test("poker: a buy-in typed in tokens (10 to 25,000 big blinds: up to 250,000), 
   ok(/from 100 to 250,000 tokens/.test(A.pkBuyNote("")), A.pkBuyNote(""));
   eq(A.PK_BUYS[A.PK_BUYS.length - 1], 250000, "the biggest choice in the lobby is 250,000");
   // the raise board (mockup 1): 2x and 3x of the bet to call (or of the big blind), never under the smallest raise or over all in
-  eq(A.pkRaiseQ(2, {minTo:4, maxTo:200}), [["Min", 4], ["2x", 4], ["3x", 6], ["All in", 200]]);
-  eq(A.pkRaiseQ(0, {minTo:2, maxTo:200}), [["Min", 2], ["2x", 4], ["3x", 6], ["All in", 200]], "no bet yet: of the big blind");
-  eq(A.pkRaiseQ(60, {minTo:118, maxTo:150}), [["Min", 118], ["2x", 120], ["3x", 150], ["All in", 150]], "3x would be more than all in");
+  // Min, half the pot, the pot (the bet plus the pot once you've called), 3x and all in (Dylan, 21 Dec 2026)
+  eq(A.pkRaiseQ(2, {minTo:4, maxTo:200, owe:1}, 3), [["Min", 4], ["½ Pot", 4], ["Pot", 6], ["3x", 6], ["All in", 200]], "the small blind facing the big blind");
+  eq(A.pkRaiseQ(0, {minTo:2, maxTo:200, owe:0}, 20), [["Min", 2], ["½ Pot", 10], ["Pot", 20], ["3x", 6], ["All in", 200]], "no bet yet: half the pot, the pot, 3x the big blind");
+  eq(A.pkRaiseQ(10, {minTo:20, maxTo:200, owe:10}, 30), [["Min", 20], ["½ Pot", 30], ["Pot", 50], ["3x", 30], ["All in", 200]], "facing a bet of 10 into 20: a pot raise is to 50");
+  eq(A.pkRaiseQ(60, {minTo:118, maxTo:150, owe:60}, 200), [["Min", 118], ["½ Pot", 150], ["Pot", 150], ["3x", 150], ["All in", 150]], "never more than all in");
   // the dealer (Dylan's pictures, 20 Dec 2026): ten poses, picked from what's happening at the table and when this phone saw it
   eq(Object.keys(A.PK_DLR_BOX).sort(), ["clear", "collect", "count", "deal", "flop", "idle", "luck", "shuffle", "think", "win"]);
   const o0 = {hi:0, over:false, won:false, shuffling:false, n:2, dealing:-1, boardEnds:[], sweep:"", turnId:""};

@@ -297,6 +297,9 @@ function pkAuto(){
   }
   // there's no sitting out (Dylan, 20 Dec 2026): a phone that was away (it left the table, or went quiet) is back in by itself
   if (s.tab.seats.includes(me) && !s.tab.end && pkAway(H, me)) pkSend({a:"in"}, "back");
+  // the next hand waits for this phone to finish showing the last one (its key is sent once it's off the screen), so a slow
+  // showdown never eats into your turn: before, a friends' hand dealt on and your 15 seconds ran out unseen (Dylan, 21 Dec 2026)
+  if (s.stage === "keys" && s.parts.includes(me) && !s.keys[me] && P.prev && Date.now() < P.showUntil) return;
   if ((s.stage === "shuffle" || s.stage === "deal") && (P.sent[`${H.n}:auto:${s.stage === "shuffle" ? "s" : "d"}`] || 0) > Date.now()) return;      // sent already: don't work it out again
   let m = null;
   try { m = pkMyMove(s, me, H.mine, H.ck); } catch(e){ console.error(e); }
@@ -339,8 +342,11 @@ function pkTick(){
   if (!box || box.dataset.pid !== P.pid){ pkStop(); if (typeof pkCamStop === "function") pkCamStop(true); return; }      // left the table: the camera goes off too
   P.ticks++;
   pkSecs();
-  if (P.prev && Date.now() >= P.showUntil){ if (P.prev.stop) P.prev.stop(); P.prev = null; pkRender(); }
-  const H = P.live; if (P.loading || !H || !H.s || !H.loaded) return;
+  const H = P.live;
+  // the last hand goes when its time's up, or at once if it's somehow your turn in the next one
+  const mineNow = H && H.s && H.s.stage === "bet" && H.s.toAct === P.me;
+  if (P.prev && (Date.now() >= P.showUntil || mineNow)){ if (P.prev.stop) P.prev.stop(); P.prev = null; pkAuto(); pkRender(); }
+  if (P.loading || !H || !H.s || !H.loaded) return;
   const s = H.s, w = pkWatch(s, pkNow(), P.me);
   if (w) pkSend(w, `watch:${s.stage}:${s.street}:${s.tLast}`);
   // practice: a bot keeps the time on you, as the others' phones would
@@ -844,7 +850,7 @@ function pkRender(){
     return `<div data-k="s:${esc(u)}" class="pk-seat${x > 378 ? " r" : ""}${turn ? " turn" : ""}${folded ? " fold" : ""}${away ? " out" : ""}${winNow && winners.has(u) ? " win" : ""}" style="${pkAt(x, y)};--ss:${ss}">
       ${cards}${turn ? `<i class="pk-glow" data-k="glow" aria-hidden="true"></i>` : ""}<div class="pk-av${pkPic(u) ? " ph" : ""}" data-cu="${esc(u)}">${pkFace(u, (ctx.party.m || {})[u])}${ring(u)}${dealer(u)}${folded ? `<i class="pk-folded" role="img" aria-label="Folded"></i>` : ""}</div>
       <div class="pk-plate${folded && !over ? " solo" : ""}"><div class="pk-nm">${nameOf(u)}</div>${folded && !over ? ""
-        : `<div class="pk-st${away ? " out" : turn ? " think" : ""}">${away ? "Away" : turn ? "Thinking…" : allin ? "All in" : PK_TK + esc(pkAmtS(stackOf(u) || 0, cfg))}</div>`}</div>${label}</div>`;
+        : `<div class="pk-st${away ? " out" : ""}">${away ? "Away" : allin ? "All in" : PK_TK + esc(pkAmtS(stackOf(u) || 0, cfg))}</div>`}</div>${turn && !over ? `<div data-k="think" class="pk-say think">Thinking…</div>` : label}</div>`;
   };
   // a bet on the felt: its chips and the amount, green once it matches the biggest bet, amber while it's short of it; it lands
   // with the chip that flies to it
@@ -948,7 +954,7 @@ function pkRender(){
     <div class="pk-board">${board.map((c, i) => c == null ? "" : pkCardHTML(c, hlOf(c).trim(), pkHoleStyle(i) + (hlSt(c) ? ";" + hlSt(c) : ""), fx("b" + i, boardK(i) + FLY - 0.02, 0.6), "b" + i + hlK(c))).join("")}</div>
     ${win ? `<div class="pk-msg pk-win${win.me ? " good" : ""}${(n => n > 22 ? " xl" : n > 15 ? " long" : "")(win.big.replace(/<[^>]*>|&\w+;/g, "x").length)}" style="${pkAt(378, winY)};${fx("win", winAt + 1.3, 0.6)}" aria-live="polite"><small>${win.t}</small><b>${win.big}</b>${win.hand ? `<span>${win.hand}</span>` : ""}${win.many ? `<em>${msg}</em>` : ""}</div>`
       : ""}${win ? (sd && !winNow ? `<div class="pk-msg" style="${pkAt(...PK_MSG)}" aria-live="polite">Showdown!</div>` : "")
-      : myTurn ? `<div data-k="yt${s.street}:${s.log.length}" class="pk-msg pk-yt" style="${pkAt(...PK_MSG)};${fx("yt" + s.street + ":" + s.log.length, 0, 0.5)}" aria-live="polite">${did}Your turn</div>`
+      : myTurn ? `<i class="pk-turnf" data-k="turnf" aria-hidden="true"></i><div data-k="yt${s.street}:${s.log.length}" class="pk-msg pk-yt" style="${pkAt(...PK_MSG)};${fx("yt" + s.street + ":" + s.log.length, 0, 0.5)}" aria-live="polite">${did}Your turn</div>`
       : `<div class="pk-msg${over && winners.has(me) ? " good" : ""}" style="${pkAt(...PK_MSG)}" aria-live="polite">${did}${msg}${waiting}</div>`}
     ${others.map((u, i) => seatHTML(u, spots[i] || [378, 640])).join("")}
     ${others.map(betHTML).join("")}${seated ? betHTML(me) : ""}
@@ -1005,7 +1011,7 @@ function pkSounds(H, s, over, winners, order, board, myTurn, fxAge, t){
   if (over && winners.size) once("win", () => { const n = winners.size, w = t.winAt || 0;
     t.sd.forEach(a => { pkSnd("flip", a + 0.3); pkSnd("flip", a + PK_SD_CARD + 0.3); });
     for (let k = 0; k < 5 * n; k++) pkSnd("chip", w + 1.1 + (k % 5) * 0.12 + 0.85); pkSnd("stack", w + 2.6); if (winners.has(P.me)) pkSnd("win", w + 1.1); });
-  if (myTurn) once(`turn:${s.street}:${s.log.length}`, () => pkSnd("turn"));
+  if (myTurn) once(`turn:${s.street}:${s.log.length}`, () => { pkSnd("turn"); try { if (navigator.vibrate) navigator.vibrate([70, 50, 70]); } catch(e){} });     // and a buzz where phones can (not iPhones)
   (s.gifts || []).forEach((g, i) => once("g" + i, () => { for (let k = 0; k < 3; k++){ pkSnd("lift", k * 0.12); pkSnd("chip", k * 0.12 + t.COIN - 0.06); } }));
 }
 // the line in the middle of the table
@@ -1056,16 +1062,17 @@ function pkResultText(s, cfg, nameOf){
   return list.length === 1 ? line(list[0], "") : list.map((p, i) => line(p, i ? "Side pot: " : "Main pot: ")).join("<br>");
 }
 // what decides the buttons (anything else changing doesn't redraw them)
-const pkQuickOn = () => { const P = PK; return !!(P && !P.local && Date.now() < (P.quickUntil || 0) && P.quickSent !== P.quickN); };
+// the quick chats are only in the chat button now (Dylan, 21 Dec 2026: not popping up after every hand)
+const pkQuickOn = () => false;
 function pkActSig(s, H, view, over){
   const P = PK, me = P.me, L = !over && s.stage === "bet" && s.toAct === me ? pkLegal(s, me) : null;
   const pre = !over && pkPreOn(s);
   return JSON.stringify([H.n, over, pkGameOver(view, P.cfg), view.seats.includes(me), view.seats.length, !!view.out[me], !!view.end, s.stage, s.toAct === me,
-    s.parts.includes(me), !!s.folded[me], !!s.allin[me], !!s.shown[me], L, L ? s.curBet : 0, L ? s.parts.reduce((a, u) => a + s.put[u], 0) : 0, P.ui.raise, !!H.mine,
+    s.parts.includes(me), !!s.folded[me], !!s.allin[me], !!s.shown[me], L, L ? s.curBet : 0, L ? s.parts.reduce((a, u) => a + s.put[u], 0) : 0, L ? s.log.length : 0, !!H.mine,
     pre ? [P.pre && P.pre.k, s.curBet - (s.bets[me] || 0)] : 0, pkQuickOn(), P.ui.hid === H.n]);
 }
 const pkRaiseLabel = (s, L) => `${s.curBet ? "Raise to" : "Bet"} ${pkAmt(PK.ui.v, PK.cfg)}${PK.ui.v === L.maxTo ? " (all in)" : ""}`;
-const pkGoLabel = (s, L) => PK.ui.v === L.maxTo ? "All in" : s.curBet ? "Raise" : "Bet";
+const pkGoLabel = (s, L) => PK.ui.v === L.maxTo ? "All in" : `${s.curBet ? "Raise" : "Bet"} ${pkAmtS(PK.ui.v, PK.cfg)}`;
 // moves picked before your turn (as in the poker apps): Check/Fold, Call this amount, Call any
 const pkPreOn = s => { const me = PK.me; return s.stage === "bet" && s.toAct !== me && s.parts.includes(me) && !s.folded[me] && !s.allin[me]; };
 function pkPre(){
@@ -1111,25 +1118,30 @@ function pkActHTML(s, H, view, over){
   }
   const L = pkLegal(s, me), allInCall = L.call && L.call >= s.stacks[me];
   const call = pkBtn("pkCall", "m", L.check ? "Check" : allInCall ? `All in ${esc(pkAmtS(L.call, cfg))}` : `Call ${esc(pkAmtS(L.call, cfg))}`);
-  if (P.ui.raise && L.raise){
+  if (L.raise){
+    // a new turn starts at the smallest raise
+    const vk = `${H.n}:${s.street}:${s.log.length}`;
+    if (P.ui.vKey !== vk){ P.ui.vKey = vk; P.ui.v = L.minTo; }
     if (!(P.ui.v >= L.minTo && P.ui.v <= L.maxTo)) P.ui.v = L.minTo;
-    const q = pkRaiseQ(s.curBet, L), to = s.curBet ? "Raise to" : "Bet";
-    // the mockups' raise board: MIN, 2X, 3X and ALL IN on its tabs, how much, and the slider with − and + at its ends
-    return `<button class="pk-back" type="button" id="pkBack" aria-label="Back: don’t raise"></button>
-      <div class="pk-raise" role="group" aria-label="How much to ${to.toLowerCase()}">
-      ${q.map(([n, x], i) => `<button class="pk-rq q${i}" type="button" data-rq="${x}" aria-pressed="${q.findIndex(e => e[1] === P.ui.v) === i}" aria-label="${n}: ${esc(pkAmt(x, cfg))}">${n}</button>`).join("")}
+    const q = pkRaiseQ(s.curBet, L, s.parts.reduce((a, u) => a + s.put[u], 0)), to = s.curBet ? "Raise to" : "Bet";
+    // the mockups' raise board, open on your turn above your cards (Dylan, 21 Dec 2026: a raise is one tap): MIN, ½ POT, POT,
+    // 3X and ALL IN on its tabs, how much, and the slider with − and + at its ends; the gold Raise sends it
+    return `<div class="pk-raise" role="group" aria-label="How much to ${to.toLowerCase()}">
+      ${q.map(([n, x], i) => `<button class="pk-rq q${i}" type="button" data-rq="${x}" aria-pressed="${q.findIndex(e => e[1] === P.ui.v) === i}" aria-label="${n.replace("½", "Half")}: ${esc(pkAmt(x, cfg))}">${n}</button>`).join("")}
       <div class="pk-rlab">${to}: <b id="pkRamt">${esc(pkAmt(P.ui.v, cfg))}</b></div>
       <button class="pk-vb less" type="button" id="pkLess" aria-label="Less">−</button>
       <div class="pk-rs" id="pkR" role="slider" tabindex="0" aria-label="How much to ${to.toLowerCase()}" aria-valuemin="${L.minTo}" aria-valuemax="${L.maxTo}" aria-valuenow="${P.ui.v}"><i class="pk-rf"></i><b class="pk-rk"></b></div>
       <button class="pk-vb more" type="button" id="pkMore" aria-label="More">+</button></div>
       ${pkBtn("pkFold", "l", "Fold")}${call}${pkBtn("pkGo", "g", pkGoLabel(s, L), ` aria-label="${esc(pkRaiseLabel(s, L))}"`)}`;
   }
-  return `${pkBtn("pkFold", "l", "Fold")}${call}${L.raise ? pkBtn("pkRaise", "r", s.curBet ? "Raise" : "Bet") : ""}`;
+  return `${pkBtn("pkFold", "l", "Fold")}${call}`;                       // no raise left: all in, or the betting isn't reopened
 }
-// the raise board's tabs: the smallest raise, twice or three times the bet (the big blind when nobody has bet), and all in
-function pkRaiseQ(curBet, L){
+// the raise board's tabs: the smallest raise, half the pot and the pot (Dylan, 21 Dec 2026; a pot raise is the bet plus the pot
+// once you've called), three times the bet (the big blind when nobody has bet), and all in. pot: everything put in so far
+function pkRaiseQ(curBet, L, pot = 0){
   const base = Math.max(curBet, PK_BB), clamp = x => Math.max(L.minTo, Math.min(L.maxTo, Math.round(x)));
-  return [["Min", L.minTo], ["2x", clamp(base * 2)], ["3x", clamp(base * 3)], ["All in", L.maxTo]];
+  const after = pot + (L.owe || 0);
+  return [["Min", L.minTo], ["½ Pot", clamp(curBet + after / 2)], ["Pot", clamp(curBet + after)], ["3x", clamp(base * 3)], ["All in", L.maxTo]];
 }
 function pkMenuHTML(view){
   const P = PK, me = P.me, seated = view.seats.includes(me), host = P.cfg.host === me, cam = typeof pkcOn === "function" && pkcOn();
@@ -1307,8 +1319,6 @@ function pkBindAct(){
   on("pkHide", () => { P.ui.hid = P.prev ? P.prev.n : 0; pkRender(); });
   on("pkFold", () => pkDo("f"));
   on("pkCall", () => { const s = mine(); if (s) pkDo(pkLegal(s, P.me).check ? "x" : "c"); });
-  on("pkRaise", () => { const s = mine(); if (!s) return; P.ui.raise = true; P.ui.v = pkLegal(s, P.me).minTo; pkRender(); });
-  on("pkBack", () => { P.ui.raise = false; pkRender(); });
   on("pkGo", () => pkDo("r", P.ui.v));
   on("pkAgain", pkAgain);
   on("pkTally", () => { closeDetail(); if (ui.view === "tools" && ui.sub === "friends-play") setTimeout(paintTally, 300); else location.hash = "#tools/friends-play"; });
@@ -1349,7 +1359,8 @@ function pkBindAct(){
     if (d){ e.preventDefault(); setV(P.ui.v + d); } else if (e.key === "Home"){ e.preventDefault(); setV(L.minTo); } else if (e.key === "End"){ e.preventDefault(); setV(L.maxTo); }
   };
   on("pkLess", () => setV(P.ui.v - PK_BB)); on("pkMore", () => setV(P.ui.v + PK_BB));
-  box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => setV(+b.dataset.rq));
+  // a tab sets its own amount exactly (half the pot isn't rounded to the big blind)
+  box.querySelectorAll("[data-rq]").forEach(b => b.onclick = () => { const L = lim(); if (!L) return; P.ui.v = Math.max(L.minTo, Math.min(L.maxTo, +b.dataset.rq)); show(L); });
   const L0 = lim(); if (L0) show(L0);
 }
 // the Trip tally: a game played, won by whoever's furthest up at the end
