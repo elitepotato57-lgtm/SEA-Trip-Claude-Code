@@ -1227,7 +1227,7 @@ function pkChats(){
 const pkChatSave = list => lsSet("pk-chats", list.map(mmClean).filter(Boolean).slice(0, PK_CHAT_N));
 const pkChatClose = () => { const el = $("#pkChatP"); if (el) el.remove(); };
 function pkChatOpen(mode){
-  const P = PK; if (!P) return;
+  const P = pkcT(); if (!P) return;
   const sh = P.box.closest(".sheet"); if (!sh) return;
   if (!mode && $("#pkChatP")){ pkChatClose(); return; }
   pkChatClose(); pkGiftClose();
@@ -1253,10 +1253,11 @@ function pkChatOpen(mode){
   el.querySelectorAll("[data-qi]").forEach(i => i.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); const n = el.querySelector(`[data-qi="${+i.dataset.qi + 1}"]`); if (n) n.focus(); else i.blur(); } });
 }
 function pkChatSend(id){
-  const P = PK; if (!P) return;
+  const P = pkcT(); if (!P) return;
   pkPress(); pkChatClose();
-  P.quickSent = P.quickN; mmSend(P.ctx, id);
-  pkRender();
+  if (P === PK) P.quickSent = P.quickN;
+  mmSend(P.ctx, id);
+  if (P === PK) pkRender();
 }
 // hold to peek: the switch, and holding your cards
 const pkPeekOn = () => lsGet("pk-peek", false) === true;
@@ -1646,7 +1647,7 @@ function pkSnd(kind, delay = 0){
   }
 }
 // the beach behind the table, very quietly, while it's open with the sound on: the sea coming in every eight seconds or so
-function pkAmbience(on = !!PK && pkSndOn()){
+function pkAmbience(on = !!pkcT() && pkSndOn()){
   const a = pkAC;
   if (!on || !a || a.state !== "running"){
     if (pkAmb && a){ const m = pkAmb; pkAmb = null; m.out.gain.setTargetAtTime(0, a.currentTime, 0.3); setTimeout(() => m.src.forEach(n => { try { n.stop(); } catch(e){} }), 1500); }
@@ -1884,7 +1885,7 @@ function pkFxStick(g, kind, a, b, wa, wb, lit, t){
   return e;
 }
 function pkFx(kind){
-  const P = PK, sh = P && P.box && P.box.closest(".sheet"); if (!sh) return;
+  const P = pkcT(), sh = P && P.box && P.box.closest(".sheet"); if (!sh) return;
   pkFxStop(); pkAudioWake();
   const W = sh.clientWidth, Hh = sh.clientHeight, calm = pkCalm(), spl = kind === "spliff", beer = kind === "chang";
   const layer = document.createElement("div");

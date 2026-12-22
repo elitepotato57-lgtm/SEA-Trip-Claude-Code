@@ -16,7 +16,11 @@ const PKC_FRESH = 75e3, PKC_BEAT = 30e3, PKC_GATHER = 3000, PKC_STUCK = 25e3, PK
 let PKC = null;
 const pkcPair = (a, b) => a < b ? a + "_" + b : b + "_" + a;
 const pkcCan = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof RTCPeerConnection !== "undefined");
-const pkcOn = () => !!(PKC && PK && PKC.pid === PK.pid);
+// the table that's open: poker's, else the chess board's (js/chess.js), which has the same few things on it (pid, me, ctx, box)
+const pkcT = () => PK || (typeof CH !== "undefined" ? CH : null);
+const pkcDraw = () => PK ? pkRender() : typeof chRender === "function" && chRender();
+const pkcNow = () => PK ? pkNow() : Date.now() + ((pkcT() || {}).off || 0);
+const pkcOn = () => !!(PKC && pkcT() && PKC.pid === pkcT().pid);
 // is someone's face coming through
 const pkCamHas = u => !!(pkcOn() && (u === PKC.me ? PKC.stream : PKC.peers[u] && PKC.peers[u].stream));
 
@@ -30,18 +34,18 @@ function pkCamBarHTML(){
 function pkCamBind(box){
   const on = (id, f) => { const el = $("#" + id, box); if (el) el.onclick = e => { e.stopPropagation(); f(); }; };
   on("pkCam", pkCamAsk);
-  on("pkMic", () => { PKC.mic = !PKC.mic; PKC.stream.getAudioTracks().forEach(t => t.enabled = PKC.mic); PK.viewKey = ""; pkRender(); });
+  on("pkMic", () => { PKC.mic = !PKC.mic; PKC.stream.getAudioTracks().forEach(t => t.enabled = PKC.mic); pkcT().viewKey = ""; pkcDraw(); });
   // (someone else's face opens what you can do for them, which has "See them big"; your own shows big)
-  box.querySelectorAll(".pk-av.cam").forEach(el => el.onclick = e => { e.stopPropagation(); if (PKC && el.dataset.cu !== PKC.me && typeof pkGiftOpen === "function") pkGiftOpen(el.dataset.cu); else pkCamBig(el.dataset.cu); });
+  box.querySelectorAll(".pk-av.cam").forEach(el => el.onclick = e => { e.stopPropagation(); if (PKC && el.dataset.cu !== PKC.me && PK && typeof pkGiftOpen === "function") pkGiftOpen(el.dataset.cu); else pkCamBig(el.dataset.cu); });
 }
 function pkCamAsk(){
   if (lsGet("pkc-ok", false)) return pkCamStart();
   askConfirm("Turn on your front camera and microphone? Everyone at this table who has theirs on sees and hears you, phone to phone (not recorded, nothing saved). The ••• menu turns it off.", "Turn on").then(y => { if (y){ lsSet("pkc-ok", true); pkCamStart(); } });
 }
 async function pkCamStart(){
-  if (PKC || !PK) return;
+  if (PKC || !pkcT()) return;
   if (!pkcCan()){ toast("This phone’s browser can’t do video calls"); return; }
-  const P = PK;
+  const P = pkcT();
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true},
@@ -50,7 +54,7 @@ async function pkCamStart(){
     toast(e && e.name === "NotAllowedError" ? "The camera or microphone wasn’t allowed. On iPhone: Settings › Safari › Camera and Microphone › Ask" : "The camera couldn’t start: " + ((e && e.message) || "try again"));
     return;
   }
-  if (PK !== P || PKC){ stream.getTracks().forEach(t => t.stop()); return; }
+  if (pkcT() !== P || PKC){ stream.getTracks().forEach(t => t.stop()); return; }
   const own = document.createElement("video");
   Object.assign(own, {muted:true, autoplay:true, playsInline:true, srcObject:stream}); own.setAttribute("playsinline", ""); own.className = "pk-vid me";
   PKC = {pid:P.pid, me:P.me, sess:pkHex(pkRandBytes(6)), stream, own, peers:{}, mic:true, data:{}, warned:{}};
@@ -61,7 +65,7 @@ async function pkCamStart(){
   C.beat = setInterval(beat, PKC_BEAT);
   C.tick = setInterval(pkCamSync, 4000);
   C.unlisten = frListen(`rtc/${C.pid}`, d => { if (PKC === C){ C.data = d || {}; pkCamSync(); } });
-  P.viewKey = ""; pkRender();
+  P.viewKey = ""; pkcDraw();
 }
 // hang up: every connection closed, the camera light off, and "my camera is on" taken away
 function pkCamStop(tidy){
@@ -76,7 +80,7 @@ function pkCamStop(tidy){
     frDb("DELETE", `rtc/${C.pid}/on/${C.me}`).catch(() => {});
     for (const k of Object.keys((C.data && C.data.x) || {})) if (k.split("_").includes(C.me)) frDb("DELETE", `rtc/${C.pid}/x/${k}/${C.me}`).catch(() => {});
   }
-  if (PK) PK.viewKey = "";
+  if (pkcT()) pkcT().viewKey = "";
 }
 function pkcClose(C, v){
   const p = C.peers[v]; if (!p) return;
@@ -84,7 +88,7 @@ function pkcClose(C, v){
   try { p.pc.close(); } catch(e){}
   if (p.vid){ p.vid.srcObject = null; p.vid.remove(); }
   if (p.aud){ p.aud.srcObject = null; p.aud.remove(); }
-  if (PK) PK.viewKey = "";
+  if (pkcT()) pkcT().viewKey = "";
 }
 // a new connection to v, with my camera and microphone on it
 function pkcNew(C, v, their, role, n){
@@ -105,13 +109,13 @@ function pkcNew(C, v, their, role, n){
     }
     p.vid.srcObject = st; p.aud.srcObject = st;
     p.aud.play().catch(() => {});
-    if (PK) PK.viewKey = "";
-    pkRender();
+    if (pkcT()) pkcT().viewKey = "";
+    pkcDraw();
   };
   pc.onconnectionstatechange = () => {
     if (C.peers[v] !== p) return;
     const s = pc.connectionState;
-    if (s === "connected"){ p.up = true; if (PK) PK.viewKey = ""; pkRender(); }
+    if (s === "connected"){ p.up = true; if (pkcT()) pkcT().viewKey = ""; pkcDraw(); }
     else if (s === "failed") pkcFail(C, v, p);
   };
   return p;
@@ -121,7 +125,7 @@ function pkcFail(C, v, p){
   C.fails = C.fails || {}; C.fails[v] = (C.fails[v] || 0) + 1;
   if (C.fails[v] >= PKC_TRIES && !C.warned[v]){
     C.warned[v] = true;
-    toast(`Couldn’t connect to ${PK ? gmName(PK.ctx, v) : "a friend"}’s camera: some mobile networks block phone-to-phone video. Wi-Fi usually works.`);
+    toast(`Couldn’t connect to ${pkcT() ? gmName(pkcT().ctx, v) : "a friend"}’s camera: some mobile networks block phone-to-phone video. Wi-Fi usually works.`);
   }
   if (C.fails[v] < PKC_TRIES) setTimeout(pkCamSync, 2000);
 }
@@ -141,9 +145,9 @@ async function pkcSend(C, v, p, y){
 // who's on, who needs asking, whose answer has come: run whenever the database changes (and every few seconds)
 function pkCamSync(){
   const C = PKC; if (!C) return;
-  if (!PK) return;                                       // between two games at the same table (Play again)
-  if (PK.pid !== C.pid){ pkCamStop(true); return; }
-  const d = C.data || {}, on = d.on || {}, x = d.x || {}, now = pkNow(), members = (PK.ctx && PK.ctx.party && PK.ctx.party.m) || {};
+  if (!pkcT()) return;                                       // between two games at the same table (Play again)
+  if (pkcT().pid !== C.pid){ pkCamStop(true); return; }
+  const d = C.data || {}, on = d.on || {}, x = d.x || {}, now = pkcNow(), members = (pkcT().ctx && pkcT().ctx.party && pkcT().ctx.party.m) || {};
   const live = Object.keys(on).filter(v => v !== C.me && members[v] !== undefined && on[v] && typeof on[v].s === "string" && now - (+on[v].t || 0) < PKC_FRESH);
   for (const v of Object.keys(C.peers)) if (!live.includes(v) || C.peers[v].their !== on[v].s) pkcClose(C, v);
   for (const v of live){
@@ -171,7 +175,7 @@ function pkCamSync(){
 }
 // after the table is drawn: each face into its seat (the same video element moves, so nothing restarts)
 function pkCamPlace(){
-  const C = PKC, P = PK; if (!P || !P.box) return;
+  const C = PKC, P = pkcT(); if (!P || !P.box) return;
   if (C) P.box.querySelectorAll(".pk-av[data-cu]").forEach(el => {
     const u = el.dataset.cu, v = u === C.me ? C.own : C.peers[u] && C.peers[u].stream ? C.peers[u].vid : null;
     if (!v) return;
@@ -183,8 +187,8 @@ function pkCamPlace(){
 }
 // tap a face to see it big; tap again to close
 function pkCamBig(u){
-  const C = PKC, P = PK; if (!C || !P) return;
-  const pk = P.box && $(".pk", P.box); if (!pk) return;
+  const C = PKC, P = pkcT(); if (!C || !P) return;
+  const pk = P.box && $(".pk,.ch", P.box); if (!pk) return;
   const st = u === C.me ? C.stream : C.peers[u] && C.peers[u].stream;
   const old = $("#pkBig"); if (old){ const same = old.dataset.u === u; pkCamBigClose(); if (same) return; }
   if (!st) return;

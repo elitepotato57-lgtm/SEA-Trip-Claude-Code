@@ -225,6 +225,19 @@ The repo root **is** the live GitHub Pages site (https://elitepotato57-lgtm.gith
   argument sends as a bot; secrets in memory). The bots run the real engine (`pkBots`: `pkMyMove` for their shuffles and shares, a turn
   after ~1.3-2.5 s from `pkBotPick`/`pkBotStrength`) and keep the 15 s timer on you. No database, leaderboard, Trip tally, camera or quick lines (the practice tally instead);
   the 😂 memes work, on this phone only (`ctx.local` in `mmSend`).
+- **Chess** (Dylan, 22 Dec 2026: "same standards of graphic and playability as poker"; Friends › Play › Chess, for everyone, works without Firebase too).
+  `js/chess-core.js` is the engine (pure: rules, `chReplay`, `chSan`, `chOver`, a proper search `chThink`; it is also the worker the bots think in, so the
+  board never freezes; `chAsk` falls back to the page). Six bots, `CH_BOTS`: crab, gecko, monkey, hornbill, buffalo, tiger, each checked to beat the one below.
+  `js/chess.js` is the table: `chHub` (colour, clock `CH_CLOCKS`, bots with your record `ch-rec`, friends, two of you on one phone). One game is one small record G
+  `{p:[white,black], mv:"e2e4 e7e5 …", c, r, at, end:{w,why}, dr, tb}`: live at `parties/{pid}/s` (only the player whose move it is writes one; `o` {col,clk} is what the
+  host picked; `ck/{uid}` measures the database's clock; **no Firebase rules change**), on this phone in localStorage `ch-game` (carry on later). Clocks start after white's
+  first move; your own phone calls your flag, theirs 3 s later. Tap or drag, dots, a move lined up while they think (`C.pre`), Take back and Hint (bots), Ask back and Draw?
+  (friends), ◀ ▶ through the moves, promotion, the king falls over, Look back (`chReview`: marks, accuracy, who was winning), Copy the game (PGN). Chat, memes, faces on camera,
+  the Changs and the ashtray are poker's: `pkcT()` in js/poker-cam.js is "the table that's open", poker's `PK` or chess's `CH`.
+  **The pictures** are modelled and rendered in Blender by us, no bought or copied set: `tools/chess-art.py` (needs `pip install bpy`; about 20 minutes) then
+  `tools/chess-sheet.py RENDERS` → `img/chess/*.webp`. The board's corners in `CH_VIEWS` come from its board.json: change the camera and you must change them.
+  `chAt`/`chFind` turn squares into picture points and back; pieces are drawn back to front over a layer of their shadows (`chMen`, `chPut2`), `chFit` places everything.
+  Tests: `tests/chess.js` (perft counts against the published numbers; `node tests/chess.js`, `FULL=1` for deeper), run by unit.js in its first pass, and the smoke run.
 - **Memes** (Dylan, 18 Dec 2026; `js/memes.js`): 46 public-domain pictures (Wikimedia Commons and the Met's open access; the last 16, `face:1`, are funny faces with no caption from the Met, `tools/meme-faces.py`, under "Just faces" in the picker), cropped square to 400 px in
   `img/memes/` (`MEMES`: id, label `n`, top/bottom caption `t`/`b` in meme letters drawn by CSS, painting `art`). The 😂 button in every
   game's header (`mmPicker`) writes `parties/{pid}/mm/{uid}` `{m,t}`; every phone in the game pops it up for 4 s, small, just above the sender's seat or picture (`mmSpot`; else under the header), with their name

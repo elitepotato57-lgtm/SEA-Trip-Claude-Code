@@ -197,6 +197,7 @@ const gmSeen = id => !!(lsGet("gm-seen", {}) || {})[id];
 /* ---------- starting a game: pick friends, make the party, invite them ---------- */
 function openGameStart(id){
   if (id === "poker" && typeof pkRoomsOpen === "function") return pkRoomsOpen();          // poker is played in rooms (20 Dec 2026)
+  if (id === "chess" && typeof chHub === "function") return chHub();                      // friends, bots or one phone (js/chess.js)
   const g = GAMES[id], f = frState(), list = Object.entries(f.list).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   const pick = new Set();
   openSheet(`<div class="sheet-head"><div><h2 id="gms-t">${g.ic} ${esc(g.n)}</h2><div class="note">${g.max === 2 ? "Pick who to play" : `Pick who to play (up to ${g.max - 1}${g.min === 1 ? ", or just you" : ""})`}</div></div>
@@ -283,9 +284,9 @@ function gmLockSheet(){
 function gmAskLeave(){
   const sh = $("#sheetRoot .sheet"); if (!sh || sh.querySelector(".gm-leave")) return;
   // at the poker table: leaving folds your hand (the others carry on; open it again and you're dealt back in)
-  const pk = typeof pkPlaying === "function" && pkPlaying(), bots = !!(typeof PK !== "undefined" && PK && PK.local);
+  const pk = typeof pkPlaying === "function" && pkPlaying(), bots = !!(typeof PK !== "undefined" && PK && PK.local), ch = typeof CH !== "undefined" && CH && CH.local;
   sh.insertAdjacentHTML("beforeend", `<div class="gm-leave" role="alertdialog" aria-labelledby="gm-lv"><b id="gm-lv">${bots ? "Stop practising?" : pk ? "Leave the table?" : "Leave the game?"}</b>
-    <p class="note">${bots ? "This practice game against the bots ends." : pk ? "You fold this hand and the others carry on. Open the game again from Friends › Play and you’re dealt back in." : "It carries on without you; come back to it from Friends › Play."}</p>
+    <p class="note">${bots ? "This practice game against the bots ends." : pk ? "You fold this hand and the others carry on. Open the game again from Friends › Play and you’re dealt back in." : ch ? "It’s kept on this phone: carry on any time from Friends › Play › Chess." : "It carries on without you; come back to it from Friends › Play."}</p>
     <div class="row"><button class="btn" type="button" id="gmStay">Keep playing</button><button class="btn danger" type="button" id="gmLeave">Leave</button></div></div>`);
   $("#gmStay").onclick = () => { const l = sh.querySelector(".gm-leave"); if (l) l.remove(); };
   $("#gmLeave").onclick = () => { if (pk && !bots) pkLeaving(); closeDetail(); gmAfter(); };
@@ -295,7 +296,7 @@ function gmAskLeave(){
 function gmHold(what, run){ gmWaiting.push(run); toast(`${what}: it’ll pop up when you leave the game`); }
 function gmAfter(){ if (gmPlaying() || !gmWaiting.length) return; const w = gmWaiting; gmWaiting = []; setTimeout(() => w.forEach(f => { try { f(); } catch(e){} }), 400); }
 // when a game closes or a new one starts: the Where in the world map, and a dice roll still waiting to be sent
-function gmEnd(){ clearTimeout(gmCache.rollT); if (gmCache.mapI){ try { gmCache.mapI.remove(); } catch(e){} gmCache.mapI = null; } if (typeof pkStop === "function") pkStop(); }
+function gmEnd(){ clearTimeout(gmCache.rollT); if (gmCache.mapI){ try { gmCache.mapI.remove(); } catch(e){} gmCache.mapI = null; } if (typeof pkStop === "function") pkStop(); if (typeof chStop === "function") chStop(); }
 const gmName = (ctx, u) => u === ctx.me ? "You" : esc(frState().list[u] ? frNameOf(u) : ((ctx.party.m || {})[u] || "Friend"));
 function gmPaint(box, ctx){
   const party = ctx.party, g = GAMES[party.g], s = party.s, me = ctx.me;
@@ -305,6 +306,7 @@ function gmPaint(box, ctx){
   if (sub) sub.innerHTML = others.length ? `You vs ${others.map(u => gmName(ctx, u)).join(", ")}` : "Just you";
   // poker has its own lobby (the host picks the money and the stakes) and table (js/poker.js)
   if (party.g === "poker" && typeof paintPoker === "function"){ paintPoker(box, ctx, s); return; }
+  if (party.g === "chess" && typeof paintChess === "function"){ paintChess(box, ctx, s); return; }
   // the lobby: waiting for the people invited to open it
   if (!s){
     const joined = Object.keys(party.j || {}).filter(u => party.m[u]), host = party.h === me;
@@ -567,14 +569,17 @@ function gmInvited(uid, inv){
 
 /* ---------- Friends › Play: the games, your recent games and the Trip tally ---------- */
 const GM_BOTS_TILE = `<div class="gm-list"><button class="gm-tile" type="button" id="gmBots"><span class="gm-tic">🤖</span><span><b>Poker against bots</b><small>Practise on your own · on this phone, works with no signal</small></span>${icon("chevr","i s")}</button></div>`;
+// (chess has its own tile in the list; without Firebase it's here, for the bots and two players on one phone)
+const GM_CHESS_TILE = `<div class="gm-list"><button class="gm-tile" type="button" id="gmChess"><span class="gm-tic">♟️</span><span><b>Chess</b><small>Against bots, or two of you on this phone · works with no signal</small></span>${icon("chevr","i s")}</button></div>`;
 TOOL_PAGES["friends-play"] = root => {
   root.innerHTML = hero({title:"Play", sub:"Games with your mates, for the long bus rides", back:["#tools/friends", "Friends"]}) + `<div class="page friends">${frCfg() ? `<div id="fr-alerts"></div>
     ${typeof pkRoomsPaint === "function" ? `<div class="block pk-roomsb"><h2>Poker rooms open</h2><div id="gm-rooms"><p class="note">Looking…</p></div></div>` : ""}
-    <div class="gm-list">${GAME_ORDER.map(id => { const g = GAMES[id]; return `<button class="gm-tile" type="button" data-game="${id}"><span class="gm-tic">${g.ic}</span><span><b>${esc(g.n)}</b><small>${esc(g.d)} · ${g.max === 2 ? "2 players" : g.min === 1 ? `1–${g.max} players` : `${g.min}–${g.max} players`}</small></span>${icon("chevr","i s")}</button>`; }).join("")}</div>
+    <div class="gm-list">${GAME_ORDER.map(id => { const g = GAMES[id]; return `<button class="gm-tile" type="button" data-game="${id}"><span class="gm-tic">${g.ic}</span><span><b>${esc(g.n)}</b><small>${esc(g.d)} · ${g.who || (g.max === 2 ? "2 players" : g.min === 1 ? `1–${g.max} players` : `${g.min}–${g.max} players`)}</small></span>${icon("chevr","i s")}</button>`; }).join("")}</div>
     ${GM_BOTS_TILE}
     <div id="gm-recent"></div>
-    <div class="block" id="gm-tally"><h2>Trip tally</h2><p class="note">Loading…</p></div>` : GM_BOTS_TILE + friendsSetupHTML()}</div>`;
+    <div class="block" id="gm-tally"><h2>Trip tally</h2><p class="note">Loading…</p></div>` : GM_CHESS_TILE + GM_BOTS_TILE + friendsSetupHTML()}</div>`;
   const bt = $("#gmBots", root); if (bt) bt.onclick = () => openPokerBots();
+  const ct = $("#gmChess", root); if (ct) ct.onclick = () => chHub();
   if (!frCfg()) return;
   root.querySelectorAll("[data-game]").forEach(b => b.onclick = () => openGameStart(b.dataset.game));
   if (typeof pkRoomsPaint === "function") pkRoomsPaint($("#gm-rooms", root));

@@ -36,6 +36,9 @@ const EXPON = process.env.SEA_EXP === "all";
 if (EXPON) console.log("Experiments: ALL ON");
 const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!cond) failed++; };
 
+// chess: a square's place on the screen, and a tap on it
+const chPt = (pg, q) => pg.evaluate(s => { const r = document.querySelector("#chB").getBoundingClientRect(), [x, y] = chXY(chSq(s), CH.flip), p = chAt(CH.v, x + .5, y + .5), k = r.width / 756; return [r.left + p.X * k, r.top + p.Y * k]; }, q);
+const chTap = async (pg, q) => pg.mouse.click(...await chPt(pg, q));
 (async () => {
   const server = process.env.BASE ? null : await start(PORT);
   // a pretend camera and microphone (poker's faces), allowed without asking
@@ -528,6 +531,34 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
   await page.goto(BASE + "#tools/friends"); await page.waitForTimeout(800);
   ok(await page.evaluate(() => /needs switching on once/.test(document.querySelector("#pageview").textContent)), "Friends explains how to switch it on when Firebase isn't set up");
   {
+    // Chess (Dylan, 22 Dec 2026) without Firebase: a bot on this phone. A tap picks a piece up, its dots show, a tap puts it down; a drag works too
+    await page.goto(BASE + "#tools/friends-play"); await page.waitForTimeout(800);
+    await page.click("#gmChess"); await page.waitForTimeout(500);
+    if (await page.$("#gmRules")) await page.click("#gmRulesOk");
+    const hub = await page.evaluate(() => ({bots:document.querySelectorAll("[data-chb]").length, w:document.documentElement.scrollWidth}));
+    await page.click('[data-chc="w"]'); await page.click('[data-chb="crab"]'); await page.waitForTimeout(700);
+    if (await page.$("#gmRules")) await page.click("#gmRulesOk");
+    await chTap(page, "e2"); await page.waitForTimeout(150);
+    const dots = await page.evaluate(() => document.querySelectorAll("#chHl .to").length);
+    await chTap(page, "e4"); await page.waitForFunction(() => chList(CH.G).length === 2, null, {timeout:10000}).catch(() => {}); await page.waitForTimeout(600);
+    const from = await chPt(page, "g1"), to = await chPt(page, "f3");
+    await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, {steps:3}); await page.mouse.move(...to, {steps:3}); await page.mouse.up();
+    await page.waitForFunction(() => chList(CH.G).length === 4, null, {timeout:10000}).catch(() => {}); await page.waitForTimeout(500);
+    const cg = await page.evaluate(() => ({mv:chList(CH.G), men:document.querySelectorAll("#chMen .ch-p:not(.gone)").length, b:document.querySelector("#chB").getBoundingClientRect(), dock:document.querySelector("#chDock").getBoundingClientRect().bottom, w:document.documentElement.scrollWidth, worker:!!chW}));
+    ok(hub.bots === 6 && hub.w <= 393 && dots === 2 && cg.mv.length === 4 && cg.mv[0] === "e2e4" && cg.mv[2] === "g1f3" && cg.men >= 31 && cg.b.left >= 0 && cg.b.right <= 393.5 && cg.dock <= 852 && cg.w <= 393 && cg.worker, "Chess against a bot: six to pick from, a tap shows where a piece can go, a tap and a drag both move it, and the bot answers " + JSON.stringify(Object.assign({hub, dots}, cg)));
+    await page.click("#chUndo"); await page.waitForTimeout(400); await page.click("#chHint"); await page.waitForSelector("#chTop .ar", {timeout:10000, state:"attached"}).catch(() => {});
+    const un = await page.evaluate(() => ({n:chList(CH.G).length, hint:!!document.querySelector("#chTop .ar")}));
+    await page.click("#chView"); await page.waitForTimeout(300); const flat = await page.evaluate(() => document.querySelector("#chB").classList.contains("flat")); await page.click("#chView");
+    // checkmate: the result, then Look back marks the moves
+    await page.evaluate(() => chSet(Object.assign({}, CH.G, {mv:"e2e4 e7e5 d1h5 b8c6 f1c4 g8f6"}))); await page.waitForTimeout(500);
+    await chTap(page, "h5"); await chTap(page, "f7"); await page.waitForSelector(".ch-end", {timeout:8000}).catch(() => {});
+    const won = await page.evaluate(() => (document.querySelector(".ch-end") || {}).innerText || "");
+    await page.click("#chLook2"); await page.waitForSelector("#chRev", {timeout:20000}).catch(() => {});
+    const rev = await page.evaluate(() => ({marks:CH.rev.list.map(r => r.mark), rec:(lsGet("ch-rec", {}).crab || {}).w}));
+    ok(un.n === 2 && un.hint && flat && /You win!/.test(won) && rev.marks.length === 7 && rev.marks[5] === "blunder" && rev.marks[6] === "best" && rev.rec === 1, "Chess: take back, a hint, the flat board, checkmate, and Look back finds the blunder " + JSON.stringify({un, flat, won, rev}));
+    await page.click("#sheetRoot .sheet-head .icon-btn:last-child"); await page.waitForTimeout(300); if (await page.$("#gmLeave")) await page.click("#gmLeave"); await page.waitForTimeout(300);
+  }
+  {
     const {makeFake, DB_URL, API_KEY} = require("./fakefirebase"), fb = makeFake();
     const phone = async (geo, saved) => {
       const c = await browser.newContext({viewport:{width:393, height:852}, geolocation:geo, permissions:["geolocation", "camera", "microphone"]});
@@ -722,7 +753,7 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     // Games (Friends › Play): Dylan starts Four in a row with Sam; Sam gets the invite on whatever screen he's on; both phones agree
     await A.pg.goto(BASE + "#tools/friends-play"); await A.pg.waitForTimeout(1500);
     const pl = await A.pg.evaluate(() => ({games:[...document.querySelectorAll(".gm-tile b")].map(b => b.textContent), tally:!!document.querySelector("#gm-tally"), w:document.documentElement.scrollWidth}));
-    ok(pl.games.join() === "Poker,Four in a row,Sink the fleet,Liar’s dice,Guess the price,Where in SEA,Poker against bots" && pl.tally && pl.w <= 393, "Friends › Play: six games, poker against bots and the Trip tally " + JSON.stringify(pl));
+    ok(pl.games.join() === "Poker,Chess,Four in a row,Sink the fleet,Liar’s dice,Guess the price,Where in SEA,Poker against bots" && pl.tally && pl.w <= 393, "Friends › Play: seven games, poker against bots and the Trip tally " + JSON.stringify(pl));
     // start a game with Sam from Dylan's phone; Sam says yes to the popup; both get past the rules card
     const startWith = async (id, title) => {
       fb.tick(1000);                                                         // a new invite is newer than the last
@@ -904,6 +935,28 @@ const ok = (cond, msg) => { console.log((cond ? "PASS " : "FAIL ") + msg); if (!
     const mmAt = await B.pg.evaluate(() => { const e = document.querySelector("#mmPop .mm-pop"); return e ? {seat:e.classList.contains("seat"), w:Math.round(e.getBoundingClientRect().width)} : null; });
     ok(picker.n === 46 && picker.w <= 393 && /Dylan$/.test(mmB.trim()) && mmAt && mmAt.seat && mmAt.w <= 140, "Memes: all 46 (16 just faces) to pick from in any game; one Dylan sends pops up small over his seat on Sam's phone " + JSON.stringify({picker, mmB:mmB.trim().slice(0, 60), mmAt, db:Object.values(fb.root.parties || {}).map(p => p.mm), toast:mmToast}));
     await leave(A); await leave(B); await A.pg.waitForTimeout(500);
+    // Chess with a friend: an invite, a move each way, the clock, a take-back asked for, checkmate on both phones, and the tally
+    fb.tick(1000);
+    await A.pg.click('#pageview [data-game="chess"]'); await A.pg.waitForTimeout(500);
+    if (await A.pg.$("#gmRules")) await A.pg.click("#gmRulesOk");
+    await A.pg.click('[data-chc="w"]'); await A.pg.click('[data-cht="3"]'); await A.pg.click(`[data-chf="${uidB}"]`);
+    await B.pg.waitForSelector('#confirmRoot [data-cfm="1"]', {timeout:12000}).catch(() => {});
+    const chAskT = await B.pg.evaluate(() => (document.querySelector("#cfm-t") || {}).textContent || "");
+    await B.pg.click('#confirmRoot [data-cfm="1"]').catch(() => {});
+    for (const P of [A, B]) await P.pg.waitForFunction(() => typeof CH !== "undefined" && CH && CH.built, null, {timeout:12000}).catch(() => {});
+    for (const P of [A, B]) if (await P.pg.$("#gmRules")) await P.pg.click("#gmRulesOk");
+    const chMv = async (P, Q, a, z, n) => { await chTap(P.pg, a); await chTap(P.pg, z); await Q.pg.waitForFunction(k => CH && chList(CH.G).length === k, n, {timeout:9000}).catch(() => {}); fb.tick(2000); };
+    await chMv(A, B, "e2", "e4", 1); await chMv(B, A, "e7", "e5", 2); await chMv(A, B, "d1", "h5", 3); await chMv(B, A, "a7", "a6", 4);
+    await B.pg.click("#chTb"); await A.pg.click('[data-cha="tb"]', {timeout:9000}).catch(() => {});
+    await B.pg.waitForFunction(() => chList(CH.G).length === 3, null, {timeout:9000}).catch(() => {});
+    const chMid = await B.pg.evaluate(() => ({mv:CH.G.mv, flip:CH.flip, clock:chLeft(CH.G, chNow()).every(x => x > 5e5 && x <= 6e5)}));
+    await chMv(B, A, "b8", "c6", 4); await chMv(A, B, "f1", "c4", 5); await chMv(B, A, "g8", "f6", 6); await chMv(A, B, "h5", "f7", 7);
+    for (const P of [A, B]) await P.pg.waitForSelector(".ch-end", {timeout:9000}).catch(() => {});
+    const chE = await Promise.all([A, B].map(P => P.pg.evaluate(() => ((document.querySelector(".ch-end>b") || {}).textContent || "") + "|" + document.documentElement.scrollWidth)));
+    const chT = [uidA, uidB].map(u => ((fb.root.tally || {})[u] || {}).chess);
+    ok(/wants to play Chess/.test(chAskT) && chMid.mv === "e2e4 e7e5 d1h5" && chMid.flip && chMid.clock && chE[0] === "You win!|393" && /wins\|393/.test(chE[1]) && chT[0] && chT[0].w === 1 && chT[1] && chT[1].w === 0 && chT[1].p === 1,
+      "Chess with a friend: live moves, clocks, taking back when they agree, checkmate on both phones and the Trip tally " + JSON.stringify({chAskT, chMid, chE, chT}));
+    await leave(A); await leave(B); await A.pg.waitForTimeout(400);
     // Poker against bots: all on the phone, a hand plays through to the next one, nothing goes to the database
     await A.pg.click("#gmBots"); await A.pg.waitForTimeout(400);
     await A.pg.click("[data-pkn='1']"); await A.pg.click("#pkDeal");

@@ -1015,7 +1015,7 @@ test("Where in the world: a trip destination photo, scored by how far your pin i
   eq(A.GAMES.where.off("Bangkok", "nonsense"), Infinity);
 });
 test("every game has a name, rules and a player range; the order on the Play page", () => {
-  eq(A.GAME_ORDER, ["poker", "c4", "fleet", "dice", "price", "where"], "poker first (Dylan, 18 Dec 2026)");
+  eq(A.GAME_ORDER, ["poker", "chess", "c4", "fleet", "dice", "price", "where"], "poker first (Dylan, 18 Dec 2026)");
   A.GAME_ORDER.forEach(id => { const g = A.GAMES[id]; ok(g.n && g.rules.length >= 2 && g.min >= 1 && g.max >= g.min && typeof g.init === "function", id); });
   const s = A.GAMES.dice.init(["a", "b"]); eq(Object.values(s.n), [5, 5]); ok(s.p.includes(s.t));
 });
@@ -1919,6 +1919,8 @@ test("transport: fares added 23 Nov 2026 are sourced; a flight's lowest-seen far
   await require("./push").run(test, ok, eq).catch(e => test("push worker tests ran", () => { throw e; }));
   // poker (js/poker-core.js): the rules, the fair dealing and cheating. It uses no experiments, so it runs in the first pass only.
   if (!EXPON) await require("./poker").run(test, ok, eq).catch(e => test("poker tests ran", () => { throw e; }));
+  // chess (js/chess-core.js, js/chess.js): the same, first pass only
+  if (!EXPON){ require("./chess")(A, (c, t) => test(t, () => ok(c, t))); require("./chess").table(A, test, ok, eq); }
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

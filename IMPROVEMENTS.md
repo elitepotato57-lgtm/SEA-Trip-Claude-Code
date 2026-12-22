@@ -524,3 +524,17 @@ in a game (bad beat, poker face, all in, hurry up, too easy, GG...). The one you
 that game, with your name; one every 3 seconds at most, and opening a game never replays old ones. Pictures: 21 from Wikimedia
 Commons and 9 from the Metropolitan Museum's open access, cropped square to 400 px (843 KB in all, 49 KB at most). They download
 quietly one by one when a game opens and are kept on the phone across updates, so they work with no signal later.
+
+## 22 December 2026: chess
+
+Dylan: "Add a high quality chess game. Keeping same standards of graphic and playability as poker."
+
+- Friends › Play › Chess (first after poker): six bots, a friend live, or two of you on one phone. Bots and one-phone games work with no signal.
+- The board, the carved pieces, the player planks, the buttons and the sign were modelled and rendered for this app in Blender
+  (`tools/chess-art.py`, packed by `tools/chess-sheet.py`): about 460 KB in all, kept for offline. No bought or copied chess set.
+- Tap or drag, dots for where a piece can go, a move lined up while they think, clocks, take back, hints, draw offers, a flat board seen
+  from above, promotion, wooden knocks, the king falling over, your record against each bot, and Look back afterwards (best moves,
+  blunders, accuracy, who was winning). Chat, memes, faces on camera and the Changs come from poker. Wins count on the Trip tally.
+- The rules are checked by counting every possible game a few moves deep and comparing with the published numbers (perft); the bots were
+  played against each other, and each one beats the one below it.
+- No Firebase rules change: a game is a normal `parties/` entry.
